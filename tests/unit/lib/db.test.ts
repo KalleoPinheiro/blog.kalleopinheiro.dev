@@ -27,15 +27,17 @@ describe("db singleton", () => {
     expect(typeof sut.$disconnect).toBe("function");
   });
 
-  it("lazily initializes client on first access", async () => {
-    const { prisma } = await import("@/lib/db");
+  it("initializes client eagerly on module load in non-prod", async () => {
     const global = globalThis as Record<string, unknown>;
     expect(global.__prisma).toBeUndefined();
 
-    // Access a property to trigger lazy init
-    void prisma.$connect;
+    const { prisma } = await import("@/lib/db");
+    expect(prisma).toBeDefined();
 
-    expect(global.__prisma).toBeDefined();
+    // In development, client is cached globally
+    if (process.env.NODE_ENV !== "production") {
+      expect(global.__prisma).toBeDefined();
+    }
   });
 
   it("reuses cached instance", async () => {

@@ -1,22 +1,16 @@
-import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+
+import { PrismaClient } from "@/generated/prisma/client";
 
 declare global {
   // eslint-disable-next-line no-var
   var __prisma: PrismaClient | undefined;
 }
 
-let cachedInstance: PrismaClient | null = null;
-
 function getPrismaClient(): PrismaClient {
-  if (cachedInstance) {
-    return cachedInstance;
-  }
-
   if (globalThis.__prisma) {
-    cachedInstance = globalThis.__prisma;
-    return cachedInstance;
+    return globalThis.__prisma;
   }
 
   const pool = new Pool({
@@ -33,8 +27,6 @@ function getPrismaClient(): PrismaClient {
         : ["error"],
   });
 
-  cachedInstance = client;
-
   if (process.env.NODE_ENV !== "production") {
     globalThis.__prisma = client;
   }
@@ -42,9 +34,4 @@ function getPrismaClient(): PrismaClient {
   return client;
 }
 
-export const prisma = new Proxy({} as PrismaClient, {
-  get(_, prop) {
-    const client = getPrismaClient();
-    return client[prop as keyof PrismaClient];
-  },
-});
+export const prisma = getPrismaClient();
