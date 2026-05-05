@@ -1,7 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { PrismaClient } from "../src/generated/prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/lib/db";
 
 async function main() {
   const author = await prisma.author.create({
@@ -28,9 +26,8 @@ async function main() {
 }
 
 main()
-  .then(async () => prisma.$disconnect())
-  .catch(async (e) => {
+  .then(() => process.exit(0))
+  .catch((e) => {
     console.error(e);
-    await prisma.$disconnect();
     process.exit(1);
   });

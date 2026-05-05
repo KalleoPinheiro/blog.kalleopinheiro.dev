@@ -1,4 +1,6 @@
 import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -17,8 +19,14 @@ function getPrismaClient(): PrismaClient {
     return cachedInstance;
   }
 
-  // @ts-expect-error Prisma 7 requires adapter; using default PostgreSQL adapter
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+  });
+
+  const adapter = new PrismaPg(pool);
+
   const client = new PrismaClient({
+    adapter,
     log:
       process.env.NODE_ENV === "development"
         ? ["query", "warn", "error"]
