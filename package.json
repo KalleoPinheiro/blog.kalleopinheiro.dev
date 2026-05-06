@@ -10,8 +10,8 @@
   "packageManager": "pnpm@9.0.0",
   "scripts": {
     "dev": "next dev --turbopack",
-    "prebuild": "DATABASE_URL=${DATABASE_URL:-postgresql://dummy:dummy@localhost:5432/dummy} DIRECT_URL=${DIRECT_URL:-postgresql://dummy:dummy@localhost:5432/dummy} prisma generate",
-    "build": "npx prisma generate && next build",
+    "prebuild": "DATABASE_URL=${DATABASE_URL:-postgresql://dummy:dummy@localhost:5432/dummy} DIRECT_URL=${DIRECT_URL:-postgresql://dummy:dummy@localhost:5432/dummy} && npx prisma generate",
+    "build": "next build",
     "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",
