@@ -24,7 +24,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "DIRECT_URL=${DIRECT_URL:-$DATABASE_URL} prisma migrate reset --force && pnpm db:seed",
-    "prepare": "husky install"
+    "prepare": "husky install || true"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
