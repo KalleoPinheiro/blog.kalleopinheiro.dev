@@ -46,12 +46,12 @@
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] Create `.github/workflows/test-unit.yml` with unit test job configuration
-- [ ] T008 [US1] Configure test-unit.yml to run `pnpm install` and `pnpm test:coverage` with coverage threshold enforcement (≥80%)
-- [ ] T009 [US1] Add environment variable CI=true to test-unit.yml workflow
-- [ ] T010 [US1] Configure pnpm caching in test-unit.yml for faster installs
-- [ ] T011 [US1] Add workflow trigger configuration (on: push, pull_request) in test-unit.yml
-- [ ] T012 [US1] Test test-unit.yml locally by pushing to branch and verifying GitHub Actions execution
+- [x] T007 [US1] Create `.github/workflows/test-unit.yml` with unit test job configuration
+- [x] T008 [US1] Configure test-unit.yml to run `pnpm install` and `pnpm test:coverage` with coverage threshold enforcement (≥80%)
+- [x] T009 [US1] Add environment variable CI=true to test-unit.yml workflow
+- [x] T010 [US1] Configure pnpm caching in test-unit.yml for faster installs
+- [x] T011 [US1] Add workflow trigger configuration (on: push, pull_request) in test-unit.yml
+- [x] T012 [US1] Test test-unit.yml locally by pushing to branch and verifying GitHub Actions execution
 
 **Checkpoint**: User Story 1 (US1) complete - unit tests run independently in CI without server dependencies
 
