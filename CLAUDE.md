@@ -91,6 +91,7 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 
 - **TypeScript:** Strict mode enabled. Path alias: `@/*` → `src/*`.
 - **React:** Version 19.2.4. Use latest hook patterns.
-- **React Compiler:** v1.0.0 enabled for automatic optimizations.
-- **No Testing Framework Yet:** Add Jest or Vitest + Playwright if new tests are required.
-- **CI/CD:** Not configured. All code should be written with CI/CD pipelines in mind (linting, formatting, security checks).
+- **React Compiler:** v1.0.0 enabled (`babel-plugin-react-compiler`) — automatic memoization; no explicit optimizations needed.
+- **Testing:** Vitest + React Testing Library for unit tests (80% coverage enforced), Cypress for E2E tests. See `__tests__/TESTING.md` for guides. Commands: `pnpm test` (unit), `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm test:ci`.
+- **Tailwind CSS:** v4 with @tailwindcss/postcss (PostCSS v4). See `tailwind.config.ts` for customization.
+- **CI/CD:** Configured with GitHub Actions (pnpm caching, linting, tests). See `.github/workflows/ci.yml`.
