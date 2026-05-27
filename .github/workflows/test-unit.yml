@@ -1,3 +1,25 @@
+# Unit Tests & Coverage Workflow
+#
+# Purpose: Run unit tests and enforce coverage threshold (≥80%) on every push and pull request
+# Runs independently without requiring a dev server
+#
+# Triggers: push to main/develop, pull_request targeting main/develop
+# Performance: ~2 minutes for typical projects
+#
+# Key steps:
+# 1. Install dependencies (pnpm with caching)
+# 2. Run vitest with coverage reporting
+# 3. Fail if coverage < 80%
+# 4. Upload coverage to codecov (optional)
+#
+# Environment: CI=true (set automatically by GitHub Actions)
+#
+# Success Criteria:
+# - All unit tests pass
+# - Coverage ≥ 80%
+#
+# Failure: Workflow fails immediately if tests fail or coverage threshold not met
+
 name: Unit Tests & Coverage
 
 on:

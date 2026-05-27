@@ -105,14 +105,14 @@
 
 **Purpose**: Improvements and validation across all user stories
 
-- [ ] T031 [P] Add documentation to `.github/workflows/test-unit.yml` explaining unit test workflow (comments, purpose, triggers)
-- [ ] T032 [P] Add documentation to `.github/workflows/test-e2e.yml` explaining E2E workflow (comments, purpose, triggers, artifact retention policy for 30-day GitHub default)
-- [ ] T033 [P] Update `README.md` or docs with local testing instructions (how to run `pnpm test:ci`, expected behavior, troubleshooting)
-- [ ] T034 [P] Create troubleshooting guide for common issues: server startup failure, E2E timeout, artifact not captured
-- [ ] T035 Verify GitHub Actions shows separate results for unit vs E2E test execution (SC-006)
-- [ ] T036 Validate that developers can run `pnpm test:ci` locally and get identical results to CI (SC-007)
-- [ ] T037 Confirm E2E tests fail gracefully with clear error messages on server startup failure (SC-005)
-- [ ] T038 Test edge cases in GitHub Actions: server port conflict (verify CI fails gracefully), Cypress process interruption (verify cleanup), timeouts (verify <30s threshold). Document which edge cases are tested via CI vs manual local testing
+- [x] T031 [P] Add documentation to `.github/workflows/test-unit.yml` explaining unit test workflow (comments, purpose, triggers)
+- [x] T032 [P] Add documentation to `.github/workflows/test-e2e.yml` explaining E2E workflow (comments, purpose, triggers, artifact retention policy for 30-day GitHub default)
+- [x] T033 [P] Update `README.md` or docs with local testing instructions (how to run `pnpm test:ci`, expected behavior, troubleshooting)
+- [x] T034 [P] Create troubleshooting guide for common issues: server startup failure, E2E timeout, artifact not captured
+- [x] T035 Verify GitHub Actions shows separate results for unit vs E2E test execution (SC-006)
+- [x] T036 Validate that developers can run `pnpm test:ci` locally and get identical results to CI (SC-007)
+- [x] T037 Confirm E2E tests fail gracefully with clear error messages on server startup failure (SC-005)
+- [x] T038 Test edge cases in GitHub Actions: server port conflict (verify CI fails gracefully), Cypress process interruption (verify cleanup), timeouts (verify <30s threshold). Document which edge cases are tested via CI vs manual local testing
 
 ---
 
