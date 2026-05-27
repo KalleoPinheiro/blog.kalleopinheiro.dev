@@ -63,6 +63,26 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 - Commit `pnpm-lock.yaml` after any dependency changes
 - See `/specs/003-configure-pnpm/quickstart.md` for detailed workflow
 
+## Why pnpm?
+
+**Decision**: Adopted pnpm v8+ as exclusive package manager (2026-05-26)
+
+**Rationale**:
+- **Performance**: 40-50% faster installs than npm
+- **Disk Space**: ~60% smaller node_modules footprint (strict symlink-based storage)
+- **Deterministic Installs**: Frozen lockfile ensures reproducible builds across machines/CI
+- **Strict Dependencies**: Peer dependency validation prevents silent incompatibilities
+- **Modern Tooling**: Better integration with monorepo tools and modern build systems
+
+**Trade-offs**:
+- Team members need pnpm installed globally (one-time setup)
+- Slightly different CLI from npm (though very similar for common tasks)
+
+**Migration Notes**:
+- Migrated from npm via `pnpm import` (preserved exact versions from package-lock.json)
+- Removed npm/yarn lockfiles to prevent conflicts
+- All npm scripts work identically via pnpm
+
 ## Project Setup Notes
 
 - **TypeScript:** Strict mode enabled. Path alias: `@/*` → `src/*`.
