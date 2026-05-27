@@ -58,6 +58,7 @@ pnpm format     # Biome auto-format
 Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manual ESLint/Prettier config needed.
 
 **pnpm Usage**:
+
 - Use `pnpm add package@version` to add dependencies (not `npm install`)
 - Use `pnpm remove package` to remove dependencies
 - Commit `pnpm-lock.yaml` after any dependency changes
@@ -68,6 +69,7 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 **Decision**: Adopted pnpm v8+ as exclusive package manager (2026-05-26)
 
 **Rationale**:
+
 - **Performance**: 40-50% faster installs than npm
 - **Disk Space**: ~60% smaller node_modules footprint (strict symlink-based storage)
 - **Deterministic Installs**: Frozen lockfile ensures reproducible builds across machines/CI
@@ -75,10 +77,12 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 - **Modern Tooling**: Better integration with monorepo tools and modern build systems
 
 **Trade-offs**:
+
 - Team members need pnpm installed globally (one-time setup)
 - Slightly different CLI from npm (though very similar for common tasks)
 
 **Migration Notes**:
+
 - Migrated from npm via `pnpm import` (preserved exact versions from package-lock.json)
 - Removed npm/yarn lockfiles to prevent conflicts
 - All npm scripts work identically via pnpm
