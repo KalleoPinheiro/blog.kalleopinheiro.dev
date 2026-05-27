@@ -9,5 +9,6 @@ export default defineConfig({
     screenshotOnRunFailure: true,
     viewportWidth: 1280,
     viewportHeight: 720,
+    allowCypressEnv: false,
   },
 })

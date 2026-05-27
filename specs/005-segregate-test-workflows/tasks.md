@@ -18,8 +18,8 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Review existing test infrastructure and GitHub Actions setup
-- [ ] T002 Plan server health check strategy for CI environments
+- [x] T001 Review existing test infrastructure and GitHub Actions setup
+- [x] T002 Plan server health check strategy for CI environments
 
 ---
 
@@ -29,10 +29,10 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T003 Create server health check utility script in `.github/scripts/wait-for-server.sh` (with 30s timeout, 500ms polling)
-- [ ] T004 Create server startup/shutdown utilities for local testing orchestration in scripts/ directory
-- [ ] T005 Document GitHub Actions workflow environment setup (pnpm caching, Node.js version, CI=true env var)
-- [ ] T006 [P] Test server startup failure scenarios (port conflict, build error) and document graceful failure behavior for GitHub Actions workflows
+- [x] T003 Create server health check utility script in `.github/scripts/wait-for-server.sh` (with 30s timeout, 500ms polling)
+- [x] T004 Create server startup/shutdown utilities for local testing orchestration in scripts/ directory
+- [x] T005 Document GitHub Actions workflow environment setup (pnpm caching, Node.js version, CI=true env var)
+- [x] T006 [P] Test server startup failure scenarios (port conflict, build error) and document graceful failure behavior for GitHub Actions workflows
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
