@@ -90,12 +90,12 @@
 
 ### Implementation for User Story 3
 
-- [ ] T025 [P] [US3] Create local server orchestration script in `scripts/start-server.sh` (starts Next.js dev server, outputs ready signal)
-- [ ] T026 [P] [US3] Create local server shutdown script in `scripts/stop-server.sh` (kills dev server process, handles cleanup)
-- [ ] T027 [US3] Update `package.json` test:ci script to: start server, run unit tests, run E2E tests, stop server, return appropriate exit code
-- [ ] T028 [US3] Add error handling to test:ci script (server startup failure, unit test failure, E2E test failure - all must fail fast)
-- [ ] T029 [US3] Test test:ci locally by running `pnpm test:ci` and verifying all tests run and server starts/stops correctly
-- [ ] T030 [US3] Verify test:ci output matches GitHub Actions behavior (same test commands, same server startup/shutdown)
+- [x] T025 [P] [US3] Create local server orchestration script in `scripts/start-server.sh` (starts Next.js dev server, outputs ready signal)
+- [x] T026 [P] [US3] Create local server shutdown script in `scripts/stop-server.sh` (kills dev server process, handles cleanup)
+- [x] T027 [US3] Update `package.json` test:ci script to: start server, run unit tests, run E2E tests, stop server, return appropriate exit code
+- [x] T028 [US3] Add error handling to test:ci script (server startup failure, unit test failure, E2E test failure - all must fail fast)
+- [x] T029 [US3] Test test:ci locally by running `pnpm test:ci` and verifying all tests run and server starts/stops correctly
+- [x] T030 [US3] Verify test:ci output matches GitHub Actions behavior (same test commands, same server startup/shutdown)
 
 **Checkpoint**: User Story 3 (US3) complete - developers can run full test suite locally with single command
 
