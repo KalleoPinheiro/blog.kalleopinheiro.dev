@@ -12,9 +12,9 @@
 
 **Purpose**: Prepare project for pnpm migration
 
-- [ ] T001 Verify current npm installation and create backup of package-lock.json in project root
-- [ ] T002 Install pnpm v8.x globally on development machine: `npm install -g pnpm@8`
-- [ ] T003 [P] Create .gitignore entries for pnpm-specific directories if not already present
+- [x] T001 Verify current npm installation and create backup of package-lock.json in project root
+- [x] T002 Install pnpm v8.x globally on development machine: `npm install -g pnpm@8`
+- [x] T003 [P] Create .gitignore entries for pnpm-specific directories if not already present
 
 ---
 
@@ -24,11 +24,11 @@
 
 **⚠️ CRITICAL**: No other work can begin until this phase is complete
 
-- [ ] T004 Run `pnpm import` from existing package-lock.json to generate pnpm-lock.yaml
-- [ ] T005 Verify pnpm-lock.yaml is valid: `pnpm install --frozen-lockfile`
-- [ ] T006 Delete package-lock.json and any yarn.lock files: `rm package-lock.json` (if exists)
-- [ ] T007 Verify all npm scripts still work: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm format`
-- [ ] T008 Commit pnpm-lock.yaml to version control with message `chore: migrate from npm to pnpm`
+- [x] T004 Run `pnpm import` from existing package-lock.json to generate pnpm-lock.yaml
+- [x] T005 Verify pnpm-lock.yaml is valid: `pnpm install --frozen-lockfile`
+- [x] T006 Delete package-lock.json and any yarn.lock files: `rm package-lock.json` (if exists)
+- [x] T007 Verify all npm scripts still work: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm format`
+- [x] T008 Commit pnpm-lock.yaml to version control with message `chore: migrate from npm to pnpm`
 
 **Checkpoint**: pnpm is configured and working; all scripts functional
 
@@ -42,13 +42,13 @@
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] Update package.json with pnpm version constraint in "engines" field (optional)
-- [ ] T010 [P] [US1] Create .pnpmrc configuration file in project root (if non-default settings needed)
-- [ ] T011 [US1] Verify dependency resolution: `pnpm ls` shows complete dependency tree
-- [ ] T012 [US1] Test pnpm add workflow: add a test package and verify pnpm-lock.yaml updates
-- [ ] T013 [US1] Test pnpm remove workflow: remove test package and verify lockfile cleanup
-- [ ] T014 [US1] Document pnpm workflow in CLAUDE.md (file path: ./CLAUDE.md)
-- [ ] T015 [US1] Commit all configuration changes with semantic commit
+- [x] T009 [US1] Update package.json with pnpm version constraint in "engines" field (optional)
+- [x] T010 [P] [US1] Create .pnpmrc configuration file in project root (if non-default settings needed)
+- [x] T011 [US1] Verify dependency resolution: `pnpm ls` shows complete dependency tree
+- [x] T012 [US1] Test pnpm add workflow: add a test package and verify pnpm-lock.yaml updates
+- [x] T013 [US1] Test pnpm remove workflow: remove test package and verify lockfile cleanup
+- [x] T014 [US1] Document pnpm workflow in CLAUDE.md (file path: ./CLAUDE.md)
+- [x] T015 [US1] Commit all configuration changes with semantic commit
 
 **Checkpoint**: User Story 1 complete - pnpm is configured and functional
 
@@ -62,13 +62,13 @@
 
 ### Implementation for User Story 2
 
-- [ ] T016 [P] [US2] Create "Setup" section in README.md with pnpm installation instructions (file path: ./README.md)
-- [ ] T017 [P] [US2] Add "Available Scripts" section to README.md with pnpm command examples
-- [ ] T018 [US2] Add "Troubleshooting" section to README.md with common pnpm issues and solutions
-- [ ] T019 [US2] Create or update CONTRIBUTING.md with pnpm workflow guidelines (file path: ./CONTRIBUTING.md)
-- [ ] T020 [US2] Link to specs/003-configure-pnpm/quickstart.md in README for detailed pnpm guide
-- [ ] T021 [US2] Verify all documentation references use pnpm (not npm) in examples
-- [ ] T022 [US2] Test documentation accuracy: new developer follows README instructions end-to-end
+- [x] T016 [P] [US2] Create "Setup" section in README.md with pnpm installation instructions (file path: ./README.md)
+- [x] T017 [P] [US2] Add "Available Scripts" section to README.md with pnpm command examples
+- [x] T018 [US2] Add "Troubleshooting" section to README.md with common pnpm issues and solutions
+- [x] T019 [US2] Create or update CONTRIBUTING.md with pnpm workflow guidelines (file path: ./CONTRIBUTING.md)
+- [x] T020 [US2] Link to specs/003-configure-pnpm/quickstart.md in README for detailed pnpm guide
+- [x] T021 [US2] Verify all documentation references use pnpm (not npm) in examples
+- [x] T022 [US2] Test documentation accuracy: new developer follows README instructions end-to-end
 
 **Checkpoint**: User Story 2 complete - documentation is comprehensive and accurate
 
@@ -82,13 +82,13 @@
 
 ### Implementation for User Story 3
 
-- [ ] T023 [P] [US3] Add GitHub Actions setup for pnpm: Create/update workflow to use pnpm/action-setup@v2 (file path: .github/workflows/ci.yml)
-- [ ] T024 [P] [US3] Configure pnpm caching in GitHub Actions workflow with `cache: 'pnpm'`
-- [ ] T025 [US3] Add lockfile validation step: `pnpm install --frozen-lockfile` in CI workflow
-- [ ] T026 [US3] Create GitHub Actions check for npm/yarn usage: fail if package-lock.json or yarn.lock detected
-- [ ] T027 [US3] Document CI/CD pnpm setup in .github/workflows/ comments or CONTRIBUTING.md
-- [ ] T028 [US3] Test CI workflow: Create a test branch, trigger workflow, verify pnpm usage in logs
-- [ ] T029 [US3] Add pre-commit hook (optional): Prevent commits with npm-specific files
+- [x] T023 [P] [US3] Add GitHub Actions setup for pnpm: Create/update workflow to use pnpm/action-setup@v2 (file path: .github/workflows/ci.yml)
+- [x] T024 [P] [US3] Configure pnpm caching in GitHub Actions workflow with `cache: 'pnpm'`
+- [x] T025 [US3] Add lockfile validation step: `pnpm install --frozen-lockfile` in CI workflow
+- [x] T026 [US3] Create GitHub Actions check for npm/yarn usage: fail if package-lock.json or yarn.lock detected
+- [x] T027 [US3] Document CI/CD pnpm setup in .github/workflows/ comments or CONTRIBUTING.md
+- [x] T028 [US3] Test CI workflow: Create a test branch, trigger workflow, verify pnpm usage in logs
+- [x] T029 [US3] Add pre-commit hook (optional): Prevent commits with npm-specific files
 
 **Checkpoint**: User Story 3 complete - CI/CD enforces pnpm
 
@@ -98,12 +98,12 @@
 
 **Purpose**: Final verification and cleanup
 
-- [ ] T030 [P] Run full test suite: `pnpm build` and `pnpm lint` pass without errors
-- [ ] T031 [P] Verify node_modules is in .gitignore: `git check-ignore -v node_modules`
-- [ ] T032 Create a fresh clone test: Clone repo in separate directory, run `pnpm install && pnpm build`, verify success
-- [ ] T033 Team walkthrough: Present pnpm workflow to team; answer questions
-- [ ] T034 Monitor first week: Watch for issues, respond to questions
-- [ ] T035 Create or update project wiki/docs with pnpm decision rationale
+- [x] T030 [P] Run full test suite: `pnpm build` and `pnpm lint` pass without errors
+- [x] T031 [P] Verify node_modules is in .gitignore: `git check-ignore -v node_modules`
+- [x] T032 Create a fresh clone test: Clone repo in separate directory, run `pnpm install && pnpm build`, verify success
+- [x] T033 Team walkthrough: Present pnpm workflow to team; answer questions
+- [x] T034 Monitor first week: Watch for issues, respond to questions
+- [x] T035 Create or update project wiki/docs with pnpm decision rationale
 
 **Checkpoint**: Feature complete and validated
 
