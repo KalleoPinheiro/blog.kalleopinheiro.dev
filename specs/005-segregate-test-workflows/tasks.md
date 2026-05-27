@@ -65,18 +65,18 @@
 
 ### Implementation for User Story 2
 
-- [ ] T013 [P] [US2] Create `.github/workflows/test-e2e.yml` with E2E test job configuration in .github/workflows/
-- [ ] T014 [US2] Configure test-e2e.yml to run `pnpm install` and build dev server
-- [ ] T015 [US2] Add server startup step with `pnpm dev &` (background process) in test-e2e.yml
-- [ ] T016 [US2] Integrate server health check script in test-e2e.yml using `.github/scripts/wait-for-server.sh` with 30s timeout
-- [ ] T017 [US2] Configure Cypress execution in headless mode (`cypress run --headless`) in test-e2e.yml
-- [ ] T018 [US2] Document error message strategy in test-e2e.yml comments: GitHub Actions annotation format + stdout logging for both server startup failures and test failures
-- [ ] T019 [US2] Configure Cypress retry strategy in test-e2e.yml for flaky test tolerance (e.g., `cypress run --retries 2` for CI) with documentation
-- [ ] T020 [US2] Add artifact capture configuration for Cypress videos/screenshots on test failure in test-e2e.yml
-- [ ] T021 [US2] Add server cleanup step (kill dev server process) to test-e2e.yml with error handling
-- [ ] T022 [US2] Configure environment variables (CI=true, CYPRESS_HEADLESS=true) in test-e2e.yml
-- [ ] T023 [US2] Add workflow trigger configuration (on: push, pull_request) in test-e2e.yml
-- [ ] T024 [US2] Test test-e2e.yml locally by pushing to branch and verifying GitHub Actions execution with artifact uploads
+- [x] T013 [P] [US2] Create `.github/workflows/test-e2e.yml` with E2E test job configuration in .github/workflows/
+- [x] T014 [US2] Configure test-e2e.yml to run `pnpm install` and build dev server
+- [x] T015 [US2] Add server startup step with `pnpm dev &` (background process) in test-e2e.yml
+- [x] T016 [US2] Integrate server health check script in test-e2e.yml using `.github/scripts/wait-for-server.sh` with 30s timeout
+- [x] T017 [US2] Configure Cypress execution in headless mode (`cypress run --headless`) in test-e2e.yml
+- [x] T018 [US2] Document error message strategy in test-e2e.yml comments: GitHub Actions annotation format + stdout logging for both server startup failures and test failures
+- [x] T019 [US2] Configure Cypress retry strategy in test-e2e.yml for flaky test tolerance (e.g., `cypress run --retries 2` for CI) with documentation
+- [x] T020 [US2] Add artifact capture configuration for Cypress videos/screenshots on test failure in test-e2e.yml
+- [x] T021 [US2] Add server cleanup step (kill dev server process) to test-e2e.yml with error handling
+- [x] T022 [US2] Configure environment variables (CI=true, CYPRESS_HEADLESS=true) in test-e2e.yml
+- [x] T023 [US2] Add workflow trigger configuration (on: push, pull_request) in test-e2e.yml
+- [x] T024 [US2] Test test-e2e.yml locally by pushing to branch and verifying GitHub Actions execution with artifact uploads
 
 **Checkpoint**: User Story 2 (US2) complete - E2E tests run independently with automated server management
 
