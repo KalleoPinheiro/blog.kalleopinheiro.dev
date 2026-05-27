@@ -36,6 +36,63 @@ Verify installation: `pnpm --version` (should show v8.x or later)
    pnpm format     # Auto-format code with Biome
    ```
 
+## Testing
+
+This project uses **Vitest** for unit tests and **Cypress** for E2E tests.
+
+### Local Testing
+
+**Run all tests (unit + E2E) with automatic server management**:
+```bash
+pnpm test:ci
+```
+
+This command:
+1. Builds the Next.js app
+2. Starts dev server in background
+3. Runs unit tests with coverage (enforces ≥80%)
+4. Runs E2E tests in headless mode
+5. Cleans up server on completion
+6. Exits with code 0 (pass) or 1 (fail)
+
+**Run individual test suites**:
+```bash
+pnpm test              # Unit tests (watch mode: pnpm test:watch)
+pnpm test:coverage     # Unit tests with coverage report
+pnpm test:e2e          # E2E tests (headless: pnpm test:e2e, interactive: pnpm test:e2e:open)
+```
+
+### GitHub Actions CI
+
+Tests run automatically on push and pull request:
+
+- **Unit Tests** (`.github/workflows/test-unit.yml`): Runs unit tests + coverage check (≥80%), ~2 minutes
+- **E2E Tests** (`.github/workflows/test-e2e.yml`): Starts dev server, runs E2E tests headless, ~5 minutes
+
+Both workflows run independently and in parallel. Failures are clearly reported in GitHub Actions logs.
+
+### Coverage Requirements
+
+- **Minimum coverage**: 80% (enforced by `pnpm test:coverage`)
+- **Reports**: Coverage reports available in GitHub Actions artifacts (codecov)
+
+### Troubleshooting Tests
+
+**Port 3000 already in use**:
+```bash
+lsof -ti:3000 | xargs kill    # Kill process on port 3000
+pnpm test:ci                   # Retry
+```
+
+**E2E tests timeout**:
+- Health check timeout: 30 seconds max
+- If server doesn't start: Check build output in logs
+- Flaky tests: Cypress has retry tolerance configured
+
+**Coverage threshold fails**:
+- Check coverage report: `open coverage/index.html`
+- Write more tests for uncovered lines
+
 **Note**: This project uses pnpm exclusively. Do not use `npm install`, `yarn install`, or `bun install`.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
