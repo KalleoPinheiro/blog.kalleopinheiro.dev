@@ -83,6 +83,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
+      - name: Install Cypress binary
+        run: pnpm cypress install
+
       - name: Build Next.js app
         run: pnpm build
         env:
