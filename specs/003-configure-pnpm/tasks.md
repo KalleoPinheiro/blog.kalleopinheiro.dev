@@ -112,12 +112,15 @@
 ## Implementation Strategy
 
 ### MVP Scope (User Story 1 only)
+
 **Minimum to ship**: Pnpm installed, lockfile generated, all scripts working
+
 - **Tasks**: T001–T008, T009–T015
 - **Effort**: ~2-3 hours
 - **Risk**: Low (configuration only, no code changes)
 
 ### Incremental Delivery
+
 1. **Phase 1-2**: Foundational setup (must complete first)
 2. **Phase 3 (US1)**: Core functionality (MVP – ship this)
 3. **Phase 4 (US2)**: Documentation (ship with US1 or shortly after)
@@ -125,6 +128,7 @@
 5. **Phase 6**: Polish (ongoing)
 
 ### Parallel Opportunities
+
 - **Within Phase 1**: T001 and T002 can run in parallel
 - **Within Phase 2**: T004, T005 sequential (import must complete before verify)
 - **Within US1**: T009, T010, T012 parallelizable (different file updates)
@@ -150,6 +154,7 @@ Phase 1 (Setup)
 ## Success Criteria
 
 ✅ **All tasks completed when**:
+
 - pnpm v8+ is the exclusive package manager (npm/yarn not used)
 - pnpm-lock.yaml is in version control, npm/yarn lockfiles removed
 - All npm scripts work via pnpm

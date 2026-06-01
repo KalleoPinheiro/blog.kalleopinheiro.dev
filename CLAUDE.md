@@ -58,6 +58,7 @@ pnpm format     # Biome auto-format
 Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manual ESLint/Prettier config needed.
 
 **pnpm Usage**:
+
 - Use `pnpm add package@version` to add dependencies (not `npm install`)
 - Use `pnpm remove package` to remove dependencies
 - Commit `pnpm-lock.yaml` after any dependency changes
@@ -68,6 +69,7 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 **Decision**: Adopted pnpm v8+ as exclusive package manager (2026-05-26)
 
 **Rationale**:
+
 - **Performance**: 40-50% faster installs than npm
 - **Disk Space**: ~60% smaller node_modules footprint (strict symlink-based storage)
 - **Deterministic Installs**: Frozen lockfile ensures reproducible builds across machines/CI
@@ -75,10 +77,12 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 - **Modern Tooling**: Better integration with monorepo tools and modern build systems
 
 **Trade-offs**:
+
 - Team members need pnpm installed globally (one-time setup)
 - Slightly different CLI from npm (though very similar for common tasks)
 
 **Migration Notes**:
+
 - Migrated from npm via `pnpm import` (preserved exact versions from package-lock.json)
 - Removed npm/yarn lockfiles to prevent conflicts
 - All npm scripts work identically via pnpm
@@ -87,6 +91,7 @@ Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manua
 
 - **TypeScript:** Strict mode enabled. Path alias: `@/*` → `src/*`.
 - **React:** Version 19.2.4. Use latest hook patterns.
-- **React Compiler:** v1.0.0 enabled for automatic optimizations.
-- **No Testing Framework Yet:** Add Jest or Vitest + Playwright if new tests are required.
-- **CI/CD:** Not configured. All code should be written with CI/CD pipelines in mind (linting, formatting, security checks).
+- **React Compiler:** v1.0.0 enabled (`babel-plugin-react-compiler`) — automatic memoization; no explicit optimizations needed.
+- **Testing:** Vitest + React Testing Library for unit tests (80% coverage enforced), Cypress for E2E tests. See `__tests__/TESTING.md` for guides. Commands: `pnpm test` (unit), `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm test:ci`.
+- **Tailwind CSS:** v4 with @tailwindcss/postcss (PostCSS v4). See `tailwind.config.ts` for customization.
+- **CI/CD:** Configured with GitHub Actions (pnpm caching, linting, tests). See `.github/workflows/ci.yml`.
