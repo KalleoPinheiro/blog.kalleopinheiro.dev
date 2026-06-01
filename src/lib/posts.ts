@@ -1,4 +1,12 @@
-export type CategoryKey = "ia" | "prompt" | "dev" | "arch" | "ts";
+import type {
+  CategoryKey,
+  PostContent,
+} from "@/modules/posts/domain/post.types";
+
+// The canonical Post model now lives in the posts domain module (zod schema).
+// The UI works with the editable content shape (no server-managed id/timestamps).
+export type { CategoryKey };
+export type Post = PostContent;
 
 export interface Category {
   label: string;
@@ -12,18 +20,6 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
   arch: { label: "Arquitetura", color: "var(--accent-amber)" },
   ts: { label: "TypeScript", color: "var(--accent-cyan)" },
 };
-
-export interface Post {
-  slug: string;
-  category: CategoryKey;
-  title: string;
-  excerpt: string;
-  date: string;
-  readMin: number;
-  author: string;
-  featured?: boolean;
-  tags: string[];
-}
 
 export const POSTS: Post[] = [
   {
