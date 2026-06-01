@@ -1,1 +1,92 @@
-@AGENTS.md
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Before You Start
+
+Read `@AGENTS.md` for context on technologies used and project structure. Next.js 16 has breaking changes from older versions — check `node_modules/next/dist/docs/` before writing code.
+
+## Core Engineering Principles
+
+- **YAGNI (You Aren't Gonna Need It):** Implement only what's explicitly requested. Don't anticipate features or abstractions.
+- **DRY (Don't Repeat Yourself):** Reuse existing logic. Extract repeated patterns into shared utilities.
+- **SOLID principles:**
+  - **Single Responsibility Principle:** Each module, component, or function has one reason to change.
+  - **Dependency Inversion:** Inject dependencies; don't hard-code them. Prefer abstractions over concrete implementations.
+- **Composition over Inheritance:** Build modular, composable components. Avoid deep inheritance chains.
+- **Simplicity:** Keep cyclomatic complexity low. Use early returns instead of deep nesting. Break complex functions into smaller, testable units.
+- **Strict Typing & Immutability:** Never use `any`. All data contracts must be explicit and type-safe. Prefer immutable patterns; avoid mutating state directly.
+- **Isolate Side Effects:** Separate UI/Presentation from business logic and data access (APIs). Use pure functions whenever possible.
+
+## Test-Driven Development (TDD)
+
+- **TDD is mandatory:** Write tests BEFORE implementation (Red → Green → Refactor).
+- **AAA Pattern:** Structure all tests as Arrange (setup) → Act (execute) → Assert (verify).
+- **BDD Nomenclature:** Use behavior-driven language in test names: `describe('Dado [context]', () => { it('Deve [expected behavior] quando [condition]', ...) })`.
+- **Mock External Dependencies:** Rigorously isolate units under test. Use factories or seeding for clean test data.
+
+## Git Workflow & Conventions
+
+- **Model:** GitHub Flow. Never commit directly to `main`.
+- **Branch Naming:** `tipo/descricao-kebab-case` (e.g., `feature/user-authentication`, `fix/login-redirect`, `test/auth-flow`).
+- **Commits:** Use Semantic Commits: `feat:`, `fix:`, `chore:`, `test:`, `refactor:`, `docs:` followed by a brief description.
+
+## Execution Protocol
+
+When starting a task:
+
+1. Create a new branch from the latest `main`.
+2. Write test skeleton following TDD, BDD, and AAA.
+3. Implement minimal code to pass tests (respecting YAGNI and DRY).
+4. Refactor to ensure SRP, DIP, strict typing, side-effect isolation, and low complexity.
+5. Verify tests pass and code meets quality standards.
+6. Present the final, formatted code.
+
+## Build, Lint, Format
+
+**Package Manager**: pnpm v8+ (exclusive; do not use npm or yarn)
+
+```bash
+pnpm install    # Install dependencies
+pnpm dev        # Start dev server (localhost:3000)
+pnpm build      # Production build
+pnpm start      # Start production server
+pnpm lint       # Biome lint check
+pnpm format     # Biome auto-format
+```
+
+Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manual ESLint/Prettier config needed.
+
+**pnpm Usage**:
+- Use `pnpm add package@version` to add dependencies (not `npm install`)
+- Use `pnpm remove package` to remove dependencies
+- Commit `pnpm-lock.yaml` after any dependency changes
+- See `/specs/003-configure-pnpm/quickstart.md` for detailed workflow
+
+## Why pnpm?
+
+**Decision**: Adopted pnpm v8+ as exclusive package manager (2026-05-26)
+
+**Rationale**:
+- **Performance**: 40-50% faster installs than npm
+- **Disk Space**: ~60% smaller node_modules footprint (strict symlink-based storage)
+- **Deterministic Installs**: Frozen lockfile ensures reproducible builds across machines/CI
+- **Strict Dependencies**: Peer dependency validation prevents silent incompatibilities
+- **Modern Tooling**: Better integration with monorepo tools and modern build systems
+
+**Trade-offs**:
+- Team members need pnpm installed globally (one-time setup)
+- Slightly different CLI from npm (though very similar for common tasks)
+
+**Migration Notes**:
+- Migrated from npm via `pnpm import` (preserved exact versions from package-lock.json)
+- Removed npm/yarn lockfiles to prevent conflicts
+- All npm scripts work identically via pnpm
+
+## Project Setup Notes
+
+- **TypeScript:** Strict mode enabled. Path alias: `@/*` → `src/*`.
+- **React:** Version 19.2.4. Use latest hook patterns.
+- **React Compiler:** v1.0.0 enabled for automatic optimizations.
+- **No Testing Framework Yet:** Add Jest or Vitest + Playwright if new tests are required.
+- **CI/CD:** Not configured. All code should be written with CI/CD pipelines in mind (linting, formatting, security checks).
