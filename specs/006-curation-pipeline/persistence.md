@@ -48,7 +48,7 @@ implementation constraints are honored:
 
 ## 3. Architecture
 
-```
+```text
                        ┌──────────────────────────────┐
    Next.js app  ──────►│                              │
    (pages, actions,    │   getDb()  →  Drizzle ORM    │
@@ -120,7 +120,7 @@ Local `DATABASE_URL` is then composed from those values, e.g.
 
 ## 6. Directory layout, migrations & seed
 
-```
+```text
 src/modules/shared/database/
   client.ts              ← getDb(): postgres.js + Drizzle singleton (DATABASE_URL)
   schema/                ← Drizzle table definitions (one source of truth)
@@ -151,7 +151,7 @@ docker-compose.yml       ← local Postgres
 The async ports already exist (`PostRepository`, `UserRepository`); curation
 ports arrive in Phase 1. Each gets a Postgres adapter:
 
-```
+```text
 PostgresPostRepository / PostgresUserRepository
 PostgresRawItemRepository / PostgresProposalRepository
 PostgresDraftRepository / PostgresPushSubscriptionRepository
@@ -159,7 +159,7 @@ PostgresDraftRepository / PostgresPushSubscriptionRepository
 
 Factory selection (e.g. `getPostRepository()`):
 
-```
+```text
 DATABASE_URL present  → Postgres adapter   (dev, CI, prod)
 DATABASE_URL absent   → in-memory adapter  (unit tests)
 ```
@@ -188,7 +188,7 @@ when env vars are finalized.
 
 ## 9. New package scripts (Phase 1)
 
-```
+```bash
 pnpm db:up        # docker-compose up -d db
 pnpm db:down      # docker-compose down
 pnpm db:generate  # drizzle-kit generate (create migration from schema)
