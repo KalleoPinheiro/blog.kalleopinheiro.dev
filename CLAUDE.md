@@ -28,6 +28,13 @@ Read `@AGENTS.md` for context on technologies used and project structure. Next.j
 ## Git Workflow & Conventions
 
 - **Model:** GitHub Flow. Never commit directly to `main`.
+- **New task = new branch:** At the start of **every** new task, create a branch using the
+  **`feature/***`** prefix, branched from the **latest `main`** (always `git fetch origin main`
+  first). The `***` is a **direct, succinct slug** describing what the branch sets out to do
+  (kebab-case). Example: `feature/post-comments`.
+- **Before every push:** Update `main` and rebase the working `feature/*` branch on top of it
+  before pushing: `git fetch origin main && git rebase origin/main` (resolve conflicts, re-run
+  tests), then `git push` (use `--force-with-lease` after a rebase).
 - **Branch Naming:** `tipo/descricao-kebab-case` (e.g., `feature/user-authentication`, `fix/login-redirect`, `test/auth-flow`).
 - **Commits:** Use Semantic Commits: `feat:`, `fix:`, `chore:`, `test:`, `refactor:`, `docs:` followed by a brief description.
 
@@ -35,12 +42,13 @@ Read `@AGENTS.md` for context on technologies used and project structure. Next.j
 
 When starting a task:
 
-1. Create a new branch from the latest `main`.
+1. Create a new `feature/***` branch from the latest `main` (`git fetch origin main` first).
 2. Write test skeleton following TDD, BDD, and AAA.
 3. Implement minimal code to pass tests (respecting YAGNI and DRY).
 4. Refactor to ensure SRP, DIP, strict typing, side-effect isolation, and low complexity.
 5. Verify tests pass and code meets quality standards.
 6. Present the final, formatted code.
+7. Before pushing, rebase the branch on the latest `main` (`git fetch origin main && git rebase origin/main`), re-verify, then push.
 
 ## Build, Lint, Format
 
