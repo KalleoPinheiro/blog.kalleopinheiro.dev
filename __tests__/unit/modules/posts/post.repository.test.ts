@@ -50,6 +50,22 @@ describe("Dado o InMemoryPostRepository", () => {
     expect(repository.findById("missing")).toBeUndefined();
   });
 
+  it("Deve recuperar um post pelo slug", () => {
+    // Arrange
+    const created = repository.create(createInput);
+
+    // Act
+    const found = repository.findBySlug(createInput.slug);
+
+    // Assert
+    expect(found).toEqual(created);
+  });
+
+  it("Deve retornar undefined ao buscar um slug inexistente", () => {
+    // Act & Assert
+    expect(repository.findBySlug("slug-inexistente")).toBeUndefined();
+  });
+
   it("Deve listar todos os posts armazenados", () => {
     // Arrange
     repository.create(createInput);
@@ -114,5 +130,13 @@ describe("Dado o getPostRepository", () => {
     // Assert
     expect(first).toBe(second);
     expect(first.findAll().length).toBeGreaterThan(0);
+  });
+
+  it("Deve semear o conteúdo curado acessível por slug", () => {
+    // Act
+    const repository = getPostRepository();
+
+    // Assert
+    expect(repository.findBySlug("rsc-mental-model")?.featured).toBe(true);
   });
 });

@@ -4,7 +4,9 @@ import { ArticleTOC } from "@/components/ArticleTOC";
 import { CategoryPill } from "@/components/CategoryPill";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { RscMentalModelBody } from "@/content/posts/rsc-mental-model";
-import { getPostBySlug, POSTS, RSC_TOC, type TocItem } from "@/lib/posts";
+import { RSC_TOC, type TocItem } from "@/lib/posts";
+import { getPostBySlug, listPosts } from "@/modules/posts/api/post.controller";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
   {
@@ -12,7 +14,7 @@ const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
   };
 
 export function generateStaticParams() {
-  return POSTS.map((p) => ({ slug: p.slug }));
+  return listPosts(getPostRepository(), {}).map((p) => ({ slug: p.slug }));
 }
 
 interface PageProps {
@@ -21,14 +23,14 @@ interface PageProps {
 
 export default async function PostPage({ params }: PageProps) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const repository = getPostRepository();
+  const post = getPostBySlug(repository, slug);
   if (!post) notFound();
 
   const body = BODIES[slug];
-  const related = POSTS.filter((p) => p.slug !== slug && !p.featured).slice(
-    0,
-    2,
-  );
+  const related = listPosts(repository, {})
+    .filter((p) => p.slug !== slug && !p.featured)
+    .slice(0, 2);
 
   return (
     <div>
