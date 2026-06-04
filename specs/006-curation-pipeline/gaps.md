@@ -103,6 +103,24 @@ table, coupling modules; two pending drafts can also claim the same slug and
 only collide at publish. Validate slug uniqueness **at publish time**; treat
 the draft slug as a candidate.
 
+**Draft-vs-draft race** (two unpublished drafts holding the same candidate
+slug) — implementers must pick and record one behavior:
+
+- **Option A — pre-publish conflict check**: at publish time `DraftRepository`
+  queries the drafts table for other `pending`/`approved` drafts with the same
+  slug (in addition to the Posts check) and blocks publication with a `409`
+  until the conflict is resolved (rename one candidate). Prevents the race;
+  costs an extra query and an explicit resolution step.
+- **Option B — accept the race (last-to-publish wins)**: only the Posts-table
+  uniqueness is enforced at publish; the first draft to publish takes the slug
+  and the second fails its publish on the Posts uniqueness constraint, requiring
+  a **manual retry/merge** (rename + re-publish). Simpler; pushes resolution to
+  publish-time failure handling.
+
+Default recommendation: **Option A** (catch the conflict before any side effect
+runs, consistent with G5's "createPost is the critical step"). Record the chosen
+option here once decided.
+
 ### G8 — Mobile push platform barriers 🔴
 
 iOS Safari only delivers Web Push when the site is installed as a PWA;
