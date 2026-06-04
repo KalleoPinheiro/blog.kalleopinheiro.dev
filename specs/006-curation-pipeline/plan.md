@@ -20,14 +20,18 @@ notified on mobile so no item falls through the cracks.
 | # | Name | Deliverable | Blocker |
 |---|------|-------------|---------|
 | 0 | Discovery & Contracts | Spec docs only (no code) | — |
-| 1 | Domain + Persistence | `curation` module, in-memory, async ports | Phase 0 |
+| 1 | Persistence Foundation + Domain | Docker Postgres, Drizzle migrations, Postgres adapters | Phase 0 |
 | 2 | Approval UI | `/admin/curation` CRUD pages | Phase 1 |
 | 3 | Web Push | VAPID, service worker, SW registration | Phase 2 |
 | 4 | Routine Endpoints | Server-to-server Bearer API | Phase 2 |
 | 5 | Claude Code Routines | Ingest / Ideate / Enrich-and-Write | Phase 4 |
 | 6 | Auto-publish | `createPost` reuse, LinkedIn, cover image | Phase 5 |
-| 7 | Supabase Migration | Swap in-memory adapters for Postgres | Phase 6 |
+| 7 | Production Database (Supabase) | Provision Supabase + pooling; run migrations | Phase 6 |
 | 8 | Quality & Ops | E2E, runbook, observability | Phase 7 |
+
+> **Architectural gaps** found in the Phase 0 review are tracked in
+> [`gaps.md`](gaps.md). The persistence decision that resolves G1/G13 is detailed
+> in [`persistence.md`](persistence.md).
 
 ---
 
@@ -42,12 +46,29 @@ Deliverables (all in `specs/006-curation-pipeline/`):
 
 ---
 
-## Phase 1 — Domain + Persistence
+## Phase 1 — Persistence Foundation + Domain
 
-**Goal**: Implement the four domain entities with in-memory adapters behind
-async repository ports (same pattern as `PostRepository` / `UserRepository`).
+**Goal**: Stand up a real PostgreSQL database (Docker locally, Supabase in
+production via a single `DATABASE_URL`) and implement the four domain entities
+on top of it behind the existing async repository ports. **Resolves G1/G13** —
+full plan in [`persistence.md`](persistence.md).
 
-Key files:
+**Persistence foundation** (applies to all modules — posts, users, curation —
+since they shared the same in-memory singleton and thus the same G1 defect):
+```
+docker-compose.yml                       ← local postgres:18-alpine
+drizzle.config.ts                        ← drizzle-kit config
+src/modules/shared/database/
+  client.ts            ← getDb(): postgres.js + Drizzle singleton (DATABASE_URL)
+  schema/              ← Drizzle tables (posts, users, raw-items, proposals, drafts, push-subscriptions)
+  migrations/          ← drizzle-kit generated SQL (committed)
+  seed.ts              ← idempotent UPSERT seed (admin user, curated posts)
+  in-memory-database.ts ← retained for UNIT TESTS only
+```
+Factory selection: `DATABASE_URL` present → Postgres adapter (dev/CI/prod);
+absent → in-memory adapter (unit tests).
+
+**Curation domain**:
 ```
 src/modules/curation/
   domain/
@@ -57,18 +78,20 @@ src/modules/curation/
     push-subscription.schema.ts
     curation.types.ts
   data/
-    raw-item.repository.ts
+    raw-item.repository.ts        (port + Postgres + in-memory adapters)
     proposal.repository.ts
     draft.repository.ts
     push-subscription.repository.ts
+  domain/transitions.ts     ← canTransition() state guard (addresses G3)
   api/
     curation.controller.ts  ← pure async functions
 ```
 
-`InMemoryDatabase` extended with four new `Map<string, T>` tables:
-- `rawItems`, `proposals`, `drafts`, `pushSubscriptions`
+New package scripts: `db:up`, `db:down`, `db:generate`, `db:migrate`,
+`db:seed`, `db:reset`. CI gains a Postgres service + migration step.
 
-TDD: unit tests for all schemas, repositories, and controllers (≥ 90% coverage).
+TDD: unit tests for all schemas, repositories (in-memory), transitions, and
+controllers (≥ 90% coverage); optional integration tests against the compose DB.
 
 ---
 
@@ -164,31 +187,24 @@ Env vars: `OPENAI_API_KEY`, `LINKEDIN_ACCESS_TOKEN`.
 
 ---
 
-## Phase 7 — Supabase Production Migration
+## Phase 7 — Production Database (Supabase)
 
-**Goal**: Replace all in-memory adapters with Postgres-backed adapters without
-touching controllers, pages, or actions (DIP payoff).
+**Goal**: Provision the production PostgreSQL database on Supabase. Because the
+Postgres adapters already exist from Phase 1 (same engine, reached via
+`DATABASE_URL`), this is **provisioning — not an adapter rewrite**.
 
-New files:
-```
-src/modules/curation/data/
-  supabase-raw-item.repository.ts
-  supabase-proposal.repository.ts
-  supabase-draft.repository.ts
-  supabase-push-subscription.repository.ts
-src/modules/posts/data/
-  supabase-post.repository.ts
-src/modules/auth/data/
-  supabase-user.repository.ts
-src/modules/shared/database/
-  supabase-client.ts   ← createClient singleton
-```
+Steps:
+1. Create the Supabase project; obtain the **pooled** connection string
+   (transaction mode, PgBouncer, port `6543`) for the app runtime and the
+   **direct** connection (port `5432`) for migrations.
+2. Set the production `DATABASE_URL` (pooled); configure `postgres.js`
+   serverless pooling (`max: 1`, `prepare: false`) — see
+   [`persistence.md`](persistence.md) §8.
+3. Run `drizzle-kit migrate` against the direct connection.
+4. Run the idempotent seed; smoke-test.
 
-Factory switch controlled by `DATABASE_URL` env var presence:
-- defined → Supabase adapter
-- undefined → in-memory adapter (dev/test)
-
-Env vars: `DATABASE_URL` (Supabase connection string), `SUPABASE_ANON_KEY`.
+No new repository files. `SUPABASE_ANON_KEY` is **not** required for server-side
+persistence (we connect via the Postgres wire protocol, not PostgREST).
 
 ---
 
@@ -212,6 +228,8 @@ Env vars: `DATABASE_URL` (Supabase connection string), `SUPABASE_ANON_KEY`.
 |------|----------|-----------|
 | 2026-06-04 | Produce spec docs first (Phase 0), no code | Avoids scope creep; keeps `main` stable |
 | 2026-06-04 | Bearer token for Routines, cookie JWT for admin | Different clients; two separate auth boundaries |
-| 2026-06-04 | In-memory adapters first, Supabase in Phase 7 | Matches existing `PostRepository` pattern; DIP ensures free swap |
+| 2026-06-04 | ~~In-memory adapters first, Supabase in Phase 7~~ **Superseded** | See next row |
+| 2026-06-04 | **Real Postgres from Phase 1**: Docker local + Supabase prod, single `DATABASE_URL`; in-memory kept for unit tests only | Resolves G1/G13 — in-memory singleton is not shared across routine processes nor durable across serverless instances. Same engine local/prod = parity. See [`persistence.md`](persistence.md) |
+| 2026-06-04 | Connect via Postgres wire protocol (Drizzle + postgres.js), not the Supabase JS SDK | One adapter for both local Docker and Supabase; `SUPABASE_ANON_KEY` not needed server-side |
 | 2026-06-04 | `zod-to-openapi` for all new schemas | Single source of truth; auto-generates OpenAPI docs |
 | 2026-06-04 | Web Push via VAPID (web-push npm) | Standards-based; works on all platforms without third-party service |

@@ -287,12 +287,22 @@ Browser Push API (endpoint in PushSubscription)
 | `OPENAI_API_KEY` | Conditional | DALL-E cover image generation (if using OpenAI) |
 | `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
 
-### 4.6 Phase 7 — Supabase
+### 4.6 Persistence (Phase 1 local + Phase 7 production)
+
+PostgreSQL is used from Phase 1 — Docker locally, Supabase in production —
+reached through a single Postgres connection. See [`persistence.md`](persistence.md).
+Final names/values are defined later by the owner.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DATABASE_URL` | Yes (prod) | Supabase Postgres connection string |
-| `SUPABASE_ANON_KEY` | Yes (prod) | Supabase anonymous key for client-side queries |
+| `DATABASE_URL` | Yes | Postgres connection string. Local: Docker Postgres. Prod: Supabase **pooled** URL (transaction mode, port 6543) |
+| `POSTGRES_USER` | Local | docker-compose Postgres user |
+| `POSTGRES_PASSWORD` | Local | docker-compose Postgres password |
+| `POSTGRES_DB` | Local | docker-compose database name |
+| `DIRECT_URL` | Prod | Supabase **direct** connection (port 5432) for running migrations |
+
+> `SUPABASE_ANON_KEY` is **not** required: persistence uses the Postgres wire
+> protocol (Drizzle + postgres.js), not the Supabase JS/PostgREST SDK.
 
 All variables must be added to `.env.example` with placeholder values before
 their respective phases land in `main`.
