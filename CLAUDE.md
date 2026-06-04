@@ -28,6 +28,9 @@ Read `@AGENTS.md` for context on technologies used and project structure. Next.j
 ## Git Workflow & Conventions
 
 - **Model:** GitHub Flow. Never commit directly to `main`.
+- **New task = new branch:** At the start of **every** new task, create a branch using the
+  **`feature/***`** prefix (kebab-case description), branched from the **latest `main`**
+  (always `git fetch origin main` first). Example: `feature/post-comments`.
 - **Branch Naming:** `tipo/descricao-kebab-case` (e.g., `feature/user-authentication`, `fix/login-redirect`, `test/auth-flow`).
 - **Commits:** Use Semantic Commits: `feat:`, `fix:`, `chore:`, `test:`, `refactor:`, `docs:` followed by a brief description.
 
@@ -35,7 +38,7 @@ Read `@AGENTS.md` for context on technologies used and project structure. Next.j
 
 When starting a task:
 
-1. Create a new branch from the latest `main`.
+1. Create a new `feature/***` branch from the latest `main` (`git fetch origin main` first).
 2. Write test skeleton following TDD, BDD, and AAA.
 3. Implement minimal code to pass tests (respecting YAGNI and DRY).
 4. Refactor to ensure SRP, DIP, strict typing, side-effect isolation, and low complexity.
