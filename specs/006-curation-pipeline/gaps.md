@@ -1,0 +1,157 @@
+# Architectural Gaps — Curation Pipeline
+
+**Created**: 2026-06-04
+**Status**: Living document — updated as gaps are resolved
+**Scope**: Conceptual/architectural review of `plan.md` + `spec.md` (Phase 0)
+
+This document tracks the architectural and conceptual gaps found during the
+Phase 0 review of the curation pipeline. It is the single source of truth for
+**which gaps are open, planned, resolved, or consciously accepted**.
+
+## Status legend
+
+| Status | Meaning |
+|--------|---------|
+| 🔴 Open | Identified, no resolution decided yet |
+| 🟡 Planned | Resolution agreed; documented; not yet implemented |
+| 🟢 Resolved | Resolution agreed and reflected in spec/plan (or implemented) |
+| ⚪ Accepted | Conscious decision to not address (YAGNI / out of scope) |
+
+## Summary table
+
+| ID | Severity | Status | Title | Resolution / Notes |
+|----|----------|--------|-------|--------------------|
+| G1 | Critical | 🟢 Resolved | In-memory persistence incompatible with routines + serverless | Docker Postgres local + Supabase prod via single `DATABASE_URL` adapter — see [`persistence.md`](persistence.md) |
+| G2 | Critical | 🔴 Open | No "consumed" terminal state → reprocessing/duplicates | Add consumed sub-state/`consumedAt` on `RawItem` and `Proposal` |
+| G3 | Critical | 🔴 Open | State-transition validation has no owner (anemic model) | Domain service `canTransition(from, event)` enforced by every write |
+| G4 | Critical | 🔴 Open | Ingest without idempotency/dedup | Unique `sourceUrl` + upsert; idempotency key on routine POSTs |
+| G5 | High | 🔴 Open | Publication is multi-side-effect without atomicity | `createPost` critical/transactional; cover + LinkedIn best-effort async |
+| G6 | High | 🔴 Open | Push trigger ownership + phase ordering | Trigger from routine-submission controller; auth the `send` endpoint |
+| G7 | High | 🔴 Open | Draft slug uniqueness crosses module boundary | Validate slug uniqueness at publish time, not at draft creation |
+| G8 | High | 🔴 Open | Mobile push platform barriers untreated | iOS PWA requirement; `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; permission UX |
+| G9 | Medium | 🔴 Open | No pagination contract on list endpoints | Reuse `ListQuery` pattern (limit/offset/cursor) |
+| G10 | Medium | 🔴 Open | No provenance (`reviewedBy`) | Decision needed (single-admin → possibly Accepted) |
+| G11 | Medium | 🔴 Open | Cover image generated at publish, outside human review | Generate at draft stage; confirm `Post` has cover field |
+| G12 | Medium | 🔴 Open | "Claude Code Routine" vs Claude API ambiguity | Define execution model (agent headless vs SDK) |
+| G13 | Medium | 🟢 Resolved | Supabase migration ≠ "swap adapters" | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md) |
+| G14 | Medium | 🔴 Open | Bearer token compare not timing-safe; no rotation | `timingSafeEqual`; rotation in runbook |
+| G15 | Low | 🔴 Open | `estimatedReadingTimeMinutes` premature on Proposal | Derive from Draft content; consider removing |
+| G16 | Low | 🔴 Open | `reviewedAt` reset semantics on resubmit undefined | Define reset behavior on `revision_requested → pending` |
+| G17 | Low | 🔴 Open | Push payload not specified | Minimal payload (id + type); SW fetches detail |
+
+---
+
+## Detailed entries
+
+### G1 — In-memory persistence incompatible with routines + serverless 🟢
+
+**Severity**: Critical · **Status**: Resolved (design)
+
+The `InMemoryDatabase` singleton is **per-process**. Routines (Phase 5) run as
+separate processes and serverless deployments (Vercel) spread requests across
+ephemeral instances, so in-memory state is neither shared nor durable.
+
+**Resolution**: Adopt a real PostgreSQL database from Phase 1 — **Docker +
+docker-compose locally**, **Supabase in production** — both reached through a
+single Postgres connection (`DATABASE_URL`). In-memory adapters are retained
+only for unit tests. Full plan in [`persistence.md`](persistence.md).
+
+This also resolves **G13** (Supabase is no longer a risky late swap — it is the
+same engine from day one) and removes the ephemeral-data-loss risk.
+
+### G2 — No "consumed" terminal state 🔴
+
+`RawItem` stays `queued` after the Ideate routine consumes it, and `Proposal`
+stays `approved` after the Enrich routine drafts it → both get re-picked on the
+next cron run, producing duplicate Proposals/Drafts. Needs a consumed
+sub-state (`ideated`/`drafted`) or a `consumedAt` marker, and the routine
+queries must exclude already-consumed items.
+
+### G3 — State-transition validation has no owner 🔴
+
+Transitions are tabulated in `spec.md` but nothing enforces them. A raw
+`update(id, { status })` could perform illegal jumps (e.g. `published →
+pending`). Introduce a domain service (`canTransition(from, event)` per entity)
+that every action/endpoint must call before persisting a status change.
+
+### G4 — Ingest without idempotency/dedup 🔴
+
+Scheduled RSS ingest re-reads the same feed each run; without `sourceUrl`
+uniqueness (covering `discarded` items too), duplicates accumulate and
+human-discarded items resurface. Add unique `sourceUrl` + upsert, and an
+idempotency key on routine POSTs (cron can re-deliver).
+
+### G5 — Publication multi-side-effect without atomicity 🔴
+
+`publishDraft` performs `createPost` + cover-image generation + LinkedIn post.
+Partial failure (post created, LinkedIn fails) leaves an undefined state.
+Classify `createPost` as critical/transactional (sets `published` +
+`publishedPostId`); cover image and LinkedIn become best-effort async side
+effects with their own retry, never reverting the publication.
+
+### G6 — Push trigger ownership + phase ordering 🔴
+
+Phase 3 (Push) precedes Phase 4 (the endpoints that create proposals/drafts
+which trigger the push), so it cannot be tested end-to-end in isolation.
+`sendPush` should be invoked by the routine-submission controller, not a
+stand-alone `send/route.ts`; if that endpoint stays HTTP, it needs auth.
+
+### G7 — Draft slug uniqueness crosses module boundary 🔴
+
+"Unique within drafts + posts" forces `DraftRepository` to query the Posts
+table, coupling modules; two pending drafts can also claim the same slug and
+only collide at publish. Validate slug uniqueness **at publish time**; treat
+the draft slug as a candidate.
+
+### G8 — Mobile push platform barriers 🔴
+
+iOS Safari only delivers Web Push when the site is installed as a PWA;
+`VAPID_PUBLIC_KEY` must be client-exposed (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`); the
+subscribe/permission UX flow is unspecified. All required for the "approve from
+mobile" goal.
+
+### G9 — No pagination contract 🔴
+
+List endpoints are "filterable by status" but have no `limit/offset/cursor`.
+RawItems accumulate; reuse the existing `ListQuery` pattern from Posts.
+
+### G10 — No provenance (`reviewedBy`) 🔴
+
+`reviewedAt`/`approvedAt` exist but not *who* acted. For a single-admin blog
+this may be YAGNI — needs a conscious decision (candidate for ⚪ Accepted).
+
+### G11 — Cover image generated at publish 🔴
+
+The admin approves a draft before any cover image exists; generation also adds
+latency to the approval action. Consider generating at draft stage so the human
+reviews it; confirm the `Post` entity has a cover-image field.
+
+### G12 — "Claude Code Routine" vs Claude API ambiguity 🔴
+
+Plan says "Claude Code Routines" but env uses `ANTHROPIC_API_KEY` (SDK). These
+are different execution models (headless agent vs API call). Define which.
+
+### G13 — Supabase migration ≠ "swap adapters" 🟢
+
+**Resolved** by G1's decision: Postgres is used from Phase 1, so production is
+the same engine; seeding becomes SQL migrations + idempotent upserts from the
+start. See [`persistence.md`](persistence.md).
+
+### G14 — Bearer token compare + rotation 🔴
+
+Compare `ROUTINES_API_KEY` with `timingSafeEqual` (as `verifyPassword` already
+does); document key rotation in the Phase 8 runbook.
+
+### G15 — `estimatedReadingTimeMinutes` premature 🔴
+
+Reading time derives from the Draft's content, unknowable at ideation. Consider
+removing from `Proposal` (YAGNI).
+
+### G16 — `reviewedAt` reset semantics 🔴
+
+On `revision_requested → pending` (resubmit), is `reviewedAt` cleared? Define.
+
+### G17 — Push payload unspecified 🔴
+
+Payloads traverse Apple/Google push services; keep them minimal (id + type) and
+have the service worker fetch details. Specify the payload contract.
