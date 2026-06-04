@@ -5,8 +5,8 @@ import { Sidebar } from "@/components/Sidebar";
 import { listPosts } from "@/modules/posts/api/post.controller";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
-export default function Home() {
-  const posts = listPosts(getPostRepository(), {});
+export default async function Home() {
+  const posts = await listPosts(getPostRepository(), {});
   const featured = posts.find((p) => p.featured);
   const rest = posts.filter((p) => !p.featured);
 

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { requireApiSession } from "@/modules/auth/services/session";
 import {
   jsonError,
   jsonOk,
@@ -14,17 +15,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: NextRequest): Response {
+export async function GET(request: NextRequest): Promise<Response> {
   const rawQuery = Object.fromEntries(request.nextUrl.searchParams.entries());
   const parsed = listPostsQuerySchema.safeParse(rawQuery);
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
-  const posts = listPosts(getPostRepository(), parsed.data);
+  const posts = await listPosts(getPostRepository(), parsed.data);
   return jsonOk(posts);
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const session = await requireApiSession();
+  if (!session) {
+    return jsonError("Unauthorized", 401);
+  }
   const body = await readJsonBody(request);
   if (!body.ok) {
     return jsonError("Malformed JSON body", 400);
@@ -33,6 +38,6 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
-  const created = createPost(getPostRepository(), parsed.data);
+  const created = await createPost(getPostRepository(), parsed.data);
   return jsonOk(created, 201);
 }

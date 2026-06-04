@@ -4,7 +4,7 @@ import {
   getPostRepository,
   InMemoryPostRepository,
 } from "@/modules/posts/data/post.repository";
-import type { CreatePostInput } from "@/modules/posts/domain/post.types";
+import type { CreatePostInput, Post } from "@/modules/posts/domain/post.types";
 
 const createInput: CreatePostInput = {
   slug: "novo-post",
@@ -17,16 +17,20 @@ const createInput: CreatePostInput = {
   tags: ["TypeScript"],
 };
 
+function storeOf(posts: Post[] = []): Map<string, Post> {
+  return new Map(posts.map((post) => [post.id, post]));
+}
+
 describe("Dado o InMemoryPostRepository", () => {
   let repository: InMemoryPostRepository;
 
   beforeEach(() => {
-    repository = new InMemoryPostRepository();
+    repository = new InMemoryPostRepository(storeOf());
   });
 
-  it("Deve criar um post atribuindo id e timestamps", () => {
+  it("Deve criar um post atribuindo id e timestamps", async () => {
     // Act
-    const created = repository.create(createInput);
+    const created = await repository.create(createInput);
 
     // Assert
     expect(created.id).toMatch(/[0-9a-f-]{36}/);
@@ -34,109 +38,103 @@ describe("Dado o InMemoryPostRepository", () => {
     expect(created.title).toBe("Novo post");
   });
 
-  it("Deve recuperar um post pelo id", () => {
+  it("Deve recuperar um post pelo id", async () => {
     // Arrange
-    const created = repository.create(createInput);
+    const created = await repository.create(createInput);
 
     // Act
-    const found = repository.findById(created.id);
+    const found = await repository.findById(created.id);
 
     // Assert
     expect(found).toEqual(created);
   });
 
-  it("Deve retornar undefined ao buscar um id inexistente", () => {
+  it("Deve retornar undefined ao buscar um id inexistente", async () => {
     // Act & Assert
-    expect(repository.findById("missing")).toBeUndefined();
+    expect(await repository.findById("missing")).toBeUndefined();
   });
 
-  it("Deve recuperar um post pelo slug", () => {
+  it("Deve recuperar um post pelo slug", async () => {
     // Arrange
-    const created = repository.create(createInput);
+    const created = await repository.create(createInput);
 
     // Act
-    const found = repository.findBySlug(createInput.slug);
+    const found = await repository.findBySlug(createInput.slug);
 
     // Assert
     expect(found).toEqual(created);
   });
 
-  it("Deve retornar undefined ao buscar um slug inexistente", () => {
+  it("Deve retornar undefined ao buscar um slug inexistente", async () => {
     // Act & Assert
-    expect(repository.findBySlug("slug-inexistente")).toBeUndefined();
+    expect(await repository.findBySlug("slug-inexistente")).toBeUndefined();
   });
 
-  it("Deve listar todos os posts armazenados", () => {
+  it("Deve listar todos os posts armazenados", async () => {
     // Arrange
-    repository.create(createInput);
-    repository.create({ ...createInput, slug: "outro-post" });
+    await repository.create(createInput);
+    await repository.create({ ...createInput, slug: "outro-post" });
 
     // Act
-    const all = repository.findAll();
+    const all = await repository.findAll();
 
     // Assert
     expect(all).toHaveLength(2);
   });
 
-  it("Deve atualizar um post existente e mudar updatedAt", () => {
+  it("Deve atualizar um post existente e mudar updatedAt", async () => {
     // Arrange
-    const created = repository.create(createInput);
+    const created = await repository.create(createInput);
 
     // Act
-    const updated = repository.update(created.id, { title: "Atualizado" });
+    const updated = await repository.update(created.id, {
+      title: "Atualizado",
+    });
 
     // Assert
     expect(updated?.title).toBe("Atualizado");
     expect(updated?.createdAt).toBe(created.createdAt);
   });
 
-  it("Deve retornar undefined ao atualizar um id inexistente", () => {
+  it("Deve retornar undefined ao atualizar um id inexistente", async () => {
     // Act & Assert
-    expect(repository.update("missing", { title: "x" })).toBeUndefined();
+    expect(await repository.update("missing", { title: "x" })).toBeUndefined();
   });
 
-  it("Deve remover um post existente retornando true", () => {
+  it("Deve remover um post existente retornando true", async () => {
     // Arrange
-    const created = repository.create(createInput);
+    const created = await repository.create(createInput);
 
     // Act & Assert
-    expect(repository.remove(created.id)).toBe(true);
-    expect(repository.findById(created.id)).toBeUndefined();
+    expect(await repository.remove(created.id)).toBe(true);
+    expect(await repository.findById(created.id)).toBeUndefined();
   });
 
-  it("Deve retornar false ao remover um id inexistente", () => {
+  it("Deve retornar false ao remover um id inexistente", async () => {
     // Act & Assert
-    expect(repository.remove("missing")).toBe(false);
+    expect(await repository.remove("missing")).toBe(false);
   });
 
-  it("Deve semear o store a partir dos posts iniciais do construtor", () => {
+  it("Deve ler os posts iniciais da store fornecida", async () => {
     // Arrange
-    const seeded = new InMemoryPostRepository([
-      createMockPost(),
-      createMockPost(),
-    ]);
+    const seeded = new InMemoryPostRepository(
+      storeOf([createMockPost(), createMockPost()]),
+    );
 
     // Act & Assert
-    expect(seeded.findAll()).toHaveLength(2);
+    expect(await seeded.findAll()).toHaveLength(2);
   });
 });
 
 describe("Dado o getPostRepository", () => {
-  it("Deve retornar o mesmo singleton já semeado", () => {
-    // Act
-    const first = getPostRepository();
-    const second = getPostRepository();
-
-    // Assert
-    expect(first).toBe(second);
-    expect(first.findAll().length).toBeGreaterThan(0);
-  });
-
-  it("Deve semear o conteúdo curado acessível por slug", () => {
+  it("Deve ler do banco semeado (conteúdo curado por slug)", async () => {
     // Act
     const repository = getPostRepository();
 
     // Assert
-    expect(repository.findBySlug("rsc-mental-model")?.featured).toBe(true);
+    expect((await repository.findAll()).length).toBeGreaterThan(0);
+    expect((await repository.findBySlug("rsc-mental-model"))?.featured).toBe(
+      true,
+    );
   });
 });

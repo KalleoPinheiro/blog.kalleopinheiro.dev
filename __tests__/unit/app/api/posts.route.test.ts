@@ -1,6 +1,14 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/modules/auth/services/session", () => ({
+  requireApiSession: vi.fn(),
+}));
+
 import { GET, POST } from "@/app/api/posts/route";
+import { requireApiSession } from "@/modules/auth/services/session";
+
+const sessionMock = vi.mocked(requireApiSession);
 
 const validBody = {
   slug: "route-post",
@@ -13,6 +21,13 @@ const validBody = {
   tags: ["React"],
 };
 
+const adminClaims = {
+  sub: "11111111-1111-4111-8111-111111111111",
+  email: "admin@blog.dev",
+  name: "Admin",
+  role: "admin" as const,
+};
+
 function jsonRequest(body: unknown): Request {
   return new Request("http://localhost/api/posts", {
     method: "POST",
@@ -20,54 +35,54 @@ function jsonRequest(body: unknown): Request {
   });
 }
 
+beforeEach(() => {
+  sessionMock.mockReset();
+});
+
 describe("Dado o endpoint GET /api/posts", () => {
   it("Deve retornar a lista de posts semeados", async () => {
-    // Act
-    const response = GET(new NextRequest("http://localhost/api/posts"));
+    const response = await GET(new NextRequest("http://localhost/api/posts"));
     const body = await response.json();
 
-    // Assert
     expect(response.status).toBe(200);
     expect(body.success).toBe(true);
     expect(Array.isArray(body.data)).toBe(true);
   });
 
   it("Deve responder 400 quando a query é inválida", async () => {
-    // Act
-    const response = GET(
+    const response = await GET(
       new NextRequest("http://localhost/api/posts?category=invalida"),
     );
-
-    // Assert
     expect(response.status).toBe(400);
   });
 });
 
 describe("Dado o endpoint POST /api/posts", () => {
-  it("Deve criar um post e responder 201", async () => {
-    // Act
+  it("Deve responder 401 sem sessão", async () => {
+    sessionMock.mockResolvedValue(null);
+    const response = await POST(jsonRequest(validBody));
+    expect(response.status).toBe(401);
+  });
+
+  it("Deve criar um post e responder 201 quando autenticado", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
     const response = await POST(jsonRequest(validBody));
     const body = await response.json();
 
-    // Assert
     expect(response.status).toBe(201);
     expect(body.data.id).toBeDefined();
     expect(body.data.title).toBe("Route post");
   });
 
   it("Deve responder 400 quando o payload é inválido", async () => {
-    // Act
+    sessionMock.mockResolvedValue(adminClaims);
     const response = await POST(jsonRequest({ ...validBody, category: "x" }));
-
-    // Assert
     expect(response.status).toBe(400);
   });
 
   it("Deve responder 400 quando o corpo é JSON malformado", async () => {
-    // Act
+    sessionMock.mockResolvedValue(adminClaims);
     const response = await POST(jsonRequest("{not json"));
-
-    // Assert
     expect(response.status).toBe(400);
   });
 });

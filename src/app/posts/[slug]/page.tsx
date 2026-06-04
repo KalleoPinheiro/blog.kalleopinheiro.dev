@@ -13,8 +13,9 @@ const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
     "rsc-mental-model": { Body: RscMentalModelBody, toc: RSC_TOC },
   };
 
-export function generateStaticParams() {
-  return listPosts(getPostRepository(), {}).map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const posts = await listPosts(getPostRepository(), {});
+  return posts.map((p) => ({ slug: p.slug }));
 }
 
 interface PageProps {
@@ -24,11 +25,12 @@ interface PageProps {
 export default async function PostPage({ params }: PageProps) {
   const { slug } = await params;
   const repository = getPostRepository();
-  const post = getPostBySlug(repository, slug);
+  const post = await getPostBySlug(repository, slug);
   if (!post) notFound();
 
+  const allPosts = await listPosts(repository, {});
   const body = BODIES[slug];
-  const related = listPosts(repository, {})
+  const related = allPosts
     .filter((p) => p.slug !== slug && !p.featured)
     .slice(0, 2);
 
