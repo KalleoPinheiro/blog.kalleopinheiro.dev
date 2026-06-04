@@ -136,10 +136,10 @@ sent when new proposals or drafts arrive.
        │ approved │ │rejected│ │  revision_requested  │
        └──────────┘ └────────┘ └────────────────────┘
                     (terminal)   │
-                                 │ (Ideate routine submits revision)
+                                 │ resubmit (Ideate routine submits revision)
                                  ▼
                            ┌──────────┐
-                           │ approved │
+                           │ pending  │ ──── back to admin review
                            └──────────┘
 ```
 
