@@ -1,0 +1,372 @@
+# Feature Specification: Curation Pipeline — Phase 0
+
+**Feature Branch**: `feature/curation-pipeline-spec`  
+**Created**: 2026-06-04  
+**Status**: Phase 0 (Discovery & Contracts)  
+**Spec version**: 1.0.0
+
+> Phase 0 produces **spec artefacts only** — no executable code.
+> All subsequent phases will reference this document as their contract baseline.
+
+---
+
+## 1. Domain Entities
+
+### 1.1 `RawItem`
+
+Represents a piece of external content discovered by the Ingest routine
+(RSS feed entry, social post, link, etc.) before any human judgement.
+
+```typescript
+{
+  id: string;                       // UUID v4
+  sourceType: "rss" | "twitter" | "linkedin" | "manual";
+  sourceUrl: string;                // canonical URL of the original content
+  title: string;
+  summary: string | null;
+  publishedAt: string | null;       // ISO-8601; null if unknown
+  tags: string[];
+  status: "new" | "queued" | "discarded";
+  createdAt: string;                // ISO-8601
+  updatedAt: string;
+}
+```
+
+**Invariants**:
+- `sourceUrl` must be a valid URL.
+- `status` transitions: `new → queued | discarded` (terminal states: `discarded`).
+
+---
+
+### 1.2 `Proposal`
+
+An ideation result: the Ideate routine picks queued `RawItem`s and submits
+a content proposal for admin review.
+
+```typescript
+{
+  id: string;                       // UUID v4
+  rawItemId: string | null;         // FK → RawItem.id (null if originated manually)
+  title: string;                    // proposed post title
+  angle: string;                    // unique angle / hook for the post
+  targetAudience: string;
+  outline: string[];                // array of section headings
+  estimatedReadingTimeMinutes: number;
+  status: "pending" | "approved" | "rejected" | "revision_requested";
+  revisionNotes: string | null;     // set when status = revision_requested
+  reviewedAt: string | null;        // ISO-8601; set when status changes from pending
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+**Invariants**:
+- `outline` must have ≥ 2 entries.
+- `revisionNotes` required when `status = "revision_requested"`.
+
+---
+
+### 1.3 `Draft`
+
+An enriched, fully written post draft generated from an approved `Proposal`
+by the Enrich-and-Write routine. Awaits admin approval before publishing.
+
+```typescript
+{
+  id: string;                       // UUID v4
+  proposalId: string;               // FK → Proposal.id
+  title: string;                    // may differ from proposal title after enrichment
+  slug: string;                     // kebab-case; unique within drafts + posts
+  content: string;                  // Markdown body
+  excerpt: string;
+  tags: string[];
+  category: string;
+  coverImagePrompt: string | null;  // prompt for image generation in Phase 6
+  status: "pending" | "edit_requested" | "approved" | "published";
+  editNotes: string | null;         // set when status = edit_requested
+  approvedAt: string | null;        // ISO-8601
+  publishedPostId: string | null;   // FK → Post.id; set after publication
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+**Invariants**:
+- `slug` must match `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`.
+- `editNotes` required when `status = "edit_requested"`.
+- `publishedPostId` set only when `status = "published"`.
+
+---
+
+### 1.4 `PushSubscription`
+
+Stores a Web Push subscription for the admin so push notifications can be
+sent when new proposals or drafts arrive.
+
+```typescript
+{
+  id: string;                       // UUID v4
+  userId: string;                   // FK → User.id
+  endpoint: string;                 // push endpoint URL (unique)
+  p256dh: string;                   // client public key (base64url)
+  auth: string;                     // auth secret (base64url)
+  userAgent: string | null;         // for display in UI
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+**Invariants**:
+- `endpoint` must be unique per user (upsert on re-registration).
+
+---
+
+## 2. State Machines
+
+### 2.1 Proposal State Machine
+
+```
+          ┌────────────────────┐
+          │       pending      │◄──── created by Ideate routine
+          └────────────────────┘
+             │        │       │
+    approve  │ reject │       │ request_revision
+             ▼        ▼       ▼
+       ┌──────────┐ ┌────────┐ ┌────────────────────┐
+       │ approved │ │rejected│ │  revision_requested  │
+       └──────────┘ └────────┘ └────────────────────┘
+                    (terminal)   │
+                                 │ (Ideate routine submits revision)
+                                 ▼
+                           ┌──────────┐
+                           │ approved │
+                           └──────────┘
+```
+
+**Allowed transitions**:
+
+| From | Event | To | Actor |
+|------|-------|-----|-------|
+| `pending` | approve | `approved` | Admin |
+| `pending` | reject | `rejected` | Admin |
+| `pending` | request_revision | `revision_requested` | Admin |
+| `revision_requested` | resubmit | `pending` | Routine (via API) |
+
+`rejected` is a terminal state — no further transitions.
+
+---
+
+### 2.2 Draft State Machine
+
+```
+          ┌────────────────────┐
+          │       pending      │◄──── created by Enrich routine
+          └────────────────────┘
+             │              │
+     approve │              │ request_edit
+             ▼              ▼
+       ┌──────────┐  ┌─────────────────┐
+       │ approved │  │  edit_requested  │
+       └──────────┘  └─────────────────┘
+             │                │
+    publish  │                │ (Enrich routine submits edit)
+             ▼                ▼
+       ┌──────────┐      ┌──────────┐
+       │published │      │ pending  │
+       └──────────┘      └──────────┘
+       (terminal)
+```
+
+**Allowed transitions**:
+
+| From | Event | To | Actor |
+|------|-------|-----|-------|
+| `pending` | approve | `approved` | Admin |
+| `pending` | request_edit | `edit_requested` | Admin |
+| `edit_requested` | resubmit | `pending` | Routine (via API) |
+| `approved` | publish | `published` | System (auto on approval in Phase 6) |
+
+`published` is a terminal state.
+
+---
+
+## 3. Security Model
+
+Two distinct authentication boundaries exist in this system.
+
+### 3.1 Admin Session (Cookie-based JWT)
+
+- **Clients**: Human admin via browser.
+- **Mechanism**: httpOnly cookie containing a signed JWT (`jose` HS256).
+- **Secret**: `AUTH_SECRET` env var.
+- **Protected resources**: All `/admin/*` routes (enforced by `proxy.ts` matcher),
+  all admin Server Actions.
+- **Existing implementation**: `src/modules/auth/services/session.ts`.
+
+### 3.2 Routine Bearer Token
+
+- **Clients**: Claude Code Routines (automated scripts, server-to-server).
+- **Mechanism**: `Authorization: Bearer <ROUTINES_API_KEY>` header on every request.
+- **Secret**: `ROUTINES_API_KEY` env var (high-entropy random string, ≥ 32 chars).
+- **Protected resources**: All `/api/routines/*` endpoints.
+- **Implementation (Phase 4)**: `requireBearerToken()` guard function in
+  `src/modules/auth/services/session.ts` or a dedicated `routine-auth.ts`.
+
+### 3.3 Web Push VAPID
+
+- **Mechanism**: VAPID keypair signs every push message.
+- **Secrets**: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+- **Scope**: Push notifications sent only to subscriptions belonging to admin users.
+
+### 3.4 Security Boundaries Summary
+
+```
+Browser (admin)
+  │  httpOnly cookie JWT
+  ▼
+/admin/* pages + Server Actions ──── AUTH_SECRET (cookie verify)
+                                          │
+                                          ▼
+                                   PostRepository
+                                   CurationRepository
+
+Claude Code Routines
+  │  Authorization: Bearer <ROUTINES_API_KEY>
+  ▼
+/api/routines/* endpoints ────────── ROUTINES_API_KEY (header verify)
+                                          │
+                                          ▼
+                                   RawItemRepository
+                                   ProposalRepository
+                                   DraftRepository
+
+Push service (server-only)
+  │  VAPID keypair
+  ▼
+Browser Push API (endpoint in PushSubscription)
+```
+
+---
+
+## 4. Environment Variables
+
+### 4.1 Existing (Phases 0–4 inherited)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `AUTH_SECRET` | Yes | JWT signing secret (≥ 32 chars random) |
+| `AUTH_ADMIN_EMAIL` | No | Seed admin email (default `admin@blog.dev`) |
+| `AUTH_ADMIN_PASSWORD` | No | Seed admin password (default `admin123`) |
+| `AUTH_ADMIN_NAME` | No | Seed admin display name |
+
+### 4.2 Phase 4 — Routine Endpoints
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `ROUTINES_API_KEY` | Yes | Bearer token for Routine → API calls (≥ 32 chars) |
+
+### 4.3 Phase 3 — Web Push
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `VAPID_PUBLIC_KEY` | Yes | VAPID public key (base64url, generated once) |
+| `VAPID_PRIVATE_KEY` | Yes | VAPID private key (base64url, **never expose to client**) |
+| `VAPID_SUBJECT` | Yes | Contact URI, e.g. `mailto:admin@blog.dev` |
+
+### 4.4 Phase 5 — Routines
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `ANTHROPIC_API_KEY` | Yes | Claude API key for ideation and writing routines |
+| `ROUTINES_BASE_URL` | Yes | Base URL of the Next.js app for routine → API calls |
+
+### 4.5 Phase 6 — Auto-publish
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `OPENAI_API_KEY` | Conditional | DALL-E cover image generation (if using OpenAI) |
+| `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
+
+### 4.6 Phase 7 — Supabase
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | Yes (prod) | Supabase Postgres connection string |
+| `SUPABASE_ANON_KEY` | Yes (prod) | Supabase anonymous key for client-side queries |
+
+All variables must be added to `.env.example` with placeholder values before
+their respective phases land in `main`.
+
+---
+
+## 5. OpenAPI Contracts
+
+> Full OpenAPI spec will be auto-generated via `@asteasolutions/zod-to-openapi`
+> from zod schemas in Phase 1. The contracts below define the surface area;
+> exact request/response bodies will be typed by zod schemas.
+
+### 5.1 Admin Routes (requires admin session cookie)
+
+```
+GET    /api/admin/curation/raw-items             list RawItems (filterable by status)
+GET    /api/admin/curation/raw-items/{id}        get RawItem by id
+
+GET    /api/admin/curation/proposals             list Proposals (filterable by status)
+GET    /api/admin/curation/proposals/{id}        get Proposal
+PATCH  /api/admin/curation/proposals/{id}        update status (approve/reject/revision)
+
+GET    /api/admin/curation/drafts                list Drafts (filterable by status)
+GET    /api/admin/curation/drafts/{id}           get Draft
+PATCH  /api/admin/curation/drafts/{id}           update status (approve/edit_requested)
+POST   /api/admin/curation/drafts/{id}/publish   trigger publication (Phase 6)
+```
+
+### 5.2 Routine Routes (requires Bearer token)
+
+```
+POST   /api/routines/raw-items                   ingest new raw item(s)
+POST   /api/routines/proposals                   submit ideation proposal
+PATCH  /api/routines/proposals/{id}/resubmit     re-submit after revision request
+POST   /api/routines/drafts                      submit enriched draft
+PATCH  /api/routines/drafts/{id}/resubmit        re-submit after edit request
+```
+
+### 5.3 Web Push Routes (requires admin session cookie)
+
+```
+POST   /api/push/subscribe                       save PushSubscription for current user
+DELETE /api/push/unsubscribe                     remove PushSubscription for current user
+```
+
+### 5.4 Common Response Envelope
+
+All endpoints follow the existing `ApiResult<T>` discriminated union:
+
+```typescript
+// success
+{ success: true;  data: T }
+
+// error
+{ success: false; error: string; issues?: ZodIssue[] }
+```
+
+HTTP status codes:
+- `200` — successful read/update
+- `201` — successful create
+- `400` — validation error (includes `issues`)
+- `401` — missing or invalid auth
+- `403` — authenticated but insufficient role
+- `404` — entity not found
+- `409` — conflict (e.g. duplicate slug)
+
+---
+
+## 6. Acceptance Criteria (Phase 0)
+
+Phase 0 is complete when:
+
+- [x] `specs/006-curation-pipeline/plan.md` committed to `main`
+- [x] `specs/006-curation-pipeline/spec.md` committed to `main`
+- [ ] PR reviewed and merged
+
+No tests, no implementation code, no migrations land in this phase.
