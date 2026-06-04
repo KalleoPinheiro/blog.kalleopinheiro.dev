@@ -34,51 +34,53 @@ function paginate(posts: Post[], query: ListPostsQuery): Post[] {
   return posts.slice(start, end);
 }
 
-/** Returns posts filtered by the supplied query and paginated. Pure given a repo. */
-export function listPosts(
+/** Returns posts filtered by the supplied query and paginated. */
+export async function listPosts(
   repository: PostRepository,
   query: ListPostsQuery,
-): Post[] {
-  const filtered = repository
-    .findAll()
-    .filter(
-      (post) =>
-        matchesCategory(post, query.category) &&
-        matchesTag(post, query.tag) &&
-        matchesSearch(post, query.q),
-    );
+): Promise<Post[]> {
+  const all = await repository.findAll();
+  const filtered = all.filter(
+    (post) =>
+      matchesCategory(post, query.category) &&
+      matchesTag(post, query.tag) &&
+      matchesSearch(post, query.q),
+  );
   return paginate(filtered, query);
 }
 
-export function getPost(
+export async function getPost(
   repository: PostRepository,
   id: string,
-): Post | undefined {
+): Promise<Post | undefined> {
   return repository.findById(id);
 }
 
-export function getPostBySlug(
+export async function getPostBySlug(
   repository: PostRepository,
   slug: string,
-): Post | undefined {
+): Promise<Post | undefined> {
   return repository.findBySlug(slug);
 }
 
-export function createPost(
+export async function createPost(
   repository: PostRepository,
   input: CreatePostInput,
-): Post {
+): Promise<Post> {
   return repository.create(input);
 }
 
-export function updatePost(
+export async function updatePost(
   repository: PostRepository,
   id: string,
   patch: UpdatePostInput,
-): Post | undefined {
+): Promise<Post | undefined> {
   return repository.update(id, patch);
 }
 
-export function removePost(repository: PostRepository, id: string): boolean {
+export async function removePost(
+  repository: PostRepository,
+  id: string,
+): Promise<boolean> {
   return repository.remove(id);
 }

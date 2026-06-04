@@ -1,3 +1,4 @@
+import { requireApiSession } from "@/modules/auth/services/session";
 import {
   jsonError,
   jsonOk,
@@ -39,7 +40,7 @@ export async function GET(
   if (!resolved.ok) {
     return resolved.response;
   }
-  const post = getPost(getPostRepository(), resolved.id);
+  const post = await getPost(getPostRepository(), resolved.id);
   return post ? jsonOk(post) : jsonError(NOT_FOUND, 404);
 }
 
@@ -47,6 +48,9 @@ async function handleUpdate(
   request: Request,
   context: RouteContext,
 ): Promise<Response> {
+  if (!(await requireApiSession())) {
+    return jsonError("Unauthorized", 401);
+  }
   const resolved = await resolveId(context);
   if (!resolved.ok) {
     return resolved.response;
@@ -59,7 +63,11 @@ async function handleUpdate(
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
-  const updated = updatePost(getPostRepository(), resolved.id, parsed.data);
+  const updated = await updatePost(
+    getPostRepository(),
+    resolved.id,
+    parsed.data,
+  );
   return updated ? jsonOk(updated) : jsonError(NOT_FOUND, 404);
 }
 
@@ -70,11 +78,14 @@ export async function DELETE(
   _request: Request,
   context: RouteContext,
 ): Promise<Response> {
+  if (!(await requireApiSession())) {
+    return jsonError("Unauthorized", 401);
+  }
   const resolved = await resolveId(context);
   if (!resolved.ok) {
     return resolved.response;
   }
-  const removed = removePost(getPostRepository(), resolved.id);
+  const removed = await removePost(getPostRepository(), resolved.id);
   return removed
     ? new Response(null, { status: 204 })
     : jsonError(NOT_FOUND, 404);

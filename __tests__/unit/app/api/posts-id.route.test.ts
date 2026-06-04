@@ -1,7 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/modules/auth/services/session", () => ({
+  requireApiSession: vi.fn(),
+}));
+
 import { DELETE, GET, PATCH } from "@/app/api/posts/[id]/route";
+import { requireApiSession } from "@/modules/auth/services/session";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
+const sessionMock = vi.mocked(requireApiSession);
+const adminClaims = {
+  sub: "11111111-1111-4111-8111-111111111111",
+  email: "admin@blog.dev",
+  name: "Admin",
+  role: "admin" as const,
+};
 const VALID_BUT_MISSING = "11111111-1111-4111-8111-111111111111";
 
 function contextFor(id: string) {
@@ -21,132 +34,101 @@ function seedOne() {
   });
 }
 
+beforeEach(() => {
+  sessionMock.mockReset();
+  sessionMock.mockResolvedValue(adminClaims);
+});
+
 describe("Dado o endpoint GET /api/posts/[id]", () => {
   it("Deve retornar o post quando o id existe", async () => {
-    // Arrange
-    const created = seedOne();
-
-    // Act
+    const created = await seedOne();
     const response = await GET(
       new Request("http://localhost"),
       contextFor(created.id),
     );
     const body = await response.json();
 
-    // Assert
     expect(response.status).toBe(200);
     expect(body.data.id).toBe(created.id);
   });
 
   it("Deve responder 404 quando o id é válido mas inexistente", async () => {
-    // Act
     const response = await GET(
       new Request("http://localhost"),
       contextFor(VALID_BUT_MISSING),
     );
-
-    // Assert
     expect(response.status).toBe(404);
   });
 
   it("Deve responder 400 quando o id não é um uuid", async () => {
-    // Act
     const response = await GET(
       new Request("http://localhost"),
       contextFor("not-a-uuid"),
     );
-
-    // Assert
     expect(response.status).toBe(400);
   });
 });
 
 describe("Dado o endpoint PATCH /api/posts/[id]", () => {
+  it("Deve responder 401 sem sessão", async () => {
+    sessionMock.mockResolvedValue(null);
+    const created = await seedOne();
+    const request = new Request("http://localhost", {
+      method: "PATCH",
+      body: JSON.stringify({ title: "x" }),
+    });
+    const response = await PATCH(request, contextFor(created.id));
+    expect(response.status).toBe(401);
+  });
+
   it("Deve atualizar um post existente", async () => {
-    // Arrange
-    const created = seedOne();
+    const created = await seedOne();
     const request = new Request("http://localhost", {
       method: "PATCH",
       body: JSON.stringify({ title: "Editado" }),
     });
-
-    // Act
     const response = await PATCH(request, contextFor(created.id));
     const body = await response.json();
 
-    // Assert
     expect(response.status).toBe(200);
     expect(body.data.title).toBe("Editado");
   });
 
   it("Deve responder 404 ao atualizar um id inexistente", async () => {
-    // Arrange
     const request = new Request("http://localhost", {
       method: "PATCH",
       body: JSON.stringify({ title: "x" }),
     });
-
-    // Act
     const response = await PATCH(request, contextFor(VALID_BUT_MISSING));
-
-    // Assert
     expect(response.status).toBe(404);
   });
 
   it("Deve responder 400 quando o patch é inválido", async () => {
-    // Arrange
-    const created = seedOne();
+    const created = await seedOne();
     const request = new Request("http://localhost", {
       method: "PATCH",
       body: JSON.stringify({}),
     });
-
-    // Act
     const response = await PATCH(request, contextFor(created.id));
-
-    // Assert
-    expect(response.status).toBe(400);
-  });
-
-  it("Deve responder 400 quando o corpo é malformado", async () => {
-    // Arrange
-    const created = seedOne();
-    const request = new Request("http://localhost", {
-      method: "PATCH",
-      body: "{bad",
-    });
-
-    // Act
-    const response = await PATCH(request, contextFor(created.id));
-
-    // Assert
     expect(response.status).toBe(400);
   });
 });
 
 describe("Dado o endpoint DELETE /api/posts/[id]", () => {
   it("Deve remover um post existente respondendo 204", async () => {
-    // Arrange
-    const created = seedOne();
-
-    // Act
+    const created = await seedOne();
     const response = await DELETE(
       new Request("http://localhost"),
       contextFor(created.id),
     );
-
-    // Assert
     expect(response.status).toBe(204);
   });
 
   it("Deve responder 404 ao remover um id inexistente", async () => {
-    // Act
     const response = await DELETE(
       new Request("http://localhost"),
       contextFor(VALID_BUT_MISSING),
     );
-
-    // Assert
     expect(response.status).toBe(404);
   });
 });

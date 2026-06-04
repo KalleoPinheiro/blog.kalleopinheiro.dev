@@ -1,47 +1,40 @@
+import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import type {
   CreatePostInput,
   Post,
   UpdatePostInput,
 } from "../domain/post.types";
-import { seedPosts } from "./post.mock";
-import { CURATED_POSTS, toPost } from "./seed-posts";
 
 /**
- * Persistence contract for Posts. Consumers depend on this abstraction (DIP),
- * never on a concrete store, which keeps the controller trivially testable.
+ * Persistence contract for Posts. Async (Promise-returning) so a future
+ * Postgres adapter can implement the same port without touching consumers (DIP).
  */
 export interface PostRepository {
-  findAll(): Post[];
-  findById(id: string): Post | undefined;
-  findBySlug(slug: string): Post | undefined;
-  create(input: CreatePostInput): Post;
-  update(id: string, patch: UpdatePostInput): Post | undefined;
-  remove(id: string): boolean;
+  findAll(): Promise<Post[]>;
+  findById(id: string): Promise<Post | undefined>;
+  findBySlug(slug: string): Promise<Post | undefined>;
+  create(input: CreatePostInput): Promise<Post>;
+  update(id: string, patch: UpdatePostInput): Promise<Post | undefined>;
+  remove(id: string): Promise<boolean>;
 }
 
-/** In-memory implementation backed by a Map. No database at this stage. */
+/** In-memory adapter backed by a Map (one of the database "tables"). */
 export class InMemoryPostRepository implements PostRepository {
-  private readonly store = new Map<string, Post>();
+  constructor(private readonly store: Map<string, Post>) {}
 
-  constructor(initialPosts: ReadonlyArray<Post> = []) {
-    for (const post of initialPosts) {
-      this.store.set(post.id, post);
-    }
-  }
-
-  findAll(): Post[] {
+  async findAll(): Promise<Post[]> {
     return Array.from(this.store.values());
   }
 
-  findById(id: string): Post | undefined {
+  async findById(id: string): Promise<Post | undefined> {
     return this.store.get(id);
   }
 
-  findBySlug(slug: string): Post | undefined {
-    return this.findAll().find((post) => post.slug === slug);
+  async findBySlug(slug: string): Promise<Post | undefined> {
+    return Array.from(this.store.values()).find((post) => post.slug === slug);
   }
 
-  create(input: CreatePostInput): Post {
+  async create(input: CreatePostInput): Promise<Post> {
     const now = new Date().toISOString();
     const post: Post = {
       ...input,
@@ -53,7 +46,7 @@ export class InMemoryPostRepository implements PostRepository {
     return post;
   }
 
-  update(id: string, patch: UpdatePostInput): Post | undefined {
+  async update(id: string, patch: UpdatePostInput): Promise<Post | undefined> {
     const existing = this.store.get(id);
     if (!existing) {
       return undefined;
@@ -67,27 +60,12 @@ export class InMemoryPostRepository implements PostRepository {
     return updated;
   }
 
-  remove(id: string): boolean {
+  async remove(id: string): Promise<boolean> {
     return this.store.delete(id);
   }
 }
 
-const FAKER_EXTRAS = 6;
-let singleton: PostRepository | undefined;
-
-/**
- * Returns the process-wide repository singleton, lazily seeded with the curated
- * posts (authoritative content) plus a few faker mocks for listing volume.
- * Faker extras are never featured, so the curated featured post stays canonical.
- */
+/** Returns the Posts repository bound to the local database's posts table. */
 export function getPostRepository(): PostRepository {
-  if (!singleton) {
-    const curated = CURATED_POSTS.map(toPost);
-    const extras = seedPosts(FAKER_EXTRAS).map((post) => ({
-      ...post,
-      featured: false,
-    }));
-    singleton = new InMemoryPostRepository([...curated, ...extras]);
-  }
-  return singleton;
+  return new InMemoryPostRepository(getDatabase().posts);
 }
