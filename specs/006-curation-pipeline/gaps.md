@@ -31,7 +31,7 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G8 | High | 🔴 Open | Mobile push platform barriers untreated | iOS PWA requirement; `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; permission UX |
 | G9 | Medium | 🔴 Open | No pagination contract on list endpoints | Reuse `ListQuery` pattern (limit/offset/cursor) |
 | G10 | Medium | 🔴 Open | No provenance (`reviewedBy`) | Decision needed (single-admin → possibly Accepted) |
-| G11 | Medium | 🔴 Open | Cover image generated at publish, outside human review | Generate at draft stage; confirm `Post` has cover field |
+| G11 | Medium | 🟡 Planned | Cover image generated at publish, outside human review | `Post`/`Draft` get optional `coverImageUrl`; generate at draft stage (field add deferred to Phase 1/6) |
 | G12 | Medium | 🔴 Open | "Claude Code Routine" vs Claude API ambiguity | Define execution model (agent headless vs SDK) |
 | G13 | Medium | 🟢 Resolved | Supabase migration ≠ "swap adapters" | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md) |
 | G14 | Medium | 🔴 Open | Bearer token compare not timing-safe; no rotation | `timingSafeEqual`; rotation in runbook |
@@ -138,11 +138,28 @@ RawItems accumulate; reuse the existing `ListQuery` pattern from Posts.
 `reviewedAt`/`approvedAt` exist but not *who* acted. For a single-admin blog
 this may be YAGNI — needs a conscious decision (candidate for ⚪ Accepted).
 
-### G11 — Cover image generated at publish 🔴
+### G11 — Cover image generated at publish 🟡
 
 The admin approves a draft before any cover image exists; generation also adds
-latency to the approval action. Consider generating at draft stage so the human
-reviews it; confirm the `Post` entity has a cover-image field.
+latency to the approval action. **Confirmed**: `postContentSchema`/`postSchema`
+(`src/modules/posts/domain/post.schema.ts`) currently have **no** cover field,
+so spec and code disagree.
+
+**Resolution (where the cover lives & how it links to Post)**:
+- Store the cover **directly on `Post`** as an optional
+  `coverImageUrl: string | null` — a URL to external object storage / CDN
+  (e.g. Supabase Storage). **No separate `Media` entity** (YAGNI for a
+  single-author blog).
+- Generate at the **draft stage** (not at publish): the `Draft` already carries
+  `coverImagePrompt`; add a `coverImageUrl: string | null` to `Draft` too. The
+  Enrich step (or an admin action) generates + uploads the image, stores the
+  URL on the Draft so the human reviews it, then **copies it to
+  `Post.coverImageUrl` at publish** (Phase 6).
+
+**Deferred to implementation** (out of scope for docs-only Phase 0): add the
+optional `coverImageUrl` field to `postContentSchema`/`postSchema` and to the
+Draft schema, with matching persistence/migration and tests — done in Phase 1
+(schema + migration) and Phase 6 (generation/linking).
 
 ### G12 — "Claude Code Routine" vs Claude API ambiguity 🔴
 
