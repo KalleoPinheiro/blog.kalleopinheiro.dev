@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createPost,
   getPost,
+  getPostBySlug,
   listPosts,
   removePost,
   updatePost,
@@ -108,6 +109,19 @@ describe("Dado os comandos do controller", () => {
   it("Deve retornar undefined ao buscar um post inexistente", () => {
     // Act & Assert
     expect(getPost(repository, "missing")).toBeUndefined();
+  });
+
+  it("Deve recuperar um post pelo slug", () => {
+    // Arrange
+    const created = createPost(repository, createInput);
+
+    // Act & Assert
+    expect(getPostBySlug(repository, created.slug)).toEqual(created);
+  });
+
+  it("Deve retornar undefined ao buscar um slug inexistente", () => {
+    // Act & Assert
+    expect(getPostBySlug(repository, "missing-slug")).toBeUndefined();
   });
 
   it("Deve atualizar um post existente", () => {

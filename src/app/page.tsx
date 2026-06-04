@@ -2,11 +2,13 @@ import { FeaturedCard } from "@/components/FeaturedCard";
 import { Hero } from "@/components/Hero";
 import { PostCard } from "@/components/PostCard";
 import { Sidebar } from "@/components/Sidebar";
-import { POSTS } from "@/lib/posts";
+import { listPosts } from "@/modules/posts/api/post.controller";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 export default function Home() {
-  const featured = POSTS.find((p) => p.featured);
-  const rest = POSTS.filter((p) => !p.featured);
+  const posts = listPosts(getPostRepository(), {});
+  const featured = posts.find((p) => p.featured);
+  const rest = posts.filter((p) => !p.featured);
 
   return (
     <div>

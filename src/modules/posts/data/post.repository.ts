@@ -4,6 +4,7 @@ import type {
   UpdatePostInput,
 } from "../domain/post.types";
 import { seedPosts } from "./post.mock";
+import { CURATED_POSTS, toPost } from "./seed-posts";
 
 /**
  * Persistence contract for Posts. Consumers depend on this abstraction (DIP),
@@ -12,6 +13,7 @@ import { seedPosts } from "./post.mock";
 export interface PostRepository {
   findAll(): Post[];
   findById(id: string): Post | undefined;
+  findBySlug(slug: string): Post | undefined;
   create(input: CreatePostInput): Post;
   update(id: string, patch: UpdatePostInput): Post | undefined;
   remove(id: string): boolean;
@@ -33,6 +35,10 @@ export class InMemoryPostRepository implements PostRepository {
 
   findById(id: string): Post | undefined {
     return this.store.get(id);
+  }
+
+  findBySlug(slug: string): Post | undefined {
+    return this.findAll().find((post) => post.slug === slug);
   }
 
   create(input: CreatePostInput): Post {
@@ -66,16 +72,22 @@ export class InMemoryPostRepository implements PostRepository {
   }
 }
 
-const SEED_COUNT = 12;
+const FAKER_EXTRAS = 6;
 let singleton: PostRepository | undefined;
 
 /**
- * Returns the process-wide repository singleton, lazily seeded with mock data
- * so the running app has content without a database.
+ * Returns the process-wide repository singleton, lazily seeded with the curated
+ * posts (authoritative content) plus a few faker mocks for listing volume.
+ * Faker extras are never featured, so the curated featured post stays canonical.
  */
 export function getPostRepository(): PostRepository {
   if (!singleton) {
-    singleton = new InMemoryPostRepository(seedPosts(SEED_COUNT));
+    const curated = CURATED_POSTS.map(toPost);
+    const extras = seedPosts(FAKER_EXTRAS).map((post) => ({
+      ...post,
+      featured: false,
+    }));
+    singleton = new InMemoryPostRepository([...curated, ...extras]);
   }
   return singleton;
 }

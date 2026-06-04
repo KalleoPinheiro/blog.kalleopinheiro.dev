@@ -57,6 +57,13 @@ export function getPost(
   return repository.findById(id);
 }
 
+export function getPostBySlug(
+  repository: PostRepository,
+  slug: string,
+): Post | undefined {
+  return repository.findBySlug(slug);
+}
+
 export function createPost(
   repository: PostRepository,
   input: CreatePostInput,
