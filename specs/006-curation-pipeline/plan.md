@@ -53,10 +53,18 @@ production via a single `DATABASE_URL`) and implement the four domain entities
 on top of it behind the existing async repository ports. **Resolves G1/G13** —
 full plan in [`persistence.md`](persistence.md).
 
-**Persistence foundation** (applies to all modules — posts, users, curation —
-since they shared the same in-memory singleton and thus the same G1 defect):
-```
-docker-compose.yml                       ← local postgres:18-alpine
+> **Scope note — intentional increase**: Phase 1 does **not** only add the
+> Curation tables. It also **migrates the existing `posts` and `users`
+> repositories from in-memory to Postgres**. Rationale: all three modules shared
+> the same in-memory singleton and therefore the same G1 defect (not durable
+> across routine processes / serverless instances); leaving Posts/Users in-memory
+> would mean the blog's own content still cannot persist in production. Migrating
+> them now — behind the already-async ports, so controllers/pages/routes are
+> untouched — is the smallest change that actually closes G1.
+
+**Persistence foundation** (applies to all modules — posts, users, curation):
+```text
+docker-compose.yml                       ← local postgres:17-alpine
 drizzle.config.ts                        ← drizzle-kit config
 src/modules/shared/database/
   client.ts            ← getDb(): postgres.js + Drizzle singleton (DATABASE_URL)
@@ -69,7 +77,7 @@ Factory selection: `DATABASE_URL` present → Postgres adapter (dev/CI/prod);
 absent → in-memory adapter (unit tests).
 
 **Curation domain**:
-```
+```text
 src/modules/curation/
   domain/
     raw-item.schema.ts      ← zod + .openapi()
@@ -93,13 +101,30 @@ New package scripts: `db:up`, `db:down`, `db:generate`, `db:migrate`,
 TDD: unit tests for all schemas, repositories (in-memory), transitions, and
 controllers (≥ 90% coverage); optional integration tests against the compose DB.
 
+**Acceptance criteria**:
+
+- `docker compose up` brings up `postgres:17-alpine`; `db:migrate` + `db:seed`
+  populate a fresh database idempotently.
+- `getPostRepository()` / `getUserRepository()` / curation factories return the
+  Postgres adapter when `DATABASE_URL` is set, in-memory otherwise — with **no
+  changes** to controllers, pages, route handlers, or Server Actions.
+- Existing Posts and Users behavior (public site, `/admin`, auth) is unchanged
+  against the Postgres adapter; existing tests stay green.
+- CI provisions a Postgres service, runs migrations, and the unit suite (with the
+  in-memory adapter) keeps ≥ 90% coverage.
+
+**Estimation**: larger than the original "in-memory only" Phase 1 — the added
+Posts/Users migration plus DB tooling (compose, `drizzle.config.ts`, migrations,
+seed rewrite, `db:*` scripts, CI service) is roughly a +40–50% effort increase
+over implementing the Curation domain alone.
+
 ---
 
 ## Phase 2 — Approval UI
 
 **Goal**: Admin panel pages for reviewing and acting on proposals and drafts.
 
-```
+```text
 src/app/admin/curation/
   page.tsx              ← dashboard (counts per status)
   proposals/
@@ -111,7 +136,7 @@ src/app/admin/curation/
 ```
 
 Server actions:
-```
+```text
 src/modules/curation/actions/curation.actions.ts
   approveProposal / rejectProposal / requestRevision
   approveDraft / requestDraftEdit
@@ -125,7 +150,7 @@ src/modules/curation/actions/curation.actions.ts
 draft needs review.
 
 Key files:
-```
+```text
 public/sw.js                     ← service worker (push event handler)
 src/app/api/push/
   subscribe/route.ts             ← save PushSubscription
@@ -144,7 +169,7 @@ Env vars: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 **Goal**: Expose REST endpoints that Claude Code Routines call with a Bearer
 token. Completely separate auth boundary from the cookie-based admin session.
 
-```
+```text
 src/app/api/routines/
   raw-items/route.ts        ← POST  (ingest new raw items)
   proposals/route.ts        ← POST  (submit ideation results)
@@ -163,7 +188,7 @@ Env vars: `ROUTINES_API_KEY`.
 **Goal**: Three autonomous routines that run on a schedule (via GitHub Actions
 cron or external scheduler) and call the Phase 4 endpoints.
 
-```
+```text
 routines/
   ingest.ts      ← discover RSS / social signals → POST /api/routines/raw-items
   ideate.ts      ← pick top raw items → generate proposals → POST /api/routines/proposals

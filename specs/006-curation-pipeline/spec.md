@@ -125,7 +125,7 @@ sent when new proposals or drafts arrive.
 
 ### 2.1 Proposal State Machine
 
-```
+```text
           ┌────────────────────┐
           │       pending      │◄──── created by Ideate routine
           └────────────────────┘
@@ -158,7 +158,7 @@ sent when new proposals or drafts arrive.
 
 ### 2.2 Draft State Machine
 
-```
+```text
           ┌────────────────────┐
           │       pending      │◄──── created by Enrich routine
           └────────────────────┘
@@ -220,7 +220,7 @@ Two distinct authentication boundaries exist in this system.
 
 ### 3.4 Security Boundaries Summary
 
-```
+```text
 Browser (admin)
   │  httpOnly cookie JWT
   ▼
@@ -291,7 +291,9 @@ Browser Push API (endpoint in PushSubscription)
 
 PostgreSQL is used from Phase 1 — Docker locally, Supabase in production —
 reached through a single Postgres connection. See [`persistence.md`](persistence.md).
-Final names/values are defined later by the owner.
+Final values are defined later by the owner; the variable names below
+(`DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
+`DIRECT_URL`) are the recommended conventions.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
@@ -317,7 +319,7 @@ their respective phases land in `main`.
 
 ### 5.1 Admin Routes (requires admin session cookie)
 
-```
+```text
 GET    /api/admin/curation/raw-items             list RawItems (filterable by status)
 GET    /api/admin/curation/raw-items/{id}        get RawItem by id
 
@@ -333,7 +335,7 @@ POST   /api/admin/curation/drafts/{id}/publish   trigger publication (Phase 6)
 
 ### 5.2 Routine Routes (requires Bearer token)
 
-```
+```text
 POST   /api/routines/raw-items                   ingest new raw item(s)
 POST   /api/routines/proposals                   submit ideation proposal
 PATCH  /api/routines/proposals/{id}/resubmit     re-submit after revision request
@@ -343,7 +345,7 @@ PATCH  /api/routines/drafts/{id}/resubmit        re-submit after edit request
 
 ### 5.3 Web Push Routes (requires admin session cookie)
 
-```
+```text
 POST   /api/push/subscribe                       save PushSubscription for current user
 DELETE /api/push/unsubscribe                     remove PushSubscription for current user
 ```

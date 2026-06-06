@@ -11,8 +11,8 @@
 Replace the in-memory production database with a **real PostgreSQL database from
 Phase 1**:
 
-- **Local development & CI**: PostgreSQL (latest major) via **Docker +
-  docker-compose**.
+- **Local development & CI**: PostgreSQL **17** via **Docker + docker-compose**
+  (pinned to match Supabase's managed Postgres baseline — see §4).
 - **Production**: **Supabase** (managed PostgreSQL).
 - **Both environments are reached through one driver and one set of adapters**,
   using the standard Postgres wire protocol via a single `DATABASE_URL`
@@ -59,7 +59,7 @@ implementation constraints are honored:
     via HTTP API)                     │
                                       ▼
               ┌───────────────────────────────────────────┐
-              │  LOCAL: docker-compose  postgres:18-alpine  │
+              │  LOCAL: docker-compose  postgres:17-alpine  │
               │  PROD:  Supabase (managed Postgres)         │
               └───────────────────────────────────────────┘
 ```
@@ -75,7 +75,7 @@ The same `PostgresXRepository` classes run in both environments. Only
 |---------|--------|-----------|
 | Driver | `postgres.js` | Lightweight, fast, serverless-friendly, no native build (fits pnpm/no-native rule) |
 | ORM / query layer | **Drizzle ORM** + `drizzle-kit` | TypeScript-first, type-safe, SQL migrations, no codegen daemon; `drizzle-zod` keeps zod as source of truth |
-| Local DB | `postgres:18-alpine` (latest major; pin exact minor) | Matches Supabase engine; small Alpine image |
+| Local DB | `postgres:17-alpine` (pin exact minor) | Matches Supabase's managed Postgres major (17); small Alpine image |
 | Prod DB | Supabase (Postgres) | Managed; reached via `DATABASE_URL` (not the JS/PostgREST SDK) so local and prod share one adapter |
 
 > **Why not the Supabase JS SDK?** It speaks PostgREST, which would diverge from
@@ -92,7 +92,7 @@ Placeholder env names; values come from `.env.local` (gitignored).
 ```yaml
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:17-alpine
     container_name: blog-curation-db
     restart: unless-stopped
     environment:
@@ -142,7 +142,10 @@ docker-compose.yml       ← local Postgres
   compose DB, in prod against Supabase).
 - **Seed** moves from "populate Maps on boot" to an **idempotent script**
   (`ON CONFLICT DO NOTHING`/upsert) so re-running is safe in any environment.
-  `deterministicUuid` seed IDs are preserved so reruns are stable.
+  The existing `deterministicUuid` helper — exported from
+  `src/modules/posts/data/seed-posts.ts` and already consumed by
+  `src/modules/shared/database/seed.ts` — is reused so seed IDs stay stable
+  across reruns.
 
 ---
 
