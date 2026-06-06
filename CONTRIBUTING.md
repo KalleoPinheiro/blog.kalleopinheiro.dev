@@ -5,17 +5,20 @@ Thank you for contributing to this project!
 ## Setup
 
 1. **Clone the repository**:
+
    ```bash
    git clone https://github.com/yourusername/blog.git
    cd blog
    ```
 
 2. **Install pnpm** (if not already installed):
+
    ```bash
    npm install -g pnpm@8
    ```
 
 3. **Install dependencies**:
+
    ```bash
    pnpm install
    ```
@@ -33,11 +36,13 @@ This starts the Next.js development server at [http://localhost:3000](http://loc
 ### Code Quality
 
 **Linting**:
+
 ```bash
 pnpm lint
 ```
 
 **Formatting**:
+
 ```bash
 pnpm format
 ```
@@ -45,23 +50,27 @@ pnpm format
 ### Managing Dependencies
 
 **Add a dependency**:
+
 ```bash
 pnpm add package-name          # Production dependency
 pnpm add -D package-name       # Dev-only dependency
 ```
 
 **Remove a dependency**:
+
 ```bash
 pnpm remove package-name
 ```
 
 **Update dependencies**:
+
 ```bash
 pnpm update                    # Update all packages
 pnpm update package-name       # Update specific package
 ```
 
 **Important**: Always commit `pnpm-lock.yaml` after dependency changes:
+
 ```bash
 git add pnpm-lock.yaml package.json
 git commit -m "chore: update dependencies"
@@ -70,11 +79,13 @@ git commit -m "chore: update dependencies"
 ## Git Workflow
 
 1. **Create a feature branch** from `main`:
+
    ```bash
    git checkout -b feature/your-feature-name
    ```
 
 2. **Make your changes** and test locally:
+
    ```bash
    pnpm dev       # Start dev server
    pnpm lint      # Check code quality
@@ -82,6 +93,7 @@ git commit -m "chore: update dependencies"
    ```
 
 3. **Commit with semantic messages**:
+
    ```bash
    git commit -m "feat: add new feature"
    git commit -m "fix: resolve issue #123"
@@ -91,6 +103,7 @@ git commit -m "chore: update dependencies"
    Allowed prefixes: `feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`, `perf:`
 
 4. **Push and create a pull request**:
+
    ```bash
    git push origin feature/your-feature-name
    ```
@@ -115,6 +128,7 @@ This project uses GitHub Actions for automated testing and validation:
 ### CI Workflow Details
 
 The CI workflow (`.github/workflows/ci.yml`) includes:
+
 1. Setup Node.js 18 and pnpm 8
 2. Install dependencies with caching
 3. Verify no npm/yarn lockfiles exist
@@ -124,12 +138,14 @@ The CI workflow (`.github/workflows/ci.yml`) includes:
 ### Pre-push Checks
 
 Before pushing, run locally to catch issues early:
+
 ```bash
 pnpm build     # Verify build succeeds
 pnpm lint      # Verify code passes linting
 ```
 
 If CI fails, check:
+
 - Did you use `pnpm` for all dependency changes? (not `npm` or `yarn`)
 - Is `pnpm-lock.yaml` committed after dependency changes?
 - Did you delete or create accidental npm/yarn lockfiles?

@@ -168,6 +168,7 @@ latency to the approval action. **Confirmed**: `postContentSchema`/`postSchema`
 so spec and code disagree.
 
 **Resolution (where the cover lives & how it links to Post)**:
+
 - Store the cover **directly on `Post`** as an optional
   `coverImageUrl: string | null` — a URL to external object storage / CDN
   (e.g. Supabase Storage). **No separate `Media` entity** (YAGNI for a

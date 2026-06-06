@@ -14,11 +14,13 @@
 **Format**: YAML (pnpm's strict format)
 
 **Responsibilities**:
+
 - Record exact versions of all direct and transitive dependencies
 - Enable reproducible installs across machines and CI/CD
 - Prevent accidental version changes from development to production
 
 **Key Fields** (pnpm-lock.yaml schema):
+
 ```yaml
 lockfileVersion: 9  # pnpm v8 uses v9 format
 importers:
@@ -52,11 +54,13 @@ packages:
 **No Changes Required**: pnpm is 100% compatible with npm's package.json format.
 
 **Validation**:
+
 - Must have valid JSON syntax
 - Scripts must be executable shell commands
 - Version constraints must follow semver ranges
 
 **Examples of Existing Scripts** (unchanged):
+
 ```json
 {
   "name": "blog",
@@ -80,17 +84,20 @@ packages:
 **Format**: INI-style (key=value pairs)
 
 **When Needed**:
+
 - If project requires private npm registry authentication
 - If strict-peer-dependencies behavior needs adjustment
 - If specific hoisting rules are required
 
 **Example** (if needed):
+
 ```ini
 strict-peer-dependencies=false
 shamefully-hoist=false
 ```
 
 **Default Behavior** (if .pnpmrc not created):
+
 - Standard pnpm v8 defaults apply
 - Strict peer dependency checking enabled
 - No shameful hoisting (isolated node_modules)
@@ -104,7 +111,7 @@ shamefully-hoist=false
 
 ### Dependency Graph
 
-```
+```text
 blog/package.json (root)
 ├── next@16.2.6
 │   ├── react@>=18.2
@@ -121,11 +128,13 @@ blog/package.json (root)
 ### Validation Rules
 
 **For pnpm-lock.yaml**:
+
 - Must contain entry for every package in package.json
 - Must include all transitive dependencies resolved
 - Version constraints in package.json must match resolved versions in lockfile
 
 **For package.json**:
+
 - No circular dependencies
 - Peer dependencies must be declared if consuming packages expect them
 - Scripts must reference available binaries (from node_modules/.bin)
@@ -159,6 +168,7 @@ Before deployment:
 ## Summary
 
 Three configuration entities:
+
 1. **pnpm-lock.yaml** (required, auto-generated, committed)
 2. **package.json** (required, unchanged from npm)
 3. **.pnpmrc** (optional, only if non-default config needed)

@@ -139,7 +139,7 @@
 
 ## Dependency Graph
 
-```
+```text
 Phase 1 (Setup)
   └─> Phase 2 (Foundational) [BLOCKER]
         └─> Phase 3 (US1) [MVP]

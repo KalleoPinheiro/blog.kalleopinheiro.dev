@@ -28,6 +28,7 @@ winget install pnpm
 ```
 
 **Verify Installation**:
+
 ```bash
 pnpm --version
 # Should output: 8.x.x or later
@@ -60,6 +61,7 @@ pnpm add -D package-name       # Dev-only dependency
 ```
 
 After adding dependencies:
+
 ```bash
 git add pnpm-lock.yaml package.json
 git commit -m "feat: add package-name"
@@ -79,6 +81,7 @@ pnpm remove package-name
 ```
 
 After removal:
+
 ```bash
 git add pnpm-lock.yaml package.json
 git commit -m "feat: remove unused package-name"
@@ -165,6 +168,7 @@ In GitHub Actions or other CI runners:
 ### Issue: Dependency conflicts during install
 
 **Solution**:
+
 ```bash
 pnpm install --force  # Install with forced resolution
 ```
@@ -178,6 +182,7 @@ If that doesn't work, check peer dependency constraints in package.json.
 ### Issue: Script fails after pnpm install
 
 **Solution**:
+
 1. Ensure you're using pnpm v8+: `pnpm --version`
 2. Try clean install: `rm -rf node_modules pnpm-lock.yaml && pnpm install`
 3. Check that all required binaries exist: `ls node_modules/.bin`
@@ -187,12 +192,14 @@ If that doesn't work, check peer dependency constraints in package.json.
 ## Best Practices
 
 ✅ **DO**:
+
 - Use `pnpm add/remove/update` for dependency changes (never edit package.json directly)
 - Commit `pnpm-lock.yaml` after every dependency change
 - Run `pnpm install` after pulling changes that modified pnpm-lock.yaml
 - Use consistent pnpm version across team (v8+)
 
 ❌ **DON'T**:
+
 - Use `npm install` or `yarn install` (breaks lock consistency)
 - Manually edit pnpm-lock.yaml (let pnpm manage it)
 - Delete node_modules folder manually unless doing clean install
@@ -219,6 +226,6 @@ If that doesn't work, check peer dependency constraints in package.json.
 
 ## More Information
 
-- **pnpm docs**: https://pnpm.io/
-- **pnpm CLI**: https://pnpm.io/cli/install
-- **Workspace guide**: https://pnpm.io/workspaces (if project expands to monorepo)
+- **pnpm docs**: <https://pnpm.io/>
+- **pnpm CLI**: <https://pnpm.io/cli/install>
+- **Workspace guide**: <https://pnpm.io/workspaces> (if project expands to monorepo)

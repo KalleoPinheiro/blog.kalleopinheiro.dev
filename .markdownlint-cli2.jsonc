@@ -1,0 +1,35 @@
+{
+  // markdownlint rule set for the project's documentation.
+  // Docs: https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+  "config": {
+    "default": true,
+
+    // Line length: prose, tables and ASCII diagrams in our specs intentionally
+    // exceed a fixed column width. Disable rather than fight wrapping.
+    "MD013": false,
+
+    // Duplicate headings are fine across different sections (e.g. repeated
+    // "Goal"/"Scope"/"Acceptance Criteria" under separate phases), but not
+    // among direct siblings.
+    "MD024": { "siblings_only": true },
+
+    // Allow inline HTML where a doc genuinely needs it.
+    "MD033": false,
+
+    // Table pipe spacing/alignment is purely cosmetic, has no autofix in the
+    // pinned version, and would churn every existing table. Not enforced.
+    "MD060": false,
+
+    // First line must be a top-level heading.
+    "MD041": true,
+
+    // Fenced code blocks must declare a language — the rule whose drift
+    // motivated adopting markdownlint in the first place.
+    "MD040": true
+  },
+
+  "globs": ["**/*.md"],
+
+  // Third-party / generated tooling docs we do not own or standardize.
+  "ignores": ["node_modules", ".next", ".specify", ".claude"]
+}

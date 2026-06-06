@@ -211,7 +211,8 @@ pnpm test:coverage
 ```
 
 **Expected Output**:
-```
+
+```text
 ✓ __tests__/unit/components/Button.test.tsx (3 tests)
   ✓ renders with label
   ✓ calls onClick handler when clicked
@@ -294,6 +295,7 @@ open coverage/index.html
 ### Debug a Failing Test
 
 **For unit tests:**
+
 ```bash
 pnpm test:watch
 # Edit test in IDE, watch will re-run automatically
@@ -301,6 +303,7 @@ pnpm test:watch
 ```
 
 **For E2E tests:**
+
 ```bash
 pnpm test:e2e:open
 # Cypress UI opens - click test to run and inspect
@@ -330,18 +333,22 @@ pnpm test:e2e:open
 ## Troubleshooting
 
 ### "Cannot find module '@/components/Button'"
+
 - Ensure `tsconfig.json` has path alias configured
 - Ensure `vitest.config.ts` has matching alias
 
 ### "Cypress can't connect to localhost:3000"
+
 - Make sure `pnpm dev` is running before `pnpm test:e2e`
 - Check that port 3000 is not blocked
 
 ### "Coverage threshold not met"
+
 - Run `pnpm test:coverage` to see which files are under 80%
 - Add tests for untested code or update threshold in `vitest.config.ts`
 
 ### "Tests pass locally but fail in CI"
+
 - Ensure `pnpm install` runs in CI before tests
 - Check that E2E tests start the server before running (use `npm-run-all` or similar)
 - Verify environment variables are set in CI

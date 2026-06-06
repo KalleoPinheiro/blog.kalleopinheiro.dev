@@ -41,6 +41,7 @@ Segregate CI/CD test execution into separate, independent workflows: unit tests 
 **Status**: ✓ PASS — No constitution constraints apply to CI/CD workflow configuration. Feature is approved to proceed.
 
 **Applicable Principles** (from CLAUDE.md):
+
 - Test-driven development (already established via 004-setup-test-suite)
 - pnpm exclusive package manager (must use pnpm for all scripts)
 - Git workflow: feature branches, semantic commits (applies to this feature branch)
