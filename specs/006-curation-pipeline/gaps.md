@@ -24,7 +24,7 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G1 | Critical | 🟢 Resolved | In-memory persistence incompatible with routines + serverless | Docker Postgres local + Supabase prod via single `DATABASE_URL` adapter — see [`persistence.md`](persistence.md) |
 | G2 | Critical | 🟢 Resolved | No "consumed" terminal state → reprocessing/duplicates | `RawItem` gains terminal `ideated`; `Proposal` gains terminal `drafted`; consumption is an atomic side effect of proposal/draft creation (spec §2.1, §2.2, §5.2) |
 | G3 | Critical | 🟢 Resolved | State-transition validation has no owner (anemic model) | Pure `nextState(entity, from, event)` guard in `transitions.ts` is the only path to change status; illegal moves → `409`; compare-and-set persistence (spec §2.4) |
-| G4 | Critical | 🔴 Open | Ingest without idempotency/dedup | Unique `sourceUrl` + upsert; idempotency key on routine POSTs |
+| G4 | Critical | 🟢 Resolved | Ingest without idempotency/dedup | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2) |
 | G5 | High | 🔴 Open | Publication is multi-side-effect without atomicity | `createPost` critical/transactional; cover + LinkedIn best-effort async |
 | G6 | High | 🔴 Open | Push trigger ownership + phase ordering | Trigger from routine-submission controller; auth the `send` endpoint |
 | G7 | High | 🔴 Open | Draft slug uniqueness crosses module boundary | Validate slug uniqueness at publish time, not at draft creation |
@@ -96,12 +96,23 @@ Illegal moves throw `IllegalTransitionError` → HTTP `409`, and the persisted
 update is a compare-and-set on the current state (optimistic concurrency),
 backing the atomic claim from G2 and feeding into G4.
 
-### G4 — Ingest without idempotency/dedup 🔴
+### G4 — Ingest without idempotency/dedup 🟢
 
 Scheduled RSS ingest re-reads the same feed each run; without `sourceUrl`
 uniqueness (covering `discarded` items too), duplicates accumulate and
-human-discarded items resurface. Add unique `sourceUrl` + upsert, and an
-idempotency key on routine POSTs (cron can re-deliver).
+human-discarded items resurface.
+
+**Resolution** (spec §1.1, §5.2):
+
+- **Content dedup**: canonical `sourceUrl` is unique; ingest upserts
+  (`ON CONFLICT DO NOTHING`), so re-reading a feed is a no-op and
+  `discarded`/`ideated` items never resurface.
+- **Request idempotency**: every routine `POST` requires an `Idempotency-Key`
+  header; the server persists the key + outcome in an infrastructure table
+  (`idempotency_keys`) and replays the original response without re-applying side
+  effects, so cron re-deliveries can't create duplicate proposals/drafts.
+- Idempotent replay returns the original `201`; a different request hitting an
+  already-consumed parent still gets the G2/G3 `409`.
 
 ### G5 — Publication multi-side-effect without atomicity 🔴
 
