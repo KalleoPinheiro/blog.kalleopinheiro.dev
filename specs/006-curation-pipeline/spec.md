@@ -312,6 +312,37 @@ function nextState<
 
 ---
 
+### 2.5 Publication semantics (Draft → published) — G5
+
+`publishDraft(id)` performs one critical step plus external side effects that
+must never leave the system in an undefined state on partial failure (e.g. Post
+created but LinkedIn cross-post fails). Publication is therefore split:
+
+**Critical core — single DB transaction, all-or-nothing:**
+
+1. `createPost(...)` via the existing `PostRepository` port.
+2. Transition the Draft `approved → published` (via §2.4 `nextState`,
+   compare-and-set) and set `publishedPostId` to the new Post's id.
+
+Both commit in one transaction: if either fails it rolls back — no Post is left
+behind, the Draft stays `approved`, and the action is safely retryable. The
+compare-and-set also makes publish **idempotent**: a second publish finds the
+Draft no longer `approved` and returns `409` (§2.4).
+
+**Best-effort side effects — after the transaction commits:**
+
+- Cover-image generation (when not already produced at the draft stage — see
+  G11) and the LinkedIn cross-post run as **post-commit, retryable** jobs, each
+  **keyed by the Post id** so retries never duplicate (e.g. one LinkedIn post per
+  Post).
+- They **never revert** the publication. A failure is logged and surfaced in the
+  admin UI for manual retry; the Post stays published.
+
+Only the critical transaction gates the `published` state; external integrations
+degrade gracefully.
+
+---
+
 ## 3. Security Model
 
 Two distinct authentication boundaries exist in this system.
