@@ -225,6 +225,74 @@ idempotency is tracked in G4.
 
 ---
 
+### 2.4 Transition Enforcement (state guard) — G3
+
+The tables in §2.1–§2.3 are not just documentation: they are the single source
+of truth for a **state-guard domain service**, the **only** code path allowed to
+change an entity's `status`. This prevents illegal jumps (e.g. `published →
+pending`) that a raw `update(id, { status })` would permit.
+
+**Location**: `src/modules/curation/domain/transitions.ts` (pure, no I/O).
+
+**Contract**:
+
+```typescript
+// Mirrors the §2.1–§2.3 transition tables. The ONLY declaration of legal moves.
+const TRANSITIONS = {
+  rawItem: {
+    new:    { queue: "queued", discard: "discarded" },
+    queued: { ideate: "ideated", discard: "discarded" },
+  },
+  proposal: {
+    pending:            { approve: "approved", reject: "rejected",
+                          request_revision: "revision_requested" },
+    revision_requested: { resubmit: "pending" },
+    approved:           { draft: "drafted" },
+  },
+  draft: {
+    pending:        { approve: "approved", request_edit: "edit_requested" },
+    edit_requested: { resubmit: "pending" },
+    approved:       { publish: "published" },
+  },
+} as const;
+
+// All types are DERIVED from TRANSITIONS, so the table stays the single source
+// of truth and invalid transitions are rejected at compile time.
+type Transitions = typeof TRANSITIONS;
+type Entity = keyof Transitions;                          // "rawItem" | "proposal" | "draft"
+type StateOf<E extends Entity> = keyof Transitions[E];    // states that have outgoing moves
+type AllowedEventsFor<E extends Entity, From extends StateOf<E>> = keyof Transitions[E][From];
+type NextStateFor<
+  E extends Entity,
+  From extends StateOf<E>,
+  Ev extends AllowedEventsFor<E, From>,
+> = Transitions[E][From][Ev];
+
+// Pure. Returns the specific next state; an illegal (from, event) pair fails to
+// type-check, and at runtime throws IllegalTransitionError.
+function nextState<
+  E extends Entity,
+  From extends StateOf<E>,
+  Ev extends AllowedEventsFor<E, From>,
+>(entity: E, from: From, event: Ev): NextStateFor<E, From, Ev>;
+```
+
+**Enforcement rules**:
+
+- Every status-changing write — admin Server Actions (`approveProposal`,
+  `rejectProposal`, `requestRevision`, `approveDraft`, `requestDraftEdit`),
+  routine endpoints (`resubmit`, and the G2 consume side effects `ideate` /
+  `draft`), and `publishDraft` — computes its target **only** via `nextState`.
+- Repositories **never** accept an externally supplied `status`; they expose
+  intent-named transition methods, not a generic status setter.
+- An illegal `(from, event)` pair throws `IllegalTransitionError`, mapped to HTTP
+  `409` (consistent with the §5.2 consume side effects).
+- The persistence update is a **compare-and-set on the current `from` value**
+  (optimistic concurrency), so two concurrent writers cannot both apply a
+  transition — this backs the atomic "claim" used by G2 and ties into G4.
+
+---
+
 ## 3. Security Model
 
 Two distinct authentication boundaries exist in this system.
