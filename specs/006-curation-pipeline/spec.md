@@ -237,8 +237,6 @@ pending`) that a raw `update(id, { status })` would permit.
 **Contract**:
 
 ```typescript
-type Entity = "rawItem" | "proposal" | "draft";
-
 // Mirrors the §2.1–§2.3 transition tables. The ONLY declaration of legal moves.
 const TRANSITIONS = {
   rawItem: {
@@ -258,8 +256,25 @@ const TRANSITIONS = {
   },
 } as const;
 
-// Pure. Returns the resulting state, or throws IllegalTransitionError.
-function nextState(entity: Entity, from: string, event: string): string;
+// All types are DERIVED from TRANSITIONS, so the table stays the single source
+// of truth and invalid transitions are rejected at compile time.
+type Transitions = typeof TRANSITIONS;
+type Entity = keyof Transitions;                          // "rawItem" | "proposal" | "draft"
+type StateOf<E extends Entity> = keyof Transitions[E];    // states that have outgoing moves
+type AllowedEventsFor<E extends Entity, From extends StateOf<E>> = keyof Transitions[E][From];
+type NextStateFor<
+  E extends Entity,
+  From extends StateOf<E>,
+  Ev extends AllowedEventsFor<E, From>,
+> = Transitions[E][From][Ev];
+
+// Pure. Returns the specific next state; an illegal (from, event) pair fails to
+// type-check, and at runtime throws IllegalTransitionError.
+function nextState<
+  E extends Entity,
+  From extends StateOf<E>,
+  Ev extends AllowedEventsFor<E, From>,
+>(entity: E, from: From, event: Ev): NextStateFor<E, From, Ev>;
 ```
 
 **Enforcement rules**:
