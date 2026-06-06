@@ -125,7 +125,7 @@ sent when new proposals or drafts arrive.
 
 ### 2.1 Proposal State Machine
 
-```
+```text
           ┌────────────────────┐
           │       pending      │◄──── created by Ideate routine
           └────────────────────┘
@@ -158,7 +158,7 @@ sent when new proposals or drafts arrive.
 
 ### 2.2 Draft State Machine
 
-```
+```text
           ┌────────────────────┐
           │       pending      │◄──── created by Enrich routine
           └────────────────────┘
@@ -220,7 +220,7 @@ Two distinct authentication boundaries exist in this system.
 
 ### 3.4 Security Boundaries Summary
 
-```
+```text
 Browser (admin)
   │  httpOnly cookie JWT
   ▼
@@ -287,12 +287,24 @@ Browser Push API (endpoint in PushSubscription)
 | `OPENAI_API_KEY` | Conditional | DALL-E cover image generation (if using OpenAI) |
 | `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
 
-### 4.6 Phase 7 — Supabase
+### 4.6 Persistence (Phase 1 local + Phase 7 production)
+
+PostgreSQL is used from Phase 1 — Docker locally, Supabase in production —
+reached through a single Postgres connection. See [`persistence.md`](persistence.md).
+Final values are defined later by the owner; the variable names below
+(`DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
+`DIRECT_URL`) are the recommended conventions.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DATABASE_URL` | Yes (prod) | Supabase Postgres connection string |
-| `SUPABASE_ANON_KEY` | Yes (prod) | Supabase anonymous key for client-side queries |
+| `DATABASE_URL` | Yes | Postgres connection string. Local: Docker Postgres. Prod: Supabase **pooled** URL (transaction mode, port 6543) |
+| `POSTGRES_USER` | Local | docker-compose Postgres user |
+| `POSTGRES_PASSWORD` | Local | docker-compose Postgres password |
+| `POSTGRES_DB` | Local | docker-compose database name |
+| `DIRECT_URL` | Prod | Supabase **direct** connection (port 5432) for running migrations |
+
+> `SUPABASE_ANON_KEY` is **not** required: persistence uses the Postgres wire
+> protocol (Drizzle + postgres.js), not the Supabase JS/PostgREST SDK.
 
 All variables must be added to `.env.example` with placeholder values before
 their respective phases land in `main`.
@@ -307,7 +319,7 @@ their respective phases land in `main`.
 
 ### 5.1 Admin Routes (requires admin session cookie)
 
-```
+```text
 GET    /api/admin/curation/raw-items             list RawItems (filterable by status)
 GET    /api/admin/curation/raw-items/{id}        get RawItem by id
 
@@ -323,7 +335,7 @@ POST   /api/admin/curation/drafts/{id}/publish   trigger publication (Phase 6)
 
 ### 5.2 Routine Routes (requires Bearer token)
 
-```
+```text
 POST   /api/routines/raw-items                   ingest new raw item(s)
 POST   /api/routines/proposals                   submit ideation proposal
 PATCH  /api/routines/proposals/{id}/resubmit     re-submit after revision request
@@ -333,7 +345,7 @@ PATCH  /api/routines/drafts/{id}/resubmit        re-submit after edit request
 
 ### 5.3 Web Push Routes (requires admin session cookie)
 
-```
+```text
 POST   /api/push/subscribe                       save PushSubscription for current user
 DELETE /api/push/unsubscribe                     remove PushSubscription for current user
 ```
