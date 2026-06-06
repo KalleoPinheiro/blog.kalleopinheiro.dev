@@ -211,11 +211,16 @@ Each routine is a standalone Node script: `pnpm tsx routines/<name>.ts`.
 
 ## Phase 6 — Automated Publication
 
-**Goal**: When an admin approves a draft, the system automatically:
+**Goal**: When an admin approves a draft, publish it with clear atomicity
+boundaries (see spec §2.5 — G5):
 
-1. Calls `createPost()` (reusing the existing PostRepository port).
-2. Generates a cover image (DALL-E or Stable Diffusion).
-3. Posts a LinkedIn article summary (LinkedIn API).
+- **Critical (one DB transaction, all-or-nothing)**: `createPost()` via the
+  existing PostRepository port **and** transition the Draft `approved →
+  published` + set `publishedPostId`. Retryable; idempotent (`409` on
+  re-publish).
+- **Best-effort (post-commit, retryable, never reverts)**: cover-image
+  generation (DALL-E / Stable Diffusion, unless already produced at draft stage
+  per G11) and the LinkedIn article cross-post, each keyed by Post id.
 
 Server action extension in `curation.actions.ts`: `publishDraft(id)`.
 

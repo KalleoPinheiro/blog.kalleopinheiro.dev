@@ -25,7 +25,7 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G2 | Critical | 🟢 Resolved | No "consumed" terminal state → reprocessing/duplicates | `RawItem` gains terminal `ideated`; `Proposal` gains terminal `drafted`; consumption is an atomic side effect of proposal/draft creation (spec §2.1, §2.2, §5.2) |
 | G3 | Critical | 🟢 Resolved | State-transition validation has no owner (anemic model) | Pure `nextState(entity, from, event)` guard in `transitions.ts` is the only path to change status; illegal moves → `409`; compare-and-set persistence (spec §2.4) |
 | G4 | Critical | 🟢 Resolved | Ingest without idempotency/dedup | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2) |
-| G5 | High | 🔴 Open | Publication is multi-side-effect without atomicity | `createPost` critical/transactional; cover + LinkedIn best-effort async |
+| G5 | High | 🟢 Resolved | Publication is multi-side-effect without atomicity | Critical DB transaction (`createPost` + Draft→published); cover + LinkedIn are post-commit best-effort, keyed, never revert (spec §2.5) |
 | G6 | High | 🔴 Open | Push trigger ownership + phase ordering | Trigger from routine-submission controller; auth the `send` endpoint |
 | G7 | High | 🔴 Open | Draft slug uniqueness crosses module boundary | Validate slug uniqueness at publish time, not at draft creation |
 | G8 | High | 🔴 Open | Mobile push platform barriers untreated | iOS PWA requirement; `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; permission UX |
@@ -114,13 +114,20 @@ human-discarded items resurface.
 - Idempotent replay returns the original `201`; a different request hitting an
   already-consumed parent still gets the G2/G3 `409`.
 
-### G5 — Publication multi-side-effect without atomicity 🔴
+### G5 — Publication multi-side-effect without atomicity 🟢
 
-`publishDraft` performs `createPost` + cover-image generation + LinkedIn post.
-Partial failure (post created, LinkedIn fails) leaves an undefined state.
-Classify `createPost` as critical/transactional (sets `published` +
-`publishedPostId`); cover image and LinkedIn become best-effort async side
-effects with their own retry, never reverting the publication.
+`publishDraft` performed `createPost` + cover-image generation + LinkedIn post;
+a partial failure (post created, LinkedIn fails) left an undefined state.
+
+**Resolution** (spec §2.5, plan Phase 6):
+
+- **Critical core** — one DB transaction: `createPost` **and** the Draft
+  `approved → published` transition (+ `publishedPostId`) commit all-or-nothing.
+  Retryable; idempotent via the §2.4 compare-and-set (`409` on re-publish).
+- **Best-effort side effects** — cover-image generation (unless already done at
+  draft stage per G11) and the LinkedIn cross-post run post-commit, retryable,
+  keyed by Post id (no duplicates), and **never revert** the publication;
+  failures are logged and surfaced in the admin UI for manual retry.
 
 ### G6 — Push trigger ownership + phase ordering 🔴
 
