@@ -63,6 +63,7 @@ full plan in [`persistence.md`](persistence.md).
 > untouched — is the smallest change that actually closes G1.
 
 **Persistence foundation** (applies to all modules — posts, users, curation):
+
 ```text
 docker-compose.yml                       ← local postgres:17-alpine
 drizzle.config.ts                        ← drizzle-kit config
@@ -73,10 +74,14 @@ src/modules/shared/database/
   seed.ts              ← idempotent UPSERT seed (admin user, curated posts)
   in-memory-database.ts ← retained for UNIT TESTS only
 ```
-Factory selection: `DATABASE_URL` present → Postgres adapter (dev/CI/prod);
-absent → in-memory adapter (unit tests).
+
+Factory selection (no silent fallback): `DATABASE_URL` present → Postgres
+adapter (dev/CI/prod); absent → in-memory adapter **only in explicit test mode**
+(`NODE_ENV === "test"` or `USE_IN_MEMORY === "true"`), otherwise throw and fail
+fast.
 
 **Curation domain**:
+
 ```text
 src/modules/curation/
   domain/
@@ -106,8 +111,10 @@ controllers (≥ 90% coverage); optional integration tests against the compose D
 - `docker compose up` brings up `postgres:17-alpine`; `db:migrate` + `db:seed`
   populate a fresh database idempotently.
 - `getPostRepository()` / `getUserRepository()` / curation factories return the
-  Postgres adapter when `DATABASE_URL` is set, in-memory otherwise — with **no
-  changes** to controllers, pages, route handlers, or Server Actions.
+  Postgres adapter when `DATABASE_URL` is set, the in-memory adapter only in
+  explicit test mode, and **throw** when `DATABASE_URL` is missing outside test
+  mode — with **no changes** to controllers, pages, route handlers, or Server
+  Actions.
 - Existing Posts and Users behavior (public site, `/admin`, auth) is unchanged
   against the Postgres adapter; existing tests stay green.
 - CI provisions a Postgres service, runs migrations, and the unit suite (with the
@@ -136,6 +143,7 @@ src/app/admin/curation/
 ```
 
 Server actions:
+
 ```text
 src/modules/curation/actions/curation.actions.ts
   approveProposal / rejectProposal / requestRevision
@@ -150,6 +158,7 @@ src/modules/curation/actions/curation.actions.ts
 draft needs review.
 
 Key files:
+
 ```text
 public/sw.js                     ← service worker (push event handler)
 src/app/api/push/

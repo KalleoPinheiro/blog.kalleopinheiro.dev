@@ -75,7 +75,7 @@ The same `PostgresXRepository` classes run in both environments. Only
 |---------|--------|-----------|
 | Driver | `postgres.js` | Lightweight, fast, serverless-friendly, no native build (fits pnpm/no-native rule) |
 | ORM / query layer | **Drizzle ORM** + `drizzle-kit` | TypeScript-first, type-safe, SQL migrations, no codegen daemon; `drizzle-zod` keeps zod as source of truth |
-| Local DB | `postgres:17-alpine` (pin exact minor) | Matches Supabase's managed Postgres major (17); small Alpine image |
+| Local DB | `postgres:17-alpine` (pin major 17) | Matches Supabase's managed Postgres major (17); small Alpine image |
 | Prod DB | Supabase (Postgres) | Managed; reached via `DATABASE_URL` (not the JS/PostgREST SDK) so local and prod share one adapter |
 
 > **Why not the Supabase JS SDK?** It speaks PostgREST, which would diverge from
@@ -160,12 +160,19 @@ PostgresRawItemRepository / PostgresProposalRepository
 PostgresDraftRepository / PostgresPushSubscriptionRepository
 ```
 
-Factory selection (e.g. `getPostRepository()`):
+Factory selection (e.g. `getPostRepository()`) — **no silent fallback**:
 
 ```text
-DATABASE_URL present  → Postgres adapter   (dev, CI, prod)
-DATABASE_URL absent   → in-memory adapter  (unit tests)
+DATABASE_URL present                         → Postgres adapter (dev, CI, prod)
+DATABASE_URL absent + test mode              → in-memory adapter
+  (test mode = NODE_ENV === "test" OR USE_IN_MEMORY === "true")
+DATABASE_URL absent + NOT test mode          → throw and fail fast
 ```
+
+The in-memory adapter is reachable **only** in explicit test mode. Outside it, a
+missing `DATABASE_URL` is a fatal misconfiguration: the factory throws a clear
+error (e.g. `"DATABASE_URL is required outside test mode"`) at startup rather
+than silently serving an ephemeral in-memory store in dev/CI/prod.
 
 This keeps controllers, pages, actions, and route handlers **unchanged** (DIP
 payoff) and preserves fast, dependency-free unit tests.
