@@ -26,7 +26,7 @@ Represents a piece of external content discovered by the Ingest routine
   summary: string | null;
   publishedAt: string | null;       // ISO-8601; null if unknown
   tags: string[];
-  status: "new" | "queued" | "discarded";
+  status: "new" | "queued" | "ideated" | "discarded";
   createdAt: string;                // ISO-8601
   updatedAt: string;
 }
@@ -34,7 +34,11 @@ Represents a piece of external content discovered by the Ingest routine
 
 **Invariants**:
 - `sourceUrl` must be a valid URL.
-- `status` transitions: `new → queued | discarded` (terminal states: `discarded`).
+- `status` transitions: `new → queued | discarded`; `queued → ideated |
+  discarded` (terminal states: `ideated`, `discarded`).
+- `ideated` marks the item as **consumed** by ideation (a `Proposal` was created
+  from it); the Ideate routine and ingest dedup must exclude `ideated` and
+  `discarded` items so they are never reprocessed (G2).
 
 ---
 
@@ -52,7 +56,7 @@ a content proposal for admin review.
   targetAudience: string;
   outline: string[];                // array of section headings
   estimatedReadingTimeMinutes: number;
-  status: "pending" | "approved" | "rejected" | "revision_requested";
+  status: "pending" | "approved" | "drafted" | "rejected" | "revision_requested";
   revisionNotes: string | null;     // set when status = revision_requested
   reviewedAt: string | null;        // ISO-8601; set when status changes from pending
   createdAt: string;
@@ -63,6 +67,9 @@ a content proposal for admin review.
 **Invariants**:
 - `outline` must have ≥ 2 entries.
 - `revisionNotes` required when `status = "revision_requested"`.
+- `drafted` marks the proposal as **consumed** by enrichment (a `Draft` was
+  created from it); the Enrich routine selects `approved` proposals that are
+  **not yet** `drafted`, so an approved proposal is drafted exactly once (G2).
 
 ---
 
@@ -123,7 +130,31 @@ sent when new proposals or drafts arrive.
 
 ## 2. State Machines
 
-### 2.1 Proposal State Machine
+### 2.1 RawItem State Machine
+
+```text
+  new ──queue──► queued ──ideate──► ideated   (terminal: consumed by ideation)
+   │               │
+   └──discard──────┴──► discarded             (terminal)
+```
+
+**Allowed transitions**:
+
+| From | Event | To | Actor |
+|------|-------|-----|-------|
+| `new` | queue | `queued` | Admin / ingest triage |
+| `new` | discard | `discarded` | Admin |
+| `queued` | ideate | `ideated` | System (on `Proposal` creation) |
+| `queued` | discard | `discarded` | Admin |
+
+`ideated` and `discarded` are terminal. The `queued → ideated` transition is a
+side effect of creating a `Proposal` from the item (see §5.2) — it is **not** a
+separate routine call. It must be an atomic compare-and-set so the same item is
+never ideated twice; full retry idempotency is tracked in G4.
+
+---
+
+### 2.2 Proposal State Machine
 
 ```text
           ┌────────────────────┐
@@ -135,12 +166,12 @@ sent when new proposals or drafts arrive.
        ┌──────────┐ ┌────────┐ ┌────────────────────┐
        │ approved │ │rejected│ │  revision_requested  │
        └──────────┘ └────────┘ └────────────────────┘
-                    (terminal)   │
-                                 │ resubmit (Ideate routine submits revision)
-                                 ▼
-                           ┌──────────┐
-                           │ pending  │ ──── back to admin review
-                           └──────────┘
+          │ draft    (terminal)  │
+          ▼                      │ resubmit (Ideate routine submits revision)
+     ┌──────────┐                ▼
+     │ drafted  │          ┌──────────┐
+     │(terminal)│          │ pending  │ ──── back to admin review
+     └──────────┘          └──────────┘
 ```
 
 **Allowed transitions**:
@@ -151,12 +182,16 @@ sent when new proposals or drafts arrive.
 | `pending` | reject | `rejected` | Admin |
 | `pending` | request_revision | `revision_requested` | Admin |
 | `revision_requested` | resubmit | `pending` | Routine (via API) |
+| `approved` | draft | `drafted` | System (on `Draft` creation) |
 
-`rejected` is a terminal state — no further transitions.
+`rejected` and `drafted` are terminal. The `approved → drafted` transition is a
+side effect of creating a `Draft` from the proposal (see §5.2), an atomic
+compare-and-set so an approved proposal is drafted exactly once (G2); full retry
+idempotency is tracked in G4.
 
 ---
 
-### 2.2 Draft State Machine
+### 2.3 Draft State Machine
 
 ```text
           ┌────────────────────┐
@@ -342,6 +377,13 @@ PATCH  /api/routines/proposals/{id}/resubmit     re-submit after revision reques
 POST   /api/routines/drafts                      submit enriched draft
 PATCH  /api/routines/drafts/{id}/resubmit        re-submit after edit request
 ```
+
+**Consumption side effects (G2)** — atomic within the same request:
+
+- `POST /api/routines/proposals` with a `rawItemId` transitions that `RawItem`
+  `queued → ideated`. The call is rejected (`409`) if the item is not `queued`.
+- `POST /api/routines/drafts` transitions the parent `Proposal` `approved →
+  drafted`. The call is rejected (`409`) if the proposal is not `approved`.
 
 ### 5.3 Web Push Routes (requires admin session cookie)
 
