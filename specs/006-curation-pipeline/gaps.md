@@ -22,7 +22,7 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | ID | Severity | Status | Title | Resolution / Notes |
 |----|----------|--------|-------|--------------------|
 | G1 | Critical | 🟢 Resolved | In-memory persistence incompatible with routines + serverless | Docker Postgres local + Supabase prod via single `DATABASE_URL` adapter — see [`persistence.md`](persistence.md) |
-| G2 | Critical | 🔴 Open | No "consumed" terminal state → reprocessing/duplicates | Add consumed sub-state/`consumedAt` on `RawItem` and `Proposal` |
+| G2 | Critical | 🟢 Resolved | No "consumed" terminal state → reprocessing/duplicates | `RawItem` gains terminal `ideated`; `Proposal` gains terminal `drafted`; consumption is an atomic side effect of proposal/draft creation (spec §2.1, §2.2, §5.2) |
 | G3 | Critical | 🔴 Open | State-transition validation has no owner (anemic model) | Domain service `canTransition(from, event)` enforced by every write |
 | G4 | Critical | 🔴 Open | Ingest without idempotency/dedup | Unique `sourceUrl` + upsert; idempotency key on routine POSTs |
 | G5 | High | 🔴 Open | Publication is multi-side-effect without atomicity | `createPost` critical/transactional; cover + LinkedIn best-effort async |
@@ -59,13 +59,26 @@ only for unit tests. Full plan in [`persistence.md`](persistence.md).
 This also resolves **G13** (Supabase is no longer a risky late swap — it is the
 same engine from day one) and removes the ephemeral-data-loss risk.
 
-### G2 — No "consumed" terminal state 🔴
+### G2 — No "consumed" terminal state 🟢
 
-`RawItem` stays `queued` after the Ideate routine consumes it, and `Proposal`
-stays `approved` after the Enrich routine drafts it → both get re-picked on the
-next cron run, producing duplicate Proposals/Drafts. Needs a consumed
-sub-state (`ideated`/`drafted`) or a `consumedAt` marker, and the routine
-queries must exclude already-consumed items.
+`RawItem` stayed `queued` after the Ideate routine consumed it, and `Proposal`
+stayed `approved` after the Enrich routine drafted it → both got re-picked on the
+next cron run, producing duplicate Proposals/Drafts.
+
+**Resolution** (spec §2.1, §2.2, §5.2):
+
+- `RawItem` gains a terminal **`ideated`** state: `queued → ideated` when a
+  `Proposal` is created from it. The Ideate query and ingest dedup exclude
+  `ideated`/`discarded`.
+- `Proposal` gains a terminal **`drafted`** state: `approved → drafted` when a
+  `Draft` is created from it. The Enrich query selects `approved` proposals not
+  yet `drafted`, so each is drafted exactly once.
+- Both transitions are **atomic compare-and-set side effects** of the existing
+  `POST /api/routines/proposals` and `POST /api/routines/drafts` calls (no new
+  endpoints), returning `409` if the parent is not in the expected state.
+
+**Residual**: protects against re-picking across cron runs; full idempotency
+against in-flight retries of the same POST is tracked in **G4**.
 
 ### G3 — State-transition validation has no owner 🔴
 
