@@ -46,6 +46,7 @@ it('greets in the morning', () => {
 ```
 
 **Coverage Report**:
+
 - **Lines**: 66% (2/3 lines executed: 3, skipped 5)
 - **Branches**: 50% (1/2 branches: if taken, else not taken)
 - **Functions**: 100% (1/1 functions: `greet` was called)
@@ -83,7 +84,7 @@ $ pnpm test:coverage
 
 ## Coverage Doesn't Equal Quality
 
-**High coverage ≠ High quality tests**
+### High coverage ≠ High quality tests
 
 ```typescript
 // EXAMPLE: High coverage, low-quality test
@@ -106,6 +107,7 @@ it('adds numbers', () => {
 ```
 
 **Focus on**:
+
 - Testing critical user paths
 - Testing error cases
 - Testing edge cases
@@ -121,6 +123,7 @@ open coverage/index.html
 ```
 
 The HTML report shows:
+
 - **Green**: Well-covered files (>80%)
 - **Yellow**: Moderately covered (50-80%)
 - **Red**: Poorly covered (<50%)
@@ -129,7 +132,7 @@ Click a file to see uncovered lines highlighted in red.
 
 ### Console Report
 
-```
+```text
 ----------|---------|----------|---------|---------|-------------------
 File      | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 ----------|---------|----------|---------|---------|-------------------
@@ -254,10 +257,12 @@ pnpm test:coverage && pnpm test:e2e
 ```
 
 **Build fails if**:
+
 - Coverage < 80%
 - Any test fails
 
 Push your changes only when:
+
 - `pnpm test:coverage` shows ≥80%
 - `pnpm test:e2e` passes
 - All tests pass locally

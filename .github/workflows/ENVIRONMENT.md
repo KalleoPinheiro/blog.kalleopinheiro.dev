@@ -17,6 +17,7 @@
 ### Caching Strategy
 
 pnpm caching is configured in workflows:
+
 ```yaml
 - uses: pnpm/action-setup@v2
   with:
@@ -46,16 +47,20 @@ This auto-enables pnpm store caching for faster installs across workflow runs.
 ## Troubleshooting
 
 ### Port Conflict
+
 If `localhost:3000` is in use:
+
 - Workflows fail with clear timeout error from health check
 - Logs show "Server startup timeout after 30s"
 - Local: Kill process on port 3000 (`lsof -ti:3000 | xargs kill`)
 
 ### Timeout Errors
+
 - Standard workflow timeout: GitHub Actions default 6 hours
 - Server health check timeout: 30 seconds (hardcoded)
 - Cypress timeout: Configured in cypress.config.ts
 
 ### Coverage Threshold
+
 - Unit test workflow enforces ≥80% coverage (fails if below threshold)
 - Configured in vitest: `--coverage` flag with v8 provider

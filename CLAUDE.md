@@ -59,11 +59,18 @@ pnpm install    # Install dependencies
 pnpm dev        # Start dev server (localhost:3000)
 pnpm build      # Production build
 pnpm start      # Start production server
-pnpm lint       # Biome lint check
-pnpm format     # Biome auto-format
+pnpm lint       # Biome lint check (TS/JS)
+pnpm format     # Biome auto-format (TS/JS)
+pnpm lint:md    # markdownlint check (all docs)
+pnpm format:md  # markdownlint auto-fix (all docs)
 ```
 
-Biome (v2.2.0) handles linting and formatting with 2-space indentation. No manual ESLint/Prettier config needed.
+Biome (v2.2.0) handles linting and formatting for TS/JS with 2-space indentation. No manual ESLint/Prettier config needed.
+
+**Markdown**: markdownlint-cli2 standardizes all `.md` files via the root
+`.markdownlint-cli2.jsonc` (e.g. fenced blocks must declare a language — MD040).
+Tooling-managed docs (`.specify/`, `.claude/`) are ignored. Run `pnpm lint:md`
+locally; CI enforces it as a dedicated step alongside `pnpm lint`.
 
 **pnpm Usage**:
 

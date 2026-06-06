@@ -29,9 +29,9 @@ export default defineConfig({
 
 | Field | Type | Value | Purpose |
 |-------|------|-------|---------|
-| `e2e.baseUrl` | string | 'http://localhost:3000' | **MUST** point to dev server |
-| `e2e.specPattern` | string | '__tests__/e2e/**/*.cy.ts' | **MUST** discover .cy.ts files |
-| `e2e.supportFile` | string | '__tests__/e2e/support/e2e.ts' | **MUST** load before each test |
+| `e2e.baseUrl` | string | '<http://localhost:3000>' | **MUST** point to dev server |
+| `e2e.specPattern` | string | '**tests**/e2e/**/*.cy.ts' | **MUST** discover .cy.ts files |
+| `e2e.supportFile` | string | '**tests**/e2e/support/e2e.ts' | **MUST** load before each test |
 | `e2e.video` | boolean | true | **MUST** record videos for CI debugging |
 | `e2e.screenshotOnRunFailure` | boolean | true | **MUST** capture screenshots on failure |
 | `e2e.viewportWidth` | number | 1280 | **MUST** be consistent desktop width |
@@ -53,6 +53,7 @@ export default defineConfig({
 **Location**: `__tests__/e2e/` directory with `.cy.ts` extension
 
 **Example**:
+
 - ✓ `__tests__/e2e/pages/home.cy.ts`
 - ✓ `__tests__/e2e/flows/user-signup.cy.ts`
 - ✗ `__tests__/unit/components/Button.test.tsx` (unit test, not E2E)
@@ -77,6 +78,7 @@ Cypress.on('uncaught:exception', (err) => {
 ```
 
 **Optional Content**:
+
 - Custom Cypress commands
 - Global hooks (beforeEach, afterEach)
 - Test utilities
@@ -86,6 +88,7 @@ Cypress.on('uncaught:exception', (err) => {
 **MUST** be `http://localhost:3000` — the Next.js dev server
 
 **Assumptions**:
+
 - Dev server is running before E2E tests execute
 - Tests have full access to the running application
 - No authentication/login required for basic tests (or handled in test setup)

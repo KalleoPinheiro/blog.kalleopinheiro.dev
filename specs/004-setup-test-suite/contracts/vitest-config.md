@@ -84,6 +84,7 @@ This allows tests to import: `import { Button } from '@/components/Button'`
 **Location**: Any directory in project, but convention is `__tests__/unit/`
 
 **Example**:
+
 - ✓ `__tests__/unit/components/Button.test.tsx`
 - ✓ `src/utils/helpers.test.ts`
 - ✗ `__tests__/e2e/pages/home.cy.ts` (E2E, not unit)

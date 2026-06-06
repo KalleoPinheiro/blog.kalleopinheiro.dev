@@ -1,3 +1,5 @@
+# blog.kalleopinheiro.dev
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
@@ -17,11 +19,13 @@ Verify installation: `pnpm --version` (should show v8.x or later)
 ### Setup & Running
 
 1. **Install dependencies**:
+
    ```bash
    pnpm install
    ```
 
 2. **Run the development server**:
+
    ```bash
    pnpm dev
    ```
@@ -29,6 +33,7 @@ Verify installation: `pnpm --version` (should show v8.x or later)
    Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 3. **Available scripts**:
+
    ```bash
    pnpm build      # Build for production
    pnpm start      # Start production server
@@ -43,11 +48,13 @@ This project uses **Vitest** for unit tests and **Cypress** for E2E tests.
 ### Local Testing
 
 **Run all tests (unit + E2E) with automatic server management**:
+
 ```bash
 pnpm test:ci
 ```
 
 This command:
+
 1. Builds the Next.js app
 2. Starts dev server in background
 3. Runs unit tests with coverage (enforces ≥80%)
@@ -56,6 +63,7 @@ This command:
 6. Exits with code 0 (pass) or 1 (fail)
 
 **Run individual test suites**:
+
 ```bash
 pnpm test              # Unit tests (watch mode: pnpm test:watch)
 pnpm test:coverage     # Unit tests with coverage report
@@ -79,17 +87,20 @@ Both workflows run independently and in parallel. Failures are clearly reported 
 ### Troubleshooting Tests
 
 **Port 3000 already in use**:
+
 ```bash
 lsof -ti:3000 | xargs kill    # Kill process on port 3000
 pnpm test:ci                   # Retry
 ```
 
 **E2E tests timeout**:
+
 - Health check timeout: 30 seconds max
 - If server doesn't start: Check build output in logs
 - Flaky tests: Cypress has retry tolerance configured
 
 **Coverage threshold fails**:
+
 - Check coverage report: `open coverage/index.html`
 - Write more tests for uncovered lines
 
@@ -133,18 +144,22 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 ## Troubleshooting
 
 **pnpm command not found**:
+
 - Install pnpm globally: `npm install -g pnpm@8`
 - Verify: `pnpm --version`
 
 **Dependencies not installing**:
+
 - Clear and reinstall: `rm -rf node_modules pnpm-lock.yaml && pnpm install`
 - Check for disk space and network connectivity
 
 **Scripts not working**:
+
 - Verify you're using pnpm: `pnpm dev` (not `npm run dev`)
 - Check that dependencies installed: `pnpm ls`
 
 **Lockfile conflicts**:
+
 - Always use pnpm for dependency changes
 - Never manually edit `pnpm-lock.yaml`
 - After pulling changes: `pnpm install`

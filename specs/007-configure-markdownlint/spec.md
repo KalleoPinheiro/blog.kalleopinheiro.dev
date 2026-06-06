@@ -2,7 +2,7 @@
 
 **Feature Branch**: `feature/configure-markdownlint`
 **Created**: 2026-06-04
-**Status**: Draft (registered — not yet implemented)
+**Status**: Implemented
 **Input**: "registrar que devemos padronizar os arquivos markdown do projeto com
 markdownlint; precisamos configurá-lo no projeto"
 
@@ -62,12 +62,28 @@ one-command autofix.
 
 ## Acceptance Criteria
 
-- [ ] `markdownlint-cli2` added as a pnpm devDependency; `pnpm-lock.yaml` updated.
-- [ ] Root config file present with the agreed rule set and ignores.
-- [ ] `pnpm lint:md` and `pnpm format:md` scripts work.
-- [ ] CI runs markdown lint and fails on violations.
-- [ ] All existing `.md` files pass the linter (backfilled).
-- [ ] `CLAUDE.md` and `AGENTS.md` document the workflow.
+- [x] `markdownlint-cli2` added as a pnpm devDependency; `pnpm-lock.yaml` updated.
+- [x] Root config file present with the agreed rule set and ignores
+      (`.markdownlint-cli2.jsonc`).
+- [x] `pnpm lint:md` and `pnpm format:md` scripts work.
+- [x] CI runs markdown lint and fails on violations (dedicated step in
+      `.github/workflows/ci.yml`).
+- [x] All linted `.md` files pass (38 files, 0 errors).
+- [x] `CLAUDE.md` documents the workflow. `AGENTS.md` is **not** updated: it is a
+      tooling-managed Next.js rules block with no build/lint section, so the
+      Build/Lint/Format docs live in `CLAUDE.md` only.
+
+## Implementation notes (as shipped)
+
+- **Relaxations**: `MD013` (line length) off; `MD024` `siblings_only`; `MD033`
+  (inline HTML) off; `MD060` (table pipe spacing) off — no autofix in the pinned
+  version and purely cosmetic; would churn every table. `MD040`/`MD041` kept on.
+- **Ignored trees**: `node_modules`, `.next`, `.specify`, `.claude` (third-party
+  / generated docs we do not own).
+- **Backfill**: autofix resolved blank-line/spacing/strong-style rules; 34
+  fenced blocks got an explicit `text` language tag; one bold pseudo-heading
+  became a real heading; `README.md` gained a top-level `# H1`.
+- **Pinned version**: `markdownlint-cli2` 0.22.1 (markdownlint 0.40.0).
 
 ## Out of scope
 

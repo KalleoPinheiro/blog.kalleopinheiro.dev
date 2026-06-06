@@ -126,7 +126,7 @@ pnpm test:e2e:open  # Terminal 2
 
 ### `pnpm test` Output
 
-```
+```text
 ✓ __tests__/unit/components/Button.test.tsx (3 tests)
   ✓ renders with label
   ✓ calls onClick handler when clicked
@@ -140,7 +140,7 @@ Test Files  1 passed (1)
 
 ### `pnpm test:coverage` Output
 
-```
+```text
 ✓ Tests:  3 passed
 ✓ Coverage:
    Lines    : 92.3%  ✓
@@ -150,14 +150,15 @@ Test Files  1 passed (1)
 ```
 
 If any threshold is below 80%:
-```
+
+```text
 ✗ Coverage below threshold:
    Lines: 75% (required: 80%) ✗
 ```
 
 ### `pnpm test:e2e` Output (Headless)
 
-```
+```text
 Running:  1 file successfully
 
 ✓ __tests__/e2e/pages/home.cy.ts (2 specs)
@@ -176,16 +177,19 @@ Cypress Test Runner opens in browser with interactive UI (no console output)
 ## Exit Code Contract
 
 **Success (Exit 0)**:
+
 - All unit tests pass
 - All E2E tests pass
 - Coverage ≥ 80% (for `test:coverage`)
 
 **Failure (Exit 1)**:
+
 - Any unit test fails
 - Any E2E test fails
 - Coverage < 80% (for `test:coverage`)
 
 **CI Interpretation**:
+
 - Exit 0: PR can merge
 - Exit 1: PR blocked, developer must fix
 
@@ -196,6 +200,7 @@ Cypress Test Runner opens in browser with interactive UI (no console output)
 **Not Allowed**: Multiple E2E test runs (they conflict on localhost:3000)
 
 **Recommendation**:
+
 ```bash
 # Terminal 1
 pnpm dev

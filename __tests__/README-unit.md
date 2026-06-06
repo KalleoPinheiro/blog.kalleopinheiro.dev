@@ -54,13 +54,14 @@ describe('MyComponent', () => {
 
 **Convention**: Place tests next to source files in `__tests__/unit/`
 
-```
+```text
 src/components/Button.tsx       → __tests__/unit/components/Button.test.tsx
 src/lib/utils.ts                → __tests__/unit/lib/utils.test.ts
 src/hooks/useAuth.ts            → __tests__/unit/hooks/useAuth.test.ts
 ```
 
 **File patterns** that Vitest discovers:
+
 - `**/*.test.ts`
 - `**/*.test.tsx`
 - `**/*.spec.ts`
@@ -249,6 +250,7 @@ pnpm test:coverage
 ```
 
 Coverage report shows:
+
 - **Lines**: Percentage of code lines executed
 - **Functions**: Percentage of functions called
 - **Branches**: Percentage of conditional branches taken

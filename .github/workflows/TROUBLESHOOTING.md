@@ -7,11 +7,13 @@
 **Problem**: `pnpm test:coverage` fails with error message
 
 **Diagnosis**:
+
 1. Check test output for specific failures
 2. Look for coverage threshold errors (< 80%)
 3. Verify dependencies are installed: `pnpm ls`
 
 **Solution**:
+
 - Fix failing tests: Review test output, update code/tests
 - Improve coverage: Write tests for uncovered lines
 - Clear cache: `rm -rf .vitest`
@@ -23,11 +25,13 @@
 **Problem**: "Server startup timeout after 30s"
 
 **Likely Cause**:
+
 - Port 3000 already in use
 - Next.js build failed
 - Network/DNS issue
 
 **Solution**:
+
 ```bash
 # Check what's using port 3000
 lsof -ti:3000 | xargs kill
@@ -46,11 +50,13 @@ pnpm build && pnpm dev
 **Problem**: Some Cypress tests fail, others pass
 
 **Likely Cause**:
+
 - Flaky tests (timing issues, network delays)
 - DOM element not ready when expected
 - Hard-coded wait times
 
 **Solution**:
+
 ```bash
 # Retry with tolerance (configured in workflow)
 pnpm test:e2e --retries 2
@@ -60,6 +66,7 @@ pnpm test:e2e:open  # Interactive mode for debugging
 ```
 
 **Prevention**:
+
 - Use Cypress built-in waits: `cy.get()`, `cy.contains()` (default 4s timeout)
 - Avoid hard-coded waits: `cy.wait(1000)` ❌
 - Use intercepts for slow APIs: `cy.intercept()`
@@ -71,11 +78,13 @@ pnpm test:e2e:open  # Interactive mode for debugging
 **Problem**: Tests work in CI but fail locally
 
 **Likely Cause**:
+
 - Different Node versions
 - Stale dependencies
 - Environment variables not set
 
 **Solution**:
+
 ```bash
 # Verify Node version matches CI (18.x)
 node --version
@@ -99,11 +108,13 @@ CI=true NODE_ENV=test pnpm test:ci
 **Problem**: E2E failed but videos/screenshots not in artifacts
 
 **Likely Cause**:
+
 - Tests didn't fail (artifacts only on failure)
 - Cypress didn't generate videos (disabled in config)
 - GitHub Actions cleanup deleted artifacts
 
 **Solution**:
+
 - Check workflow logs for test results (passed/failed)
 - Verify cypress.config.ts has `video: true` and `screenshotOnRunFailure: true`
 - Artifacts retained for 7 days (GitHub default 30 days)
@@ -115,11 +126,13 @@ CI=true NODE_ENV=test pnpm test:ci
 **Problem**: Server startup fails, another process uses port 3000
 
 **Diagnosis**:
+
 ```bash
 lsof -ti:3000  # Shows process ID
 ```
 
 **Solution**:
+
 ```bash
 # Kill the process
 lsof -ti:3000 | xargs kill -9
@@ -138,7 +151,9 @@ ps aux | grep "3000"
 **Coverage Target**: ≥80%
 
 **Solution**:
+
 1. Check coverage report:
+
    ```bash
    pnpm test:coverage
    open coverage/index.html  # View detailed report
@@ -147,6 +162,7 @@ ps aux | grep "3000"
 2. Identify uncovered lines in report
 
 3. Write tests for uncovered code:
+
    ```typescript
    // Example: Test error case
    it('handles error gracefully', () => {
@@ -155,6 +171,7 @@ ps aux | grep "3000"
    ```
 
 4. Verify coverage passes:
+
    ```bash
    pnpm test:coverage  # Should show ≥80%
    ```
@@ -166,11 +183,13 @@ ps aux | grep "3000"
 **Problem**: `pnpm build` fails with error
 
 **Common Causes**:
+
 - TypeScript errors
 - Missing dependencies
 - Configuration issues
 
 **Solution**:
+
 ```bash
 # Clear build cache
 rm -rf .next out
@@ -192,15 +211,18 @@ pnpm lint
 **Problem**: Workflow not triggering on push/PR
 
 **Likely Cause**:
+
 - Workflow disabled in GitHub settings
 - Branch protection rules
 - YAML syntax error
 
 **Solution**:
+
 1. Check GitHub repo settings > Actions > General
    - Ensure "Allow all actions and reusable workflows" is selected
 
 2. Verify workflow syntax:
+
    ```bash
    # Validate YAML (requires yq)
    yq eval '.jobs' .github/workflows/test-unit.yml
@@ -215,17 +237,20 @@ pnpm lint
 ## Success Indicators
 
 ✓ **Unit Tests Phase**:
+
 - 3 tests pass (100% coverage)
 - "Statements: 100%" in coverage report
 - ~2 minutes execution time
 
 ✓ **E2E Tests Phase**:
+
 - 3 E2E tests pass
 - Video captured (cypress/videos/)
 - "All specs passed!" message
 - ~1 second per test
 
 ✓ **Local test:ci**:
+
 - Unit tests pass + coverage ≥80%
 - E2E tests pass
 - Server starts and stops cleanly

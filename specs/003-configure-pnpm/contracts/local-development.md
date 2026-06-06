@@ -25,12 +25,14 @@ pnpm install
 ```
 
 **Output**:
+
 - All dependencies resolved and installed in node_modules/
 - pnpm-lock.yaml is present and valid
 - No errors or warnings about peer dependencies (unless expected)
 - Exit code: 0
 
 **Failure Cases**:
+
 - Exit code non-zero → Installation failed; developer must resolve errors
 - Peer dependency warnings → May be expected; developer consults CLAUDE.md
 
@@ -48,6 +50,7 @@ pnpm update [optional: name]
 ```
 
 **Postconditions** (after each command):
+
 - pnpm-lock.yaml is updated
 - package.json reflects the change
 - Dependencies are installed in node_modules/
@@ -65,6 +68,7 @@ pnpm format   # Auto-format code
 ```
 
 **Expected Behavior**:
+
 - Script executes as defined in package.json
 - Exit code reflects script success/failure
 - STDOUT/STDERR contain appropriate logs/errors

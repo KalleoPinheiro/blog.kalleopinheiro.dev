@@ -37,6 +37,7 @@ Migrate project from npm to pnpm v8+ as the exclusive package manager. Update al
 **Status**: Constitution template not yet ratified by team (see `.specify/memory/constitution.md`)
 
 **Implicit Requirements** (from CLAUDE.md):
+
 - ✅ Code style: Biome enforcement (already configured)
 - ✅ TDD mandatory: Testing can be added post-configuration if needed
 - ✅ Semantic commits: Git workflow enforced (applied)

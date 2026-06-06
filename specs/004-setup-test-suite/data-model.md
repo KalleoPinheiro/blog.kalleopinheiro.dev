@@ -9,7 +9,7 @@
 
 **Structure**: Mirror source structure for easy navigation.
 
-```
+```text
 __tests__/unit/
 ├── components/          # React component tests
 │   ├── Button.test.tsx
@@ -29,6 +29,7 @@ __tests__/unit/
 ```
 
 **File Naming Convention**:
+
 - Source: `src/components/Button.tsx` → Test: `__tests__/unit/components/Button.test.tsx`
 - Pattern: `{source-name}.test.ts{x}`
 
@@ -63,7 +64,7 @@ describe('Button', () => {
 
 **Structure**: Organize by user flows or pages.
 
-```
+```text
 __tests__/e2e/
 ├── pages/               # Single-page tests
 │   ├── home.cy.ts      # Homepage tests
@@ -82,6 +83,7 @@ __tests__/e2e/
 ```
 
 **File Naming Convention**:
+
 - Pattern: `{page-or-flow-name}.cy.ts`
 
 **Test File Schema**:
@@ -123,7 +125,7 @@ describe('Homepage', () => {
 
 | Field | Type | Default | Purpose |
 |-------|------|---------|---------|
-| `e2e.baseUrl` | string | 'http://localhost:3000' | Base URL for E2E tests |
+| `e2e.baseUrl` | string | '<http://localhost:3000>' | Base URL for E2E tests |
 | `e2e.specPattern` | string | `__tests__/e2e/**/*.cy.ts` | Test file discovery pattern |
 | `e2e.video` | boolean | true | Record video on test run |
 | `e2e.screenshotOnRunFailure` | boolean | true | Save screenshot on failure |

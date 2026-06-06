@@ -78,5 +78,8 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Lint Markdown
+        run: pnpm lint:md
+
       - name: Build
         run: pnpm build

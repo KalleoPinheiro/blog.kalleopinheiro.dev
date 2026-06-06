@@ -18,12 +18,14 @@ pnpm test:e2e
 ## What is E2E Testing?
 
 E2E tests verify that complete user journeys work correctly by:
+
 - Launching the real application
 - Simulating user interactions (clicks, typing, navigation)
 - Asserting on what users see and experience
 - Testing integration across components, APIs, database
 
 **Different from unit tests**:
+
 - Unit: Test a single component in isolation
 - E2E: Test complete features from user's perspective
 
@@ -65,7 +67,7 @@ describe('Login Flow', () => {
 
 **Convention**: Organize tests by page or feature
 
-```
+```text
 __tests__/e2e/
 ├── pages/
 │   ├── home.cy.ts          # Homepage tests
@@ -300,6 +302,7 @@ it('debugs', () => {
 ### Check Logs
 
 Tests show detailed logs in Cypress UI:
+
 - Network requests/responses
 - Element interactions
 - Assertions passed/failed

@@ -13,6 +13,7 @@ pnpm test:ci
 ```
 
 This command:
+
 - Runs all unit tests
 - Generates coverage reports (fails if <80%)
 - Runs all E2E tests
@@ -156,7 +157,7 @@ steps:
 
 ### Success ✓
 
-```
+```text
 Test Files  2 passed (2)
      Tests  15 passed (15)
 
@@ -174,12 +175,13 @@ Cypress:
 
 ### Coverage Below Threshold ✗
 
-```
+```text
 Coverage below threshold:
   Statements: 75% (required: 80%) ✗
 ```
 
-**Action**: 
+**Action**:
+
 1. Run `pnpm test:coverage` locally
 2. View `coverage/index.html`
 3. Write tests for uncovered code
@@ -187,7 +189,7 @@ Coverage below threshold:
 
 ### Test Failure ✗
 
-```
+```text
  FAIL  __tests__/e2e/pages/home.cy.ts
 
   × Login button not found
@@ -195,6 +197,7 @@ Coverage below threshold:
 ```
 
 **Action**:
+
 1. Run `pnpm test:e2e:open` locally
 2. Reproduce and debug failure
 3. Fix test or code
@@ -202,11 +205,12 @@ Coverage below threshold:
 
 ### E2E Timeout ✗
 
-```
+```text
 Timeout of 4000ms exceeded while waiting for 'button'
 ```
 
 **Action**:
+
 1. Check if dev server starts properly
 2. Add explicit waits: `cy.get('button', { timeout: 10000 })`
 3. Verify app loads: `cy.visit('/')`
@@ -251,12 +255,14 @@ If `pnpm test:ci` passes locally, it should pass in CI.
 ### Logs Are Different Locally vs CI
 
 **Common causes**:
+
 - Different Node version (use `matrix.node-version` to test multiple)
 - Different environment (missing env vars)
 - Timing issues (add explicit waits)
 - Port conflicts (use random port in CI)
 
 **Solutions**:
+
 - Run tests with same Node version as CI
 - Set same env vars locally: `export DATABASE_URL=...`
 - Add `cy.wait()` or `.should()` for async operations
@@ -340,7 +346,7 @@ steps:
 
 ## Monitoring Test Performance
 
-### Track test duration over time:
+### Track test duration over time
 
 ```yaml
       - name: Run tests

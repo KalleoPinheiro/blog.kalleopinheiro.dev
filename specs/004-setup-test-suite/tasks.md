@@ -10,6 +10,7 @@
 ## Implementation Strategy
 
 **MVP Scope**: Phases 1-3 (Core unit testing infrastructure)
+
 - Phase 1: Dependency installation and project structure
 - Phase 2: Vitest configuration and base setup
 - Phase 3: First unit test example and documentation
@@ -17,6 +18,7 @@
 **Subsequent Phases**: E2E (Phase 4), CI/CD integration (Phase 5)
 
 **Parallel Opportunities**:
+
 - Vitest config (T003) + Cypress config (T004) can run in parallel
 - Unit test fixtures (T007) + E2E fixtures (T014) can run in parallel
 - npm scripts (T010) can run after dependency installation completes
@@ -55,8 +57,8 @@ Create and configure test framework configuration files.
 ### Cypress Configuration
 
 - [x] T009 Create Cypress config at `cypress.config.ts` per contracts/cypress-config.md
-  - baseUrl: http://localhost:3000
-  - specPattern: __tests__/e2e/**/*.cy.ts
+  - baseUrl: <http://localhost:3000>
+  - specPattern: **tests**/e2e/**/*.cy.ts
   - Video and screenshot on failure
   - 1280x720 viewport
 
@@ -124,7 +126,7 @@ Enable developers to run full suite and track coverage.
 
 - [x] T018 [US2] Test coverage collection: `pnpm test:coverage`
   - Verify output shows coverage percentages
-  - Verify files excluded (node_modules, dist, __tests__)
+  - Verify files excluded (node_modules, dist, **tests**)
   - Verify failure threshold (80%) works (should pass with example test)
 
 ### Watch Mode
@@ -250,7 +252,7 @@ Finalize documentation and prepare for team handoff.
 
 ### Dependency Graph
 
-```
+```text
 Phase 1 (Setup) → Phase 2 (Config) → Phases 3-6 (Features)
    T001-T006        T007-T013         T014-T032
 
@@ -283,6 +285,7 @@ Phase 7:
 ### Parallel Execution Examples
 
 **Setup Phase** (Phases 1-2, with parallelization):
+
 ```bash
 # Parallel: Install dependencies (T003-T005)
 pnpm add -D vitest @vitest/ui jsdom & \
@@ -299,6 +302,7 @@ pnpm exec cypress config (T009)
 ```
 
 **Feature Phases** (3-6):
+
 - Each phase can start independently after Phase 2 completes
 - Within phases, mark tasks with [P] for parallel execution
 
@@ -307,12 +311,14 @@ pnpm exec cypress config (T009)
 ## Success Criteria (Per User Story)
 
 ### User Story 1: Unit Testing ✓
+
 - [x] Developers can write component tests using React Testing Library
 - [x] Tests run via `pnpm test` and `pnpm test:watch`
 - [x] Example test passes and serves as template
 - **Independent Test**: `pnpm test -- __tests__/unit/components/Button.example.test.tsx` passes
 
 ### User Story 2: Full Test Suite ✓
+
 - [x] All tests run via `pnpm test` or `pnpm test:all`
 - [x] Coverage reports generated via `pnpm test:coverage`
 - [x] Threshold enforcement (80%) works
@@ -320,6 +326,7 @@ pnpm exec cypress config (T009)
 - **Independent Test**: `pnpm test:coverage` shows ≥80% on example test
 
 ### User Story 3: E2E Testing ✓
+
 - [x] E2E tests written with Cypress
 - [x] Tests run headless via `pnpm test:e2e`
 - [x] Tests run interactive via `pnpm test:e2e:open`
@@ -327,6 +334,7 @@ pnpm exec cypress config (T009)
 - **Independent Test**: `pnpm dev` + `pnpm test:e2e` passes with example E2E test
 
 ### User Story 4: CI/CD Integration ✓
+
 - [x] `pnpm test:ci` runs full suite (unit + coverage + E2E)
 - [x] Exit code 0 on pass, 1 on fail
 - [x] Ready for GitHub Actions or equivalent CI

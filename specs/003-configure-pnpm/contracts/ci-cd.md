@@ -32,6 +32,7 @@ This contract describes how pnpm integrates with CI/CD systems.
 ```
 
 **Expected Behavior**:
+
 - pnpm v8 is installed
 - Node.js 18 is available
 - pnpm-lock.yaml is restored from cache (if available)
@@ -47,6 +48,7 @@ This contract describes how pnpm integrates with CI/CD systems.
 ```
 
 **Expected Behavior**:
+
 - All commands complete without errors
 - Artifacts produced (dist/, .next/, etc.)
 - Exit code: 0 for success, non-zero for failure
@@ -65,16 +67,19 @@ This contract describes how pnpm integrates with CI/CD systems.
 ## Caching Strategy
 
 **pnpm store location** (CI/CD caching):
+
 - Linux: `~/.pnpm-store`
 - macOS: `~/Library/pnpm/store`
 - Windows: `%LOCALAPPDATA%/pnpm/store`
 
 **GitHub Actions caching** (automatic with action-setup):
+
 ```yaml
 cache: 'pnpm'  # Automatically handles cache key and restore
 ```
 
 **Cache invalidation triggers**:
+
 - pnpm-lock.yaml changes → Cache invalidated (correct behavior)
 - pnpm version changes → Cache invalidated
 - Node.js version changes → Cache invalidated
@@ -91,6 +96,7 @@ cache: 'pnpm'  # Automatically handles cache key and restore
 4. All scripts exit with code 0
 
 **Failure handling**:
+
 - If pnpm-lock.yaml was changed in PR:
   - Verify changes are from pnpm commands (not manual edits)
   - Reject if pnpm-lock.yaml appears manually modified
@@ -110,6 +116,7 @@ pnpm install --frozen-lockfile
 ```
 
 **Purpose**:
+
 - Ensures lockfile matches package.json
 - Fails if package.json was changed without updating lockfile
 - Prevents accidental dependency changes
@@ -121,10 +128,12 @@ pnpm install --frozen-lockfile
 ## Environment Variables
 
 **Default** (no special env vars needed):
+
 - pnpm uses standard npm registry (registry.npmjs.org)
 - All public dependencies available
 
 **If using private registries**:
+
 - Set `.pnpmrc` in repository with auth tokens (via GitHub Secrets)
 - Example: `NPM_TOKEN` secret → `.pnpmrc: "//registry.npmjs.org/:_authToken=${NPM_TOKEN}"`
 
@@ -133,10 +142,12 @@ pnpm install --frozen-lockfile
 ## Dependency Cache Size
 
 **Expected cache size**:
+
 - blog project: ~200-500 MB (for all dependencies)
 - Scales with number of packages
 
 **Cache retention**:
+
 - GitHub Actions: Default 7-day retention
 - Manual cleanup if cache grows too large
 

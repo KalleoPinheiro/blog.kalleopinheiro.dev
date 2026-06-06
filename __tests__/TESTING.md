@@ -31,7 +31,7 @@ This project uses a three-tier testing approach:
 
 ## Test Files Organization
 
-```
+```text
 __tests__/
 ├── unit/                       # Unit tests
 │   ├── components/
@@ -155,6 +155,7 @@ describe('Feature', () => {
 ### Unit Testing
 
 ✓ **DO**
+
 - Test behavior from user perspective
 - Use semantic queries: `getByRole()`, `getByLabelText()`, `getByText()`
 - Mock external dependencies (APIs, DB)
@@ -162,6 +163,7 @@ describe('Feature', () => {
 - Use fixtures for reusable test data
 
 ✗ **DON'T**
+
 - Test implementation details or React internals
 - Use snapshot tests (brittle)
 - Test library features
@@ -173,6 +175,7 @@ See [Unit Testing Guide](./README-unit.md) for detailed examples.
 ### Coverage Tracking
 
 ✓ **DO**
+
 - Aim for ≥80% coverage
 - Test critical user paths
 - Test error handling
@@ -180,6 +183,7 @@ See [Unit Testing Guide](./README-unit.md) for detailed examples.
 - View HTML reports to find gaps
 
 ✗ **DON'T**
+
 - Chase 100% coverage
 - Write tests just to hit a number
 - Test library code
@@ -191,6 +195,7 @@ See [Coverage Guide](./README-coverage.md) for detailed examples.
 ### E2E Testing
 
 ✓ **DO**
+
 - Test critical user journeys
 - Use semantic selectors
 - Wait for elements with `.should()`
@@ -198,6 +203,7 @@ See [Coverage Guide](./README-coverage.md) for detailed examples.
 - Keep tests independent
 
 ✗ **DON'T**
+
 - Test everything with E2E (use unit tests)
 - Use hard delays (`cy.wait(1000)`)
 - Test implementation details
@@ -211,6 +217,7 @@ See [E2E Testing Guide](./README-e2e.md) for detailed examples.
 **Default threshold**: 80%
 
 Coverage metrics:
+
 - **Statements**: % of code statements executed
 - **Branches**: % of conditional branches taken
 - **Functions**: % of functions called
@@ -247,6 +254,7 @@ pnpm test:e2e --verbose
 ```
 
 Failed E2E tests save:
+
 - Videos: `cypress/videos/`
 - Screenshots: `cypress/screenshots/`
 
@@ -285,6 +293,7 @@ See [CI/CD Setup Guide](../CI-SETUP.md) for GitHub Actions examples.
 - **Full CI/CD**: <3 minutes
 
 If tests are slow:
+
 - Mock expensive operations
 - Run tests in parallel
 - Profile with `--reporter=verbose`
@@ -299,18 +308,21 @@ E2E tests are sequential (one test at a time).
 ## Troubleshooting
 
 ### "No test files found"
+
 ```bash
 # Tests must match pattern: **/*.{test,spec}.{ts,tsx}
 # And be in __tests__/ or use naming convention
 ```
 
 ### "Cannot find module '@/components/Button'"
+
 ```bash
 # Ensure tsconfig.json has path alias
 # Ensure vitest.config.ts has matching alias
 ```
 
 ### "toBeInTheDocument() is not a function"
+
 ```bash
 # Need to import jest-dom matchers
 # vitest.config.ts should have setupFiles: ['./vitest.setup.ts']
@@ -318,6 +330,7 @@ E2E tests are sequential (one test at a time).
 ```
 
 ### E2E tests fail with "cannot connect to localhost:3000"
+
 ```bash
 # Dev server must be running
 pnpm dev &
@@ -325,6 +338,7 @@ pnpm test:e2e
 ```
 
 ### Coverage not meeting threshold
+
 ```bash
 # View coverage report
 pnpm test:coverage
@@ -349,17 +363,20 @@ open coverage/index.html
 ## Resources
 
 ### Documentation
+
 - [Unit Testing Guide](./README-unit.md)
 - [Coverage Tracking Guide](./README-coverage.md)
 - [E2E Testing Guide](./README-e2e.md)
 - [CI/CD Setup Guide](../CI-SETUP.md)
 
 ### Tool Documentation
+
 - [Vitest](https://vitest.dev/)
 - [React Testing Library](https://testing-library.com/react)
 - [Cypress](https://docs.cypress.io/)
 
 ### Testing Strategies
+
 - [Testing Library Queries](https://testing-library.com/docs/queries/about)
 - [Common Testing Mistakes](https://kentcdodds.com/blog/common-mistakes-with-react-testing-library)
 - [Testing Best Practices](https://testingjavascript.com/)
@@ -367,6 +384,7 @@ open coverage/index.html
 ## Example Tests
 
 ### Simple Component Test
+
 ```typescript
 // __tests__/unit/components/Logo.test.tsx
 import { render, screen } from '@testing-library/react'
@@ -379,6 +397,7 @@ it('renders logo', () => {
 ```
 
 ### Form Submission Test
+
 ```typescript
 it('submits form', async () => {
   const user = userEvent.setup()
@@ -393,6 +412,7 @@ it('submits form', async () => {
 ```
 
 ### E2E Navigation Test
+
 ```typescript
 describe('Navigation', () => {
   it('navigates between pages', () => {

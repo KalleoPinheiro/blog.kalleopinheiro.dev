@@ -26,19 +26,16 @@ Represents a piece of external content discovered by the Ingest routine
   summary: string | null;
   publishedAt: string | null;       // ISO-8601; null if unknown
   tags: string[];
-  status: "new" | "queued" | "ideated" | "discarded";
+  status: "new" | "queued" | "discarded";
   createdAt: string;                // ISO-8601
   updatedAt: string;
 }
 ```
 
 **Invariants**:
+
 - `sourceUrl` must be a valid URL.
-- `status` transitions: `new → queued | discarded`; `queued → ideated |
-  discarded` (terminal states: `ideated`, `discarded`).
-- `ideated` marks the item as **consumed** by ideation (a `Proposal` was created
-  from it); the Ideate routine and ingest dedup must exclude `ideated` and
-  `discarded` items so they are never reprocessed (G2).
+- `status` transitions: `new → queued | discarded` (terminal states: `discarded`).
 
 ---
 
@@ -56,7 +53,7 @@ a content proposal for admin review.
   targetAudience: string;
   outline: string[];                // array of section headings
   estimatedReadingTimeMinutes: number;
-  status: "pending" | "approved" | "drafted" | "rejected" | "revision_requested";
+  status: "pending" | "approved" | "rejected" | "revision_requested";
   revisionNotes: string | null;     // set when status = revision_requested
   reviewedAt: string | null;        // ISO-8601; set when status changes from pending
   createdAt: string;
@@ -65,11 +62,9 @@ a content proposal for admin review.
 ```
 
 **Invariants**:
+
 - `outline` must have ≥ 2 entries.
 - `revisionNotes` required when `status = "revision_requested"`.
-- `drafted` marks the proposal as **consumed** by enrichment (a `Draft` was
-  created from it); the Enrich routine selects `approved` proposals that are
-  **not yet** `drafted`, so an approved proposal is drafted exactly once (G2).
 
 ---
 
@@ -99,6 +94,7 @@ by the Enrich-and-Write routine. Awaits admin approval before publishing.
 ```
 
 **Invariants**:
+
 - `slug` must match `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`.
 - `editNotes` required when `status = "edit_requested"`.
 - `publishedPostId` set only when `status = "published"`.
@@ -124,37 +120,14 @@ sent when new proposals or drafts arrive.
 ```
 
 **Invariants**:
+
 - `endpoint` must be unique per user (upsert on re-registration).
 
 ---
 
 ## 2. State Machines
 
-### 2.1 RawItem State Machine
-
-```text
-  new ──queue──► queued ──ideate──► ideated   (terminal: consumed by ideation)
-   │               │
-   └──discard──────┴──► discarded             (terminal)
-```
-
-**Allowed transitions**:
-
-| From | Event | To | Actor |
-|------|-------|-----|-------|
-| `new` | queue | `queued` | Admin / ingest triage |
-| `new` | discard | `discarded` | Admin |
-| `queued` | ideate | `ideated` | System (on `Proposal` creation) |
-| `queued` | discard | `discarded` | Admin |
-
-`ideated` and `discarded` are terminal. The `queued → ideated` transition is a
-side effect of creating a `Proposal` from the item (see §5.2) — it is **not** a
-separate routine call. It must be an atomic compare-and-set so the same item is
-never ideated twice; full retry idempotency is tracked in G4.
-
----
-
-### 2.2 Proposal State Machine
+### 2.1 Proposal State Machine
 
 ```text
           ┌────────────────────┐
@@ -166,12 +139,12 @@ never ideated twice; full retry idempotency is tracked in G4.
        ┌──────────┐ ┌────────┐ ┌────────────────────┐
        │ approved │ │rejected│ │  revision_requested  │
        └──────────┘ └────────┘ └────────────────────┘
-          │ draft    (terminal)  │
-          ▼                      │ resubmit (Ideate routine submits revision)
-     ┌──────────┐                ▼
-     │ drafted  │          ┌──────────┐
-     │(terminal)│          │ pending  │ ──── back to admin review
-     └──────────┘          └──────────┘
+                    (terminal)   │
+                                 │ resubmit (Ideate routine submits revision)
+                                 ▼
+                           ┌──────────┐
+                           │ pending  │ ──── back to admin review
+                           └──────────┘
 ```
 
 **Allowed transitions**:
@@ -182,16 +155,12 @@ never ideated twice; full retry idempotency is tracked in G4.
 | `pending` | reject | `rejected` | Admin |
 | `pending` | request_revision | `revision_requested` | Admin |
 | `revision_requested` | resubmit | `pending` | Routine (via API) |
-| `approved` | draft | `drafted` | System (on `Draft` creation) |
 
-`rejected` and `drafted` are terminal. The `approved → drafted` transition is a
-side effect of creating a `Draft` from the proposal (see §5.2), an atomic
-compare-and-set so an approved proposal is drafted exactly once (G2); full retry
-idempotency is tracked in G4.
+`rejected` is a terminal state — no further transitions.
 
 ---
 
-### 2.3 Draft State Machine
+### 2.2 Draft State Machine
 
 ```text
           ┌────────────────────┐
@@ -222,74 +191,6 @@ idempotency is tracked in G4.
 | `approved` | publish | `published` | System (auto on approval in Phase 6) |
 
 `published` is a terminal state.
-
----
-
-### 2.4 Transition Enforcement (state guard) — G3
-
-The tables in §2.1–§2.3 are not just documentation: they are the single source
-of truth for a **state-guard domain service**, the **only** code path allowed to
-change an entity's `status`. This prevents illegal jumps (e.g. `published →
-pending`) that a raw `update(id, { status })` would permit.
-
-**Location**: `src/modules/curation/domain/transitions.ts` (pure, no I/O).
-
-**Contract**:
-
-```typescript
-// Mirrors the §2.1–§2.3 transition tables. The ONLY declaration of legal moves.
-const TRANSITIONS = {
-  rawItem: {
-    new:    { queue: "queued", discard: "discarded" },
-    queued: { ideate: "ideated", discard: "discarded" },
-  },
-  proposal: {
-    pending:            { approve: "approved", reject: "rejected",
-                          request_revision: "revision_requested" },
-    revision_requested: { resubmit: "pending" },
-    approved:           { draft: "drafted" },
-  },
-  draft: {
-    pending:        { approve: "approved", request_edit: "edit_requested" },
-    edit_requested: { resubmit: "pending" },
-    approved:       { publish: "published" },
-  },
-} as const;
-
-// All types are DERIVED from TRANSITIONS, so the table stays the single source
-// of truth and invalid transitions are rejected at compile time.
-type Transitions = typeof TRANSITIONS;
-type Entity = keyof Transitions;                          // "rawItem" | "proposal" | "draft"
-type StateOf<E extends Entity> = keyof Transitions[E];    // states that have outgoing moves
-type AllowedEventsFor<E extends Entity, From extends StateOf<E>> = keyof Transitions[E][From];
-type NextStateFor<
-  E extends Entity,
-  From extends StateOf<E>,
-  Ev extends AllowedEventsFor<E, From>,
-> = Transitions[E][From][Ev];
-
-// Pure. Returns the specific next state; an illegal (from, event) pair fails to
-// type-check, and at runtime throws IllegalTransitionError.
-function nextState<
-  E extends Entity,
-  From extends StateOf<E>,
-  Ev extends AllowedEventsFor<E, From>,
->(entity: E, from: From, event: Ev): NextStateFor<E, From, Ev>;
-```
-
-**Enforcement rules**:
-
-- Every status-changing write — admin Server Actions (`approveProposal`,
-  `rejectProposal`, `requestRevision`, `approveDraft`, `requestDraftEdit`),
-  routine endpoints (`resubmit`, and the G2 consume side effects `ideate` /
-  `draft`), and `publishDraft` — computes its target **only** via `nextState`.
-- Repositories **never** accept an externally supplied `status`; they expose
-  intent-named transition methods, not a generic status setter.
-- An illegal `(from, event)` pair throws `IllegalTransitionError`, mapped to HTTP
-  `409` (consistent with the §5.2 consume side effects).
-- The persistence update is a **compare-and-set on the current `from` value**
-  (optimistic concurrency), so two concurrent writers cannot both apply a
-  transition — this backs the atomic "claim" used by G2 and ties into G4.
 
 ---
 
@@ -390,24 +291,12 @@ Browser Push API (endpoint in PushSubscription)
 | `OPENAI_API_KEY` | Conditional | DALL-E cover image generation (if using OpenAI) |
 | `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
 
-### 4.6 Persistence (Phase 1 local + Phase 7 production)
-
-PostgreSQL is used from Phase 1 — Docker locally, Supabase in production —
-reached through a single Postgres connection. See [`persistence.md`](persistence.md).
-Final values are defined later by the owner; the variable names below
-(`DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
-`DIRECT_URL`) are the recommended conventions.
+### 4.6 Phase 7 — Supabase
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DATABASE_URL` | Yes | Postgres connection string. Local: Docker Postgres. Prod: Supabase **pooled** URL (transaction mode, port 6543) |
-| `POSTGRES_USER` | Local | docker-compose Postgres user |
-| `POSTGRES_PASSWORD` | Local | docker-compose Postgres password |
-| `POSTGRES_DB` | Local | docker-compose database name |
-| `DIRECT_URL` | Prod | Supabase **direct** connection (port 5432) for running migrations |
-
-> `SUPABASE_ANON_KEY` is **not** required: persistence uses the Postgres wire
-> protocol (Drizzle + postgres.js), not the Supabase JS/PostgREST SDK.
+| `DATABASE_URL` | Yes (prod) | Supabase Postgres connection string |
+| `SUPABASE_ANON_KEY` | Yes (prod) | Supabase anonymous key for client-side queries |
 
 All variables must be added to `.env.example` with placeholder values before
 their respective phases land in `main`.
@@ -446,13 +335,6 @@ POST   /api/routines/drafts                      submit enriched draft
 PATCH  /api/routines/drafts/{id}/resubmit        re-submit after edit request
 ```
 
-**Consumption side effects (G2)** — atomic within the same request:
-
-- `POST /api/routines/proposals` with a `rawItemId` transitions that `RawItem`
-  `queued → ideated`. The call is rejected (`409`) if the item is not `queued`.
-- `POST /api/routines/drafts` transitions the parent `Proposal` `approved →
-  drafted`. The call is rejected (`409`) if the proposal is not `approved`.
-
 ### 5.3 Web Push Routes (requires admin session cookie)
 
 ```text
@@ -473,6 +355,7 @@ All endpoints follow the existing `ApiResult<T>` discriminated union:
 ```
 
 HTTP status codes:
+
 - `200` — successful read/update
 - `201` — successful create
 - `400` — validation error (includes `issues`)
