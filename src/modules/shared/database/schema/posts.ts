@@ -7,15 +7,10 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { CATEGORY_KEYS } from "@/modules/posts/domain/post.schema";
 
-/** Editorial categories — kept in sync with `categoryKeySchema` (post.schema.ts). */
-export const postCategory = pgEnum("post_category", [
-  "ia",
-  "prompt",
-  "dev",
-  "arch",
-  "ts",
-]);
+/** Editorial categories — derived from the same source of truth as `categoryKeySchema`. */
+export const postCategory = pgEnum("post_category", CATEGORY_KEYS);
 
 /**
  * Posts table. `date` is the author-facing display string (e.g. "12 Mai 2026"),
