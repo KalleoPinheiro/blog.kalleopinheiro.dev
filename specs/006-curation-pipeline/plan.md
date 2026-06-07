@@ -233,6 +233,14 @@ routines/
 
 Each routine is a standalone Node script: `pnpm tsx routines/<name>.ts`.
 
+**Execution model (G12)** — "Routines" are **scheduled Node scripts that call
+the Claude API via the Anthropic SDK** (`ANTHROPIC_API_KEY`), **not** the Claude
+Code CLI / headless agent. Each script runs to completion on its cron tick
+(GitHub Actions or external scheduler), makes its model calls through the SDK,
+and POSTs results to the Phase 4 Bearer endpoints. No interactive agent loop, no
+filesystem/tool access — just `fetch` + the Anthropic SDK. The name "Claude Code
+Routines" refers to these jobs, not to Claude Code itself.
+
 ---
 
 ## Phase 6 — Automated Publication
@@ -282,8 +290,9 @@ persistence (we connect via the Postgres wire protocol, not PostgREST).
 
 - **E2E (Cypress)**: full curation flow — ingest → ideate → approve → enrich →
   approve → publish.
-- **Runbook** (`docs/runbook-curation.md`): how to rotate API keys, run routines
-  manually, roll back a publication.
+- **Runbook** (`docs/runbook-curation.md`): how to rotate API keys (incl.
+  `ROUTINES_API_KEY` — rotate env, redeploy, update each routine secret; G14),
+  run routines manually, roll back a publication.
 - **Observability**: structured JSON logging (pino) on routine runs + push
   delivery; Vercel Analytics for page metrics.
 - **Coverage gate**: 90% enforced in CI for `src/modules/curation/`.
@@ -301,3 +310,5 @@ persistence (we connect via the Postgres wire protocol, not PostgREST).
 | 2026-06-04 | Connect via Postgres wire protocol (Drizzle + postgres.js), not the Supabase JS SDK | One adapter for both local Docker and Supabase; `SUPABASE_ANON_KEY` not needed server-side |
 | 2026-06-04 | `zod-to-openapi` for all new schemas | Single source of truth; auto-generates OpenAPI docs |
 | 2026-06-04 | Web Push via VAPID (web-push npm) | Standards-based; works on all platforms without third-party service |
+| 2026-06-07 | **No `reviewedBy` provenance field** (G10 Accepted) | Single-admin blog — the actor is always the one admin, so `reviewedAt`/`approvedAt` suffice. YAGNI; revisit only if multi-admin is ever introduced |
+| 2026-06-07 | **Routines = scheduled Node scripts using the Anthropic SDK**, not the Claude Code headless agent (G12) | `ANTHROPIC_API_KEY` is an API key; routines run to completion on cron and POST to Bearer endpoints. No interactive agent/tool loop |

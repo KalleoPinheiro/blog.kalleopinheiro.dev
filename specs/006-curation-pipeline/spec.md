@@ -371,7 +371,13 @@ Two distinct authentication boundaries exist in this system.
 - **Secret**: `ROUTINES_API_KEY` env var (high-entropy random string, ≥ 32 chars).
 - **Protected resources**: All `/api/routines/*` endpoints.
 - **Implementation (Phase 4)**: `requireBearerToken()` guard function in
-  `src/modules/auth/services/session.ts` or a dedicated `routine-auth.ts`.
+  `src/modules/auth/services/session.ts` or a dedicated `routine-auth.ts`. The
+  token comparison **must be constant-time** via `timingSafeEqual` (as
+  `verifyPassword` already does — `src/modules/auth/services/password.ts`), never
+  a plain `===`, to avoid timing side-channels (G14). Compare fixed-length
+  buffers (e.g. hash both sides) so length itself doesn't leak.
+- **Rotation (G14)**: `ROUTINES_API_KEY` rotation is documented in the Phase 8
+  runbook — rotate the env var, redeploy, then update each routine's secret.
 
 ### 3.3 Web Push VAPID
 
@@ -479,6 +485,21 @@ their respective phases land in `main`.
 > Full OpenAPI spec will be auto-generated via `@asteasolutions/zod-to-openapi`
 > from zod schemas in Phase 1. The contracts below define the surface area;
 > exact request/response bodies will be typed by zod schemas.
+
+**Pagination & filtering (G9)** — every `list` endpoint below shares one query
+contract, reusing the existing `listPostsQuerySchema` pattern
+(`src/modules/posts/domain/post.schema.ts`):
+
+| Param | Rule | Default |
+|-------|------|---------|
+| `status` | filter by the entity's status enum (optional) | none (all) |
+| `limit` | positive int, **max 100** | `20` |
+| `offset` | non-negative int | `0` |
+
+Offset-based pagination (not cursor) — consistent with Posts and sufficient for
+admin lists. Responses are enveloped: `{ items: T[], total, limit, offset }` so
+the admin UI can render page counts. A shared `listQuerySchema` lives in the
+curation module and is the single source for all three list routes.
 
 ### 5.1 Admin Routes (requires admin session cookie)
 
