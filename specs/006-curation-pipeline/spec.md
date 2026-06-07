@@ -100,7 +100,7 @@ by the Enrich-and-Write routine. Awaits admin approval before publishing.
   id: string;                       // UUID v4
   proposalId: string;               // FK → Proposal.id
   title: string;                    // may differ from proposal title after enrichment
-  slug: string;                     // kebab-case; unique within drafts + posts
+  slug: string;                     // kebab-case; candidate — uniqueness enforced at publish (§2.5)
   content: string;                  // Markdown body
   excerpt: string;
   tags: string[];
@@ -118,6 +118,9 @@ by the Enrich-and-Write routine. Awaits admin approval before publishing.
 **Invariants**:
 
 - `slug` must match `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`.
+- `slug` is only a **candidate** while the draft is unpublished — it does **not**
+  have to be unique at draft creation (which would couple the draft repository to
+  the Posts table). Uniqueness is enforced **at publish time** (§2.5, G7).
 - `editNotes` required when `status = "edit_requested"`.
 - `publishedPostId` set only when `status = "published"`.
 
@@ -320,8 +323,13 @@ created but LinkedIn cross-post fails). Publication is therefore split:
 
 **Critical core — single DB transaction, all-or-nothing:**
 
-1. `createPost(...)` via the existing `PostRepository` port.
-2. Transition the Draft `approved → published` (via §2.4 `nextState`,
+1. **Slug uniqueness check (G7, Option A)**: within the transaction, verify the
+   draft's candidate `slug` is not already used by a published `Post` **nor** by
+   any other `pending`/`approved` `Draft`. On conflict, abort with `409` before
+   any side effect (the slug must be renamed). This is where slug uniqueness is
+   enforced — never at draft creation.
+2. `createPost(...)` via the existing `PostRepository` port.
+3. Transition the Draft `approved → published` (via §2.4 `nextState`,
    compare-and-set) and set `publishedPostId` to the new Post's id.
 
 Both commit in one transaction: if either fails it rolls back — no Post is left
@@ -368,7 +376,9 @@ Two distinct authentication boundaries exist in this system.
 ### 3.3 Web Push VAPID
 
 - **Mechanism**: VAPID keypair signs every push message.
-- **Secrets**: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+- **Secret**: only `VAPID_PRIVATE_KEY` is secret (server-only). The public key is
+  **client-exposed** as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the browser needs it to
+  subscribe); `VAPID_SUBJECT` is a contact URI (G8).
 - **Scope**: Push notifications sent only to subscriptions belonging to admin users.
 
 ### 3.4 Security Boundaries Summary
@@ -422,8 +432,8 @@ Browser Push API (endpoint in PushSubscription)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `VAPID_PUBLIC_KEY` | Yes | VAPID public key (base64url, generated once) |
-| `VAPID_PRIVATE_KEY` | Yes | VAPID private key (base64url, **never expose to client**) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes | VAPID public key (base64url). **Client-exposed** — the browser needs it to subscribe (G8) |
+| `VAPID_PRIVATE_KEY` | Yes | VAPID private key (base64url, **server-only, never expose to client**) |
 | `VAPID_SUBJECT` | Yes | Contact URI, e.g. `mailto:admin@blog.dev` |
 
 ### 4.4 Phase 5 — Routines
