@@ -29,12 +29,12 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G6 | High | 🟢 Resolved | Push trigger ownership + phase ordering | `sendPush()` is an in-process service called by the Phase 4 submission controllers (best-effort, post-commit); no public `send` route; Phase 3 = push infra, trigger wired in Phase 4 (spec §5.2, plan Phases 3-4) |
 | G7 | High | 🟢 Resolved | Draft slug uniqueness crosses module boundary | Slug is a candidate; uniqueness enforced **at publish** (Option A: check Posts + other pending/approved Drafts, `409`) inside the §2.5 transaction |
 | G8 | High | 🟢 Resolved | Mobile push platform barriers untreated | iOS PWA install requirement + manifest; `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (client-exposed); permission/subscribe UX (plan Phase 3, spec §3.3/§4.3) |
-| G9 | Medium | 🔴 Open | No pagination contract on list endpoints | Reuse `ListQuery` pattern (limit/offset/cursor) |
-| G10 | Medium | 🔴 Open | No provenance (`reviewedBy`) | Decision needed (single-admin → possibly Accepted) |
+| G9 | Medium | 🟢 Resolved | No pagination contract on list endpoints | Shared `listQuerySchema` (`status?`, `limit` ≤100 def 20, `offset`); enveloped `{ items, total, limit, offset }` (spec §5) |
+| G10 | Medium | ⚪ Accepted | No provenance (`reviewedBy`) | Single-admin blog — actor is always the one admin; `reviewedAt`/`approvedAt` suffice (YAGNI) |
 | G11 | Medium | 🟡 Planned | Cover image generated at publish, outside human review | `Post`/`Draft` get optional `coverImageUrl`; generate at draft stage (field add deferred to Phase 1/6) |
-| G12 | Medium | 🔴 Open | "Claude Code Routine" vs Claude API ambiguity | Define execution model (agent headless vs SDK) |
+| G12 | Medium | 🟢 Resolved | "Claude Code Routine" vs Claude API ambiguity | Routines = scheduled Node scripts using the Anthropic SDK (`ANTHROPIC_API_KEY`), not the Claude Code headless agent (plan Phase 5) |
 | G13 | Medium | 🟢 Resolved | Supabase migration ≠ "swap adapters" | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md) |
-| G14 | Medium | 🔴 Open | Bearer token compare not timing-safe; no rotation | `timingSafeEqual`; rotation in runbook |
+| G14 | Medium | 🟢 Resolved | Bearer token compare not timing-safe; no rotation | `timingSafeEqual` on fixed-length buffers (spec §3.2); `ROUTINES_API_KEY` rotation in Phase 8 runbook |
 | G15 | Low | 🔴 Open | `estimatedReadingTimeMinutes` premature on Proposal | Derive from Draft content; consider removing |
 | G16 | Low | 🔴 Open | `reviewedAt` reset semantics on resubmit undefined | Define reset behavior on `revision_requested → pending` |
 | G17 | Low | 🔴 Open | Push payload not specified | Minimal payload (id + type); SW fetches detail |
@@ -198,15 +198,25 @@ all required for the "approve from mobile" goal.
   `pushManager.subscribe({ applicationServerKey })` → POST `/api/push/subscribe`,
   with graceful denied/unsupported handling.
 
-### G9 — No pagination contract 🔴
+### G9 — No pagination contract 🟢
 
-List endpoints are "filterable by status" but have no `limit/offset/cursor`.
-RawItems accumulate; reuse the existing `ListQuery` pattern from Posts.
+List endpoints were "filterable by status" but had no `limit/offset/cursor`;
+RawItems accumulate without bound.
 
-### G10 — No provenance (`reviewedBy`) 🔴
+**Resolution** (spec §5): a shared `listQuerySchema` for all three list routes,
+reusing the existing `listPostsQuerySchema` pattern — `status?`, `limit`
+(positive, **max 100**, default 20), `offset` (≥ 0). Offset-based (not cursor),
+consistent with Posts. Responses are enveloped as
+`{ items: T[], total, limit, offset }` so the admin UI can show page counts.
 
-`reviewedAt`/`approvedAt` exist but not *who* acted. For a single-admin blog
-this may be YAGNI — needs a conscious decision (candidate for ⚪ Accepted).
+### G10 — No provenance (`reviewedBy`) ⚪ Accepted
+
+`reviewedAt`/`approvedAt` record *when* but not *who* acted.
+
+**Decision — Accepted (won't add)**: this is a **single-admin** blog, so the
+actor is always the one admin and a `reviewedBy` field carries no information
+(YAGNI). The timestamps suffice. Revisit only if multi-admin is ever introduced.
+Recorded in the plan decision log (2026-06-07).
 
 ### G11 — Cover image generated at publish 🟡
 
@@ -232,10 +242,17 @@ optional `coverImageUrl` field to `postContentSchema`/`postSchema` and to the
 Draft schema, with matching persistence/migration and tests — done in Phase 1
 (schema + migration) and Phase 6 (generation/linking).
 
-### G12 — "Claude Code Routine" vs Claude API ambiguity 🔴
+### G12 — "Claude Code Routine" vs Claude API ambiguity 🟢
 
-Plan says "Claude Code Routines" but env uses `ANTHROPIC_API_KEY` (SDK). These
-are different execution models (headless agent vs API call). Define which.
+Plan said "Claude Code Routines" but env uses `ANTHROPIC_API_KEY` (SDK) — two
+different execution models (headless agent vs API call).
+
+**Resolution** (plan Phase 5 + decision log): Routines are **scheduled Node
+scripts that call the Claude API via the Anthropic SDK**, **not** the Claude Code
+CLI/headless agent. Each runs to completion on its cron tick, makes model calls
+through the SDK, and POSTs to the Phase 4 Bearer endpoints — no interactive agent
+loop, no tool/filesystem access. "Claude Code Routines" is just the name of these
+jobs.
 
 ### G13 — Supabase migration ≠ "swap adapters" 🟢
 
@@ -243,10 +260,16 @@ are different execution models (headless agent vs API call). Define which.
 the same engine; seeding becomes SQL migrations + idempotent upserts from the
 start. See [`persistence.md`](persistence.md).
 
-### G14 — Bearer token compare + rotation 🔴
+### G14 — Bearer token compare + rotation 🟢
 
-Compare `ROUTINES_API_KEY` with `timingSafeEqual` (as `verifyPassword` already
-does); document key rotation in the Phase 8 runbook.
+A plain `===` on `ROUTINES_API_KEY` leaks timing; rotation was undocumented.
+
+**Resolution** (spec §3.2 + plan Phase 8): `requireBearerToken()` compares with
+**`timingSafeEqual`** over fixed-length buffers (hash both sides so length
+doesn't leak), mirroring `verifyPassword`
+(`src/modules/auth/services/password.ts`) — never `===`. `ROUTINES_API_KEY`
+rotation is documented in the Phase 8 runbook (rotate env → redeploy → update
+each routine secret).
 
 ### G15 — `estimatedReadingTimeMinutes` premature 🔴
 
