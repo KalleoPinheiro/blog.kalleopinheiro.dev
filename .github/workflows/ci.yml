@@ -34,8 +34,28 @@ jobs:
           fi
 
   build:
-    name: Build and Lint
+    name: Build, Lint and Database
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blog -d blog"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
+      AUTH_ADMIN_EMAIL: admin@blog.dev
+      AUTH_ADMIN_PASSWORD: ci-admin-password
 
     steps:
       - name: Checkout code
@@ -81,5 +101,16 @@ jobs:
       - name: Lint Markdown
         run: pnpm lint:md
 
+      - name: Apply migrations
+        run: pnpm db:migrate
+
+      - name: Seed database
+        run: pnpm db:seed
+
+      - name: Seed is idempotent (rerun must be a no-op)
+        run: pnpm db:seed
+
       - name: Build
+        # Builds prerender pages from the database, so they run against the
+        # Postgres service via DATABASE_URL. Production sets its own URL.
         run: pnpm build

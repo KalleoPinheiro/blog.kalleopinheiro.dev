@@ -13,10 +13,11 @@ const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
     "rsc-mental-model": { Body: RscMentalModelBody, toc: RSC_TOC },
   };
 
-export async function generateStaticParams() {
-  const posts = await listPosts(getPostRepository(), {});
-  return posts.map((p) => ({ slug: p.slug }));
-}
+// Posts live in the database and are mutable via the admin CRUD, so this page
+// renders per request rather than being prerendered at build time. This also
+// means the build does not require a database connection (DATABASE_URL is only
+// needed at runtime, where the no-silent-fallback rule still applies).
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

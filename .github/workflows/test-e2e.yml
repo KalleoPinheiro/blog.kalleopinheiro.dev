@@ -41,6 +41,12 @@ jobs:
   e2e-tests:
     runs-on: ubuntu-latest
 
+    # The server renders pages from the repository at request time. E2E is an
+    # explicit test context, so it opts into the deterministic in-memory seed
+    # (no Postgres needed). Production sets DATABASE_URL instead.
+    env:
+      USE_IN_MEMORY: "true"
+
     strategy:
       matrix:
         node-version: [24.x]

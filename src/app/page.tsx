@@ -5,6 +5,11 @@ import { Sidebar } from "@/components/Sidebar";
 import { listPosts } from "@/modules/posts/api/post.controller";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
+// Posts are database-backed and mutable via the admin CRUD, so the homepage
+// renders per request instead of being prerendered at build time — keeping the
+// build free of any database dependency (DATABASE_URL is a runtime concern).
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const posts = await listPosts(getPostRepository(), {});
   const featured = posts.find((p) => p.featured);

@@ -1,4 +1,8 @@
+import { eq } from "drizzle-orm";
+import { type Database, getDb } from "@/modules/shared/database/client";
+import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
 import type {
   CreatePostInput,
   Post,
@@ -65,7 +69,73 @@ export class InMemoryPostRepository implements PostRepository {
   }
 }
 
-/** Returns the Posts repository bound to the local database's posts table. */
+/** Maps a persisted Postgres row to the `Post` domain entity (timestamps → ISO). */
+export function toPostEntity(row: PostRow): Post {
+  return {
+    id: row.id,
+    slug: row.slug,
+    category: row.category,
+    title: row.title,
+    excerpt: row.excerpt,
+    date: row.date,
+    readMin: row.readMin,
+    author: row.author,
+    featured: row.featured,
+    tags: row.tags,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/** Postgres adapter backed by Drizzle. Implements the same async port (DIP). */
+export class PostgresPostRepository implements PostRepository {
+  constructor(private readonly db: Database) {}
+
+  async findAll(): Promise<Post[]> {
+    const rows = await this.db.select().from(posts);
+    return rows.map(toPostEntity);
+  }
+
+  async findById(id: string): Promise<Post | undefined> {
+    const rows = await this.db.select().from(posts).where(eq(posts.id, id));
+    return rows[0] ? toPostEntity(rows[0]) : undefined;
+  }
+
+  async findBySlug(slug: string): Promise<Post | undefined> {
+    const rows = await this.db.select().from(posts).where(eq(posts.slug, slug));
+    return rows[0] ? toPostEntity(rows[0]) : undefined;
+  }
+
+  async create(input: CreatePostInput): Promise<Post> {
+    const rows = await this.db.insert(posts).values(input).returning();
+    return toPostEntity(rows[0]);
+  }
+
+  async update(id: string, patch: UpdatePostInput): Promise<Post | undefined> {
+    const rows = await this.db
+      .update(posts)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(posts.id, id))
+      .returning();
+    return rows[0] ? toPostEntity(rows[0]) : undefined;
+  }
+
+  async remove(id: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(posts)
+      .where(eq(posts.id, id))
+      .returning({ id: posts.id });
+    return rows.length > 0;
+  }
+}
+
+/**
+ * Returns the Posts repository for the active persistence mode (no silent
+ * fallback): Postgres when configured, in-memory only in explicit test mode.
+ */
 export function getPostRepository(): PostRepository {
+  if (resolveDbMode() === "postgres") {
+    return new PostgresPostRepository(getDb());
+  }
   return new InMemoryPostRepository(getDatabase().posts);
 }
