@@ -17,6 +17,8 @@ export default defineConfig({
         "__tests__/",
         "*.config.*",
         "coverage/",
+        "scripts/",
+        "**/migrations/**",
       ],
       thresholds: {
         lines: 90,

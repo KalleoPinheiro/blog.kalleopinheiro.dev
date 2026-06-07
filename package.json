@@ -14,6 +14,8 @@
     "db:down": "docker compose down",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/db-seed.ts",
+    "db:reset": "docker compose down -v && docker compose up -d --wait db && pnpm db:migrate && pnpm db:seed",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "cypress run",
@@ -53,6 +55,7 @@
     "jsdom": "^29.1.1",
     "markdownlint-cli2": "^0.22.1",
     "tailwindcss": "^4",
+    "tsx": "4.22.4",
     "typescript": "^5",
     "vitest": "^4.1.7"
   }
