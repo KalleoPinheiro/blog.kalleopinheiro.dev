@@ -71,10 +71,9 @@ a content proposal for admin review.
   angle: string;                    // unique angle / hook for the post
   targetAudience: string;
   outline: string[];                // array of section headings
-  estimatedReadingTimeMinutes: number;
   status: "pending" | "approved" | "drafted" | "rejected" | "revision_requested";
   revisionNotes: string | null;     // set when status = revision_requested
-  reviewedAt: string | null;        // ISO-8601; set when status changes from pending
+  reviewedAt: string | null;        // ISO-8601; set on review, cleared on resubmit (G16)
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +83,10 @@ a content proposal for admin review.
 
 - `outline` must have ≥ 2 entries.
 - `revisionNotes` required when `status = "revision_requested"`.
+- **Resubmit reset (G16)**: the `resubmit` transition (`revision_requested →
+  pending`) **clears** both `reviewedAt` and `revisionNotes` back to `null` — the
+  prior review was addressed, so the proposal re-enters the queue as a fresh
+  `pending` item. (`reviewedAt` is set again only on the next review action.)
 - `drafted` marks the proposal as **consumed** by enrichment (a `Draft` was
   created from it); the Enrich routine selects `approved` proposals that are
   **not yet** `drafted`, so an approved proposal is drafted exactly once (G2).
@@ -122,6 +125,9 @@ by the Enrich-and-Write routine. Awaits admin approval before publishing.
   have to be unique at draft creation (which would couple the draft repository to
   the Posts table). Uniqueness is enforced **at publish time** (§2.5, G7).
 - `editNotes` required when `status = "edit_requested"`.
+- **Resubmit reset (G16)**: the `resubmit` transition (`edit_requested →
+  pending`) **clears** `editNotes` back to `null` — symmetric with the Proposal
+  reset above.
 - `publishedPostId` set only when `status = "published"`.
 
 ---
@@ -568,6 +574,23 @@ needs no separate auth surface.
 POST   /api/push/subscribe                       save PushSubscription for current user
 DELETE /api/push/unsubscribe                     remove PushSubscription for current user
 ```
+
+**Push payload contract (G17)** — payloads traverse third-party push services
+(Apple/Google), so they carry **no post content**, only what's needed to route
+the click:
+
+```typescript
+{
+  type: "proposal_pending" | "draft_pending";  // what awaits review
+  entityId: string;                              // Proposal.id | Draft.id
+  url: string;                                   // deep link to the admin review page
+}
+```
+
+The service worker shows a generic notification ("New proposal to review") and,
+on click, opens `url`; the admin page then fetches full detail through the
+authenticated API. No titles, excerpts, or secrets leave the server in the push
+body.
 
 ### 5.4 Common Response Envelope
 
