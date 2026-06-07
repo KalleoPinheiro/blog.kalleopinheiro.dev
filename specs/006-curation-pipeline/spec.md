@@ -524,6 +524,13 @@ cron layer may re-deliver a request, so writes must be safe to repeat:
   already-consumed parent (new key, stale `from`) still gets the compare-and-set
   `409` from §2.4.
 
+**Notification side effect (G6)** — on a successful `POST /api/routines/proposals`
+or `POST /api/routines/drafts`, the controller invokes the in-process
+`sendPush()` service (§5.3) to notify the admin. It is **best-effort and
+post-commit** (G5 §2.5 discipline): a push failure never fails the submission,
+and there is **no** public `send` endpoint — dispatch is an internal call, so it
+needs no separate auth surface.
+
 ### 5.3 Web Push Routes (requires admin session cookie)
 
 ```text

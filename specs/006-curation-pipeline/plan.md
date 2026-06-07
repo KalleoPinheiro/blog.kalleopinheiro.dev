@@ -155,20 +155,27 @@ src/modules/curation/actions/curation.actions.ts
 
 ## Phase 3 — Web Push Notifications
 
-**Goal**: Admin receives push notification on mobile whenever a new proposal or
-draft needs review.
+**Goal**: Build the push **infrastructure** so the admin can be notified on
+mobile. The **trigger** (firing a push when a proposal/draft arrives) is wired in
+Phase 4, where the submission controllers exist — so push is owned by those
+controllers, not a stand-alone endpoint (G6).
 
 Key files:
 
 ```text
 public/sw.js                     ← service worker (push event handler)
 src/app/api/push/
-  subscribe/route.ts             ← save PushSubscription
-  unsubscribe/route.ts           ← remove subscription
-  send/route.ts                  ← internal endpoint to trigger push (server-only)
+  subscribe/route.ts             ← save PushSubscription (admin session)
+  unsubscribe/route.ts           ← remove subscription (admin session)
 src/modules/curation/services/
-  web-push.service.ts            ← sendPush(payload) using web-push (VAPID)
+  web-push.service.ts            ← sendPush(payload) via web-push (VAPID),
+                                   an IN-PROCESS service, not an HTTP endpoint
 ```
+
+There is **no** public/`send` HTTP route: dispatching a push is an internal
+function call, so it needs no separate auth surface. Phase 3 is testable in
+isolation via a manual "send test notification" admin action (calls `sendPush`
+to the current user's subscription).
 
 Env vars: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 
@@ -188,6 +195,12 @@ src/app/api/routines/
 ```
 
 Auth middleware guard: `requireBearerToken()` reads `Authorization: Bearer <ROUTINES_API_KEY>`.
+
+**Push trigger (G6)**: on a successful proposal/draft submission, the controller
+calls the Phase 3 `sendPush()` service to notify the admin — a **best-effort,
+post-commit** side effect (same discipline as G5 §2.5; failure never fails the
+submission). This is where the Phase 3 push capability is actually triggered, so
+the end-to-end "new item → push" flow is exercisable from Phase 4 onward.
 
 Env vars: `ROUTINES_API_KEY`.
 
