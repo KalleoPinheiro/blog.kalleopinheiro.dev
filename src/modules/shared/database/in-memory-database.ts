@@ -2,6 +2,7 @@ import type { User } from "@/modules/auth/domain/auth.types";
 import type {
   Draft,
   Proposal,
+  PushSubscription,
   RawItem,
 } from "@/modules/curation/domain/curation.types";
 import type { Post } from "@/modules/posts/domain/post.types";
@@ -18,6 +19,7 @@ export interface InMemoryDatabase {
   rawItems: Map<string, RawItem>;
   proposals: Map<string, Proposal>;
   drafts: Map<string, Draft>;
+  pushSubscriptions: Map<string, PushSubscription>;
 }
 
 let database: InMemoryDatabase | undefined;
@@ -31,6 +33,7 @@ export function getDatabase(): InMemoryDatabase {
       rawItems: new Map(),
       proposals: new Map(),
       drafts: new Map(),
+      pushSubscriptions: new Map(),
     };
     seedDatabase(database);
   }
