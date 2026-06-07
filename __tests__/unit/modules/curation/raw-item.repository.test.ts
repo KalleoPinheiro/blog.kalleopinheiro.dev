@@ -28,10 +28,31 @@ describe("Dado o InMemoryRawItemRepository", () => {
     expect(created.createdAt).toBe(created.updatedAt);
   });
 
-  it("Deve recuperar por id e listar todos", async () => {
+  it("Deve recuperar um item pelo id", async () => {
+    // Arrange
     const created = await repository.create(input);
+
+    // Act + Assert
     expect(await repository.findById(created.id)).toEqual(created);
-    expect(await repository.findAll()).toHaveLength(1);
+  });
+
+  it("Deve listar todos os itens armazenados", async () => {
+    // Arrange
+    await repository.create(input);
+    await repository.create({ ...input, sourceUrl: "https://e.com/2" });
+
+    // Act + Assert
+    expect(await repository.findAll()).toHaveLength(2);
+  });
+
+  it("Deve lançar erro quando o sourceUrl já existe (unicidade)", async () => {
+    // Arrange
+    await repository.create(input);
+
+    // Act + Assert
+    await expect(repository.create(input)).rejects.toThrow(
+      /Duplicate sourceUrl/,
+    );
   });
 
   it("Deve mover new->queued no queue", async () => {

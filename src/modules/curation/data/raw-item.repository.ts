@@ -34,6 +34,13 @@ export class InMemoryRawItemRepository implements RawItemRepository {
   constructor(private readonly store: Map<string, RawItem>) {}
 
   async create(input: CreateRawItemInput): Promise<RawItem> {
+    // Mirror the schema's unique(source_url): the Postgres adapter would reject
+    // a duplicate on insert, so the in-memory adapter must behave the same.
+    for (const existing of this.store.values()) {
+      if (existing.sourceUrl === input.sourceUrl) {
+        throw new Error(`Duplicate sourceUrl: ${input.sourceUrl}`);
+      }
+    }
     const now = new Date().toISOString();
     const item: RawItem = {
       ...input,

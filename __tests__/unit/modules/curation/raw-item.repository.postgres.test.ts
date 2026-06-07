@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe("Dado o toRawItemEntity", () => {
-  it("Deve converter timestamps em ISO e preservar nulos", () => {
+  it("Deve mapear a linha para o domínio quando há timestamps e campos nulos", () => {
     expect(toRawItemEntity(row)).toEqual({
       id: row.id,
       sourceType: "rss",
@@ -108,7 +108,7 @@ describe("Dado o toRawItemEntity", () => {
     });
   });
 
-  it("Deve mapear publishedAt nulo para null", () => {
+  it("Deve mapear publishedAt para null quando a coluna é nula", () => {
     expect(
       toRawItemEntity({ ...row, publishedAt: null }).publishedAt,
     ).toBeNull();
