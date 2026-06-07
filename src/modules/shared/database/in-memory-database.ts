@@ -1,5 +1,8 @@
 import type { User } from "@/modules/auth/domain/auth.types";
-import type { RawItem } from "@/modules/curation/domain/curation.types";
+import type {
+  Proposal,
+  RawItem,
+} from "@/modules/curation/domain/curation.types";
 import type { Post } from "@/modules/posts/domain/post.types";
 import { seedDatabase } from "./seed";
 
@@ -12,6 +15,7 @@ export interface InMemoryDatabase {
   posts: Map<string, Post>;
   users: Map<string, User>;
   rawItems: Map<string, RawItem>;
+  proposals: Map<string, Proposal>;
 }
 
 let database: InMemoryDatabase | undefined;
@@ -19,7 +23,12 @@ let database: InMemoryDatabase | undefined;
 /** Returns the process-wide database singleton, seeded once on first access. */
 export function getDatabase(): InMemoryDatabase {
   if (!database) {
-    database = { posts: new Map(), users: new Map(), rawItems: new Map() };
+    database = {
+      posts: new Map(),
+      users: new Map(),
+      rawItems: new Map(),
+      proposals: new Map(),
+    };
     seedDatabase(database);
   }
   return database;

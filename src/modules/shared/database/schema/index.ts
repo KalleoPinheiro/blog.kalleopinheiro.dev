@@ -5,5 +5,6 @@
  * push-subscriptions) follow in later PRs. See persistence.md.
  */
 export * from "./posts";
+export * from "./proposals";
 export * from "./raw-items";
 export * from "./users";
