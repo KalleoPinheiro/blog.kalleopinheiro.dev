@@ -24,7 +24,21 @@ Verify installation: `pnpm --version` (should show v8.x or later)
    pnpm install
    ```
 
-2. **Run the development server**:
+2. **Set up the local database** (Docker Postgres):
+
+   ```bash
+   cp .env.example .env.local   # provides DATABASE_URL + admin/seed vars
+   pnpm db:up                   # start Postgres (docker compose)
+   pnpm db:migrate              # apply Drizzle migrations
+   pnpm db:seed                 # idempotent seed (curated posts + admin)
+   ```
+
+   The app reads `DATABASE_URL` at runtime and **fails fast** if it is missing —
+   there is no silent in-memory fallback. For a quick run without Postgres (e.g.
+   tests/local demos) opt into the in-memory adapter explicitly with
+   `USE_IN_MEMORY=true pnpm dev`.
+
+3. **Run the development server**:
 
    ```bash
    pnpm dev
@@ -32,13 +46,18 @@ Verify installation: `pnpm --version` (should show v8.x or later)
 
    Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-3. **Available scripts**:
+4. **Available scripts**:
 
    ```bash
    pnpm build      # Build for production
    pnpm start      # Start production server
    pnpm lint       # Check code with Biome
    pnpm format     # Auto-format code with Biome
+   pnpm db:up      # Start local Postgres (docker compose)
+   pnpm db:down    # Stop local Postgres
+   pnpm db:migrate # Apply Drizzle migrations
+   pnpm db:seed    # Run the idempotent seed
+   pnpm db:reset   # Recreate the DB volume, migrate and seed (destructive)
    ```
 
 ## Testing
