@@ -35,9 +35,9 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G12 | Medium | 🟢 Resolved | "Claude Code Routine" vs Claude API ambiguity | Routines = scheduled Node scripts using the Anthropic SDK (`ANTHROPIC_API_KEY`), not the Claude Code headless agent (plan Phase 5) |
 | G13 | Medium | 🟢 Resolved | Supabase migration ≠ "swap adapters" | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md) |
 | G14 | Medium | 🟢 Resolved | Bearer token compare not timing-safe; no rotation | `timingSafeEqual` on fixed-length buffers (spec §3.2); `ROUTINES_API_KEY` rotation in Phase 8 runbook |
-| G15 | Low | 🔴 Open | `estimatedReadingTimeMinutes` premature on Proposal | Derive from Draft content; consider removing |
-| G16 | Low | 🔴 Open | `reviewedAt` reset semantics on resubmit undefined | Define reset behavior on `revision_requested → pending` |
-| G17 | Low | 🔴 Open | Push payload not specified | Minimal payload (id + type); SW fetches detail |
+| G15 | Low | 🟢 Resolved | `estimatedReadingTimeMinutes` premature on Proposal | Removed from `Proposal` — reading time derives from content at render, not ideation (YAGNI) |
+| G16 | Low | 🟢 Resolved | `reviewedAt` reset semantics on resubmit undefined | `resubmit` clears `reviewedAt`/`revisionNotes` (Proposal) and `editNotes` (Draft) — re-enters queue fresh (spec §1.2/§1.3) |
+| G17 | Low | 🟢 Resolved | Push payload not specified | Minimal `{ type, entityId, url }`; no content in body; SW fetches detail on click (spec §5.3) |
 
 ---
 
@@ -271,16 +271,33 @@ doesn't leak), mirroring `verifyPassword`
 rotation is documented in the Phase 8 runbook (rotate env → redeploy → update
 each routine secret).
 
-### G15 — `estimatedReadingTimeMinutes` premature 🔴
+### G15 — `estimatedReadingTimeMinutes` premature 🟢
 
-Reading time derives from the Draft's content, unknowable at ideation. Consider
-removing from `Proposal` (YAGNI).
+Reading time derives from the post's content, unknowable at ideation.
 
-### G16 — `reviewedAt` reset semantics 🔴
+**Resolution** (spec §1.2): **removed** `estimatedReadingTimeMinutes` from
+`Proposal`. Reading time is a render-time derivation from the published post's
+content (where the full body exists), not an ideation-stage guess — YAGNI at the
+proposal stage.
 
-On `revision_requested → pending` (resubmit), is `reviewedAt` cleared? Define.
+### G16 — `reviewedAt` reset semantics 🟢
 
-### G17 — Push payload unspecified 🔴
+On resubmit, it was undefined whether review metadata is cleared.
 
-Payloads traverse Apple/Google push services; keep them minimal (id + type) and
-have the service worker fetch details. Specify the payload contract.
+**Resolution** (spec §1.2 + §1.3 invariants): the `resubmit` transition resets
+the review state so the item re-enters the queue **fresh**:
+
+- `Proposal` (`revision_requested → pending`): clears `reviewedAt` **and**
+  `revisionNotes` to `null`.
+- `Draft` (`edit_requested → pending`): clears `editNotes` to `null` (symmetric).
+
+`reviewedAt` is set again only on the next review action.
+
+### G17 — Push payload unspecified 🟢
+
+Payloads traverse Apple/Google push services, so they must stay minimal.
+
+**Resolution** (spec §5.3): the push body carries only
+`{ type: "proposal_pending" | "draft_pending", entityId, url }` — no titles,
+excerpts, or secrets. The service worker shows a generic notification and, on
+click, opens `url`; the admin page fetches full detail via the authenticated API.
