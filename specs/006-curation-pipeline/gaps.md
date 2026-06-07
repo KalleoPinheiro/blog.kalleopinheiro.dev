@@ -26,7 +26,7 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G3 | Critical | 🟢 Resolved | State-transition validation has no owner (anemic model) | Pure `nextState(entity, from, event)` guard in `transitions.ts` is the only path to change status; illegal moves → `409`; compare-and-set persistence (spec §2.4) |
 | G4 | Critical | 🟢 Resolved | Ingest without idempotency/dedup | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2) |
 | G5 | High | 🟢 Resolved | Publication is multi-side-effect without atomicity | Critical DB transaction (`createPost` + Draft→published); cover + LinkedIn are post-commit best-effort, keyed, never revert (spec §2.5) |
-| G6 | High | 🔴 Open | Push trigger ownership + phase ordering | Trigger from routine-submission controller; auth the `send` endpoint |
+| G6 | High | 🟢 Resolved | Push trigger ownership + phase ordering | `sendPush()` is an in-process service called by the Phase 4 submission controllers (best-effort, post-commit); no public `send` route; Phase 3 = push infra, trigger wired in Phase 4 (spec §5.2, plan Phases 3-4) |
 | G7 | High | 🔴 Open | Draft slug uniqueness crosses module boundary | Validate slug uniqueness at publish time, not at draft creation |
 | G8 | High | 🔴 Open | Mobile push platform barriers untreated | iOS PWA requirement; `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; permission UX |
 | G9 | Medium | 🔴 Open | No pagination contract on list endpoints | Reuse `ListQuery` pattern (limit/offset/cursor) |
@@ -129,12 +129,24 @@ a partial failure (post created, LinkedIn fails) left an undefined state.
   keyed by Post id (no duplicates), and **never revert** the publication;
   failures are logged and surfaced in the admin UI for manual retry.
 
-### G6 — Push trigger ownership + phase ordering 🔴
+### G6 — Push trigger ownership + phase ordering 🟢
 
-Phase 3 (Push) precedes Phase 4 (the endpoints that create proposals/drafts
-which trigger the push), so it cannot be tested end-to-end in isolation.
-`sendPush` should be invoked by the routine-submission controller, not a
-stand-alone `send/route.ts`; if that endpoint stays HTTP, it needs auth.
+Phase 3 (Push) preceded Phase 4 (the endpoints that create proposals/drafts
+which trigger the push), so it couldn't be tested end-to-end in isolation, and
+the trigger was a stand-alone `send/route.ts` with an unclear auth surface.
+
+**Resolution** (spec §5.2, plan Phases 3-4):
+
+- **Ownership**: `sendPush()` is an **in-process service**, not an HTTP route.
+  The Phase 4 proposal/draft submission controllers call it directly as a
+  **best-effort, post-commit** side effect (G5 §2.5 discipline) — a push failure
+  never fails the submission. The stand-alone `send/route.ts` is removed, so
+  there is no extra public endpoint to authenticate.
+- **Phase ordering**: Phase 3 now delivers push **infrastructure** only
+  (subscribe/unsubscribe, service worker, VAPID, the `sendPush` service),
+  self-testable via a manual "send test notification" admin action; the actual
+  **trigger** is wired in Phase 4 where the submission controllers exist, making
+  the "new item → push" flow exercisable end-to-end from Phase 4 onward.
 
 ### G7 — Draft slug uniqueness crosses module boundary 🔴
 
