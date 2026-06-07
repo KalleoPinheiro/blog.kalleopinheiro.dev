@@ -25,6 +25,16 @@ describe("Dado o state-guard de transições (nextState)", () => {
       expect(nextState("proposal", "pending", "approve")).toBe("approved");
     });
 
+    it("Deve mover pending->rejected no evento reject", () => {
+      expect(nextState("proposal", "pending", "reject")).toBe("rejected");
+    });
+
+    it("Deve mover pending->revision_requested no evento request_revision", () => {
+      expect(nextState("proposal", "pending", "request_revision")).toBe(
+        "revision_requested",
+      );
+    });
+
     it("Deve mover revision_requested->pending no evento resubmit", () => {
       expect(nextState("proposal", "revision_requested", "resubmit")).toBe(
         "pending",
@@ -39,6 +49,16 @@ describe("Dado o state-guard de transições (nextState)", () => {
   describe("Draft", () => {
     it("Deve mover pending->approved no evento approve", () => {
       expect(nextState("draft", "pending", "approve")).toBe("approved");
+    });
+
+    it("Deve mover pending->edit_requested no evento request_edit", () => {
+      expect(nextState("draft", "pending", "request_edit")).toBe(
+        "edit_requested",
+      );
+    });
+
+    it("Deve mover edit_requested->pending no evento resubmit", () => {
+      expect(nextState("draft", "edit_requested", "resubmit")).toBe("pending");
     });
 
     it("Deve mover approved->published no evento publish", () => {
