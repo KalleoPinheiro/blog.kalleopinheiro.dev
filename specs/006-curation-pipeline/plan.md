@@ -177,7 +177,20 @@ function call, so it needs no separate auth surface. Phase 3 is testable in
 isolation via a manual "send test notification" admin action (calls `sendPush`
 to the current user's subscription).
 
-Env vars: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+**Mobile platform requirements (G8)**:
+
+- **iOS/Safari** only delivers Web Push when the site is **installed as a PWA**
+  (Add to Home Screen). Ship a `manifest.webmanifest` (+ icons) and document the
+  install step, or the "approve from mobile" goal fails on iPhone.
+- The VAPID public key must be **client-exposed** as
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the browser passes it to
+  `pushManager.subscribe`). Only `VAPID_PRIVATE_KEY` stays server-side.
+- **Permission UX**: an admin-facing "Enable notifications" control that requests
+  `Notification.requestPermission()`, registers the service worker, calls
+  `pushManager.subscribe({ applicationServerKey })`, and POSTs the subscription
+  to `/api/push/subscribe`. Handle denied/unsupported states gracefully.
+
+Env vars: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 
 ---
 

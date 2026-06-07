@@ -27,8 +27,8 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 | G4 | Critical | 🟢 Resolved | Ingest without idempotency/dedup | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2) |
 | G5 | High | 🟢 Resolved | Publication is multi-side-effect without atomicity | Critical DB transaction (`createPost` + Draft→published); cover + LinkedIn are post-commit best-effort, keyed, never revert (spec §2.5) |
 | G6 | High | 🟢 Resolved | Push trigger ownership + phase ordering | `sendPush()` is an in-process service called by the Phase 4 submission controllers (best-effort, post-commit); no public `send` route; Phase 3 = push infra, trigger wired in Phase 4 (spec §5.2, plan Phases 3-4) |
-| G7 | High | 🔴 Open | Draft slug uniqueness crosses module boundary | Validate slug uniqueness at publish time, not at draft creation |
-| G8 | High | 🔴 Open | Mobile push platform barriers untreated | iOS PWA requirement; `NEXT_PUBLIC_VAPID_PUBLIC_KEY`; permission UX |
+| G7 | High | 🟢 Resolved | Draft slug uniqueness crosses module boundary | Slug is a candidate; uniqueness enforced **at publish** (Option A: check Posts + other pending/approved Drafts, `409`) inside the §2.5 transaction |
+| G8 | High | 🟢 Resolved | Mobile push platform barriers untreated | iOS PWA install requirement + manifest; `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (client-exposed); permission/subscribe UX (plan Phase 3, spec §3.3/§4.3) |
 | G9 | Medium | 🔴 Open | No pagination contract on list endpoints | Reuse `ListQuery` pattern (limit/offset/cursor) |
 | G10 | Medium | 🔴 Open | No provenance (`reviewedBy`) | Decision needed (single-admin → possibly Accepted) |
 | G11 | Medium | 🟡 Planned | Cover image generated at publish, outside human review | `Post`/`Draft` get optional `coverImageUrl`; generate at draft stage (field add deferred to Phase 1/6) |
@@ -148,12 +148,19 @@ the trigger was a stand-alone `send/route.ts` with an unclear auth surface.
   **trigger** is wired in Phase 4 where the submission controllers exist, making
   the "new item → push" flow exercisable end-to-end from Phase 4 onward.
 
-### G7 — Draft slug uniqueness crosses module boundary 🔴
+### G7 — Draft slug uniqueness crosses module boundary 🟢
 
-"Unique within drafts + posts" forces `DraftRepository` to query the Posts
-table, coupling modules; two pending drafts can also claim the same slug and
-only collide at publish. Validate slug uniqueness **at publish time**; treat
-the draft slug as a candidate.
+"Unique within drafts + posts" forced `DraftRepository` to query the Posts
+table, coupling modules; two pending drafts could also claim the same slug and
+only collide at publish.
+
+**Resolution — Option A chosen** (spec §1.3, §2.5): the draft `slug` is only a
+**candidate** while unpublished — no uniqueness at draft creation. Uniqueness is
+enforced **at publish**, inside the §2.5 critical transaction, as the first step:
+verify the slug is free against published Posts **and** other `pending`/`approved`
+Drafts; on conflict abort with `409` before any side effect. (Option B —
+last-to-publish-wins with manual retry — was rejected: catching the conflict
+before `createPost` is cleaner and consistent with G5.)
 
 **Draft-vs-draft race** (two unpublished drafts holding the same candidate
 slug) — implementers must pick and record one behavior:
@@ -173,12 +180,23 @@ Default recommendation: **Option A** (catch the conflict before any side effect
 runs, consistent with G5's "createPost is the critical step"). Record the chosen
 option here once decided.
 
-### G8 — Mobile push platform barriers 🔴
+### G8 — Mobile push platform barriers 🟢
 
-iOS Safari only delivers Web Push when the site is installed as a PWA;
-`VAPID_PUBLIC_KEY` must be client-exposed (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`); the
-subscribe/permission UX flow is unspecified. All required for the "approve from
-mobile" goal.
+iOS Safari only delivers Web Push when the site is installed as a PWA; the VAPID
+public key must be client-exposed; the subscribe/permission UX was unspecified —
+all required for the "approve from mobile" goal.
+
+**Resolution** (plan Phase 3, spec §3.3 + §4.3):
+
+- Document the **iOS PWA install requirement** and ship a `manifest.webmanifest`
+  (+ icons) so the site is installable to the home screen.
+- Rename the env var to **`NEXT_PUBLIC_VAPID_PUBLIC_KEY`** (client-exposed); only
+  `VAPID_PRIVATE_KEY` stays server-side, and §3.3 no longer calls the public key
+  a "secret".
+- Specify the **permission/subscribe UX**: an "Enable notifications" control →
+  `Notification.requestPermission()` → register SW →
+  `pushManager.subscribe({ applicationServerKey })` → POST `/api/push/subscribe`,
+  with graceful denied/unsupported handling.
 
 ### G9 — No pagination contract 🔴
 
