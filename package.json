@@ -22,7 +22,7 @@
     "test:e2e:open": "cypress open",
     "test:coverage": "vitest run --coverage",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:ci": "bash -c 'pnpm build && pnpm dev > /tmp/test-ci-server.log 2>&1 & SERVER_PID=$!; trap \"kill $SERVER_PID 2>/dev/null || true\" EXIT; sleep 2; timeout 30 bash -c \"until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 0.5; done\" && pnpm test:coverage && pnpm test:e2e'"
+    "test:ci": "bash -c 'export USE_IN_MEMORY=true; pnpm build && pnpm dev > /tmp/test-ci-server.log 2>&1 & SERVER_PID=$!; trap \"kill $SERVER_PID 2>/dev/null || true\" EXIT; sleep 2; timeout 30 bash -c \"until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 0.5; done\" && pnpm test:coverage && pnpm test:e2e'"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^8.5.0",

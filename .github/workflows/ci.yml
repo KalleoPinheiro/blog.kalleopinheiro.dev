@@ -34,8 +34,28 @@ jobs:
           fi
 
   build:
-    name: Build and Lint
+    name: Build, Lint and Database
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: blog
+          POSTGRES_PASSWORD: blog
+          POSTGRES_DB: blog
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blog -d blog"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
+      AUTH_ADMIN_EMAIL: admin@blog.dev
+      AUTH_ADMIN_PASSWORD: ci-admin-password
 
     steps:
       - name: Checkout code
@@ -81,55 +101,6 @@ jobs:
       - name: Lint Markdown
         run: pnpm lint:md
 
-      - name: Build
-        # CI builds verify the app compiles/prerenders; they opt into the
-        # in-memory adapter explicitly (no DB needed). Production builds set
-        # DATABASE_URL instead, which takes precedence in resolveDbMode.
-        run: pnpm build
-        env:
-          USE_IN_MEMORY: "true"
-
-  database:
-    name: Migrate and Seed (Postgres)
-    runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: blog
-          POSTGRES_PASSWORD: blog
-          POSTGRES_DB: blog
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U blog -d blog"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
-      AUTH_ADMIN_EMAIL: admin@blog.dev
-      AUTH_ADMIN_PASSWORD: ci-admin-password
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 8
-
-      - name: Install dependencies
-        run: pnpm install
-
       - name: Apply migrations
         run: pnpm db:migrate
 
@@ -138,3 +109,8 @@ jobs:
 
       - name: Seed is idempotent (rerun must be a no-op)
         run: pnpm db:seed
+
+      - name: Build
+        # Builds prerender pages from the database, so they run against the
+        # Postgres service via DATABASE_URL. Production sets its own URL.
+        run: pnpm build
