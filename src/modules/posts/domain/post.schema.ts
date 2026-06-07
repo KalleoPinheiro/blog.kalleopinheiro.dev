@@ -4,8 +4,9 @@ import { z } from "zod";
 extendZodWithOpenApi(z);
 
 /**
- * Canonical category keys for a Post — single source of truth shared with the
- * DB enum (`schema/posts.ts`) and the UI seed data (`src/lib/posts.ts`).
+ * Canonical category keys for a Post — the source of truth for both
+ * `categoryKeySchema` and the `post_category` DB enum (`schema/posts.ts`).
+ * The UI (`src/lib/posts.ts`) consumes the derived `CategoryKey` type.
  */
 export const CATEGORY_KEYS = ["ia", "prompt", "dev", "arch", "ts"] as const;
 
