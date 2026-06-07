@@ -126,6 +126,7 @@ describe("Dado o PostgresProposalRepository", () => {
     const result = await new PostgresProposalRepository(db).approve(row.id);
     expect(calls.setValue?.status).toBe("approved");
     expect(calls.setValue?.reviewedAt).toBeInstanceOf(Date);
+    expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
     expect(inArray).toHaveBeenCalledWith(proposals.status, ["pending"]);
     expect(result?.status).toBe("approved");
   });
@@ -136,6 +137,8 @@ describe("Dado o PostgresProposalRepository", () => {
     expect(calls.setValue?.status).toBe("revision_requested");
     expect(calls.setValue?.revisionNotes).toBe("Ajuste");
     expect(calls.setValue?.reviewedAt).toBeInstanceOf(Date);
+    expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
+    expect(inArray).toHaveBeenCalledWith(proposals.status, ["pending"]);
   });
 
   it("Deve limpar notas/reviewedAt ao reenviar (reset G16, from revision_requested)", async () => {
@@ -144,6 +147,7 @@ describe("Dado o PostgresProposalRepository", () => {
     expect(calls.setValue?.status).toBe("pending");
     expect(calls.setValue?.revisionNotes).toBeNull();
     expect(calls.setValue?.reviewedAt).toBeNull();
+    expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
     expect(inArray).toHaveBeenCalledWith(proposals.status, [
       "revision_requested",
     ]);
@@ -153,6 +157,7 @@ describe("Dado o PostgresProposalRepository", () => {
     const { db, calls } = spyDb([{ ...row, status: "drafted" }]);
     await new PostgresProposalRepository(db).markDrafted(row.id);
     expect(calls.setValue?.status).toBe("drafted");
+    expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
     expect(inArray).toHaveBeenCalledWith(proposals.status, ["approved"]);
   });
 
@@ -161,6 +166,8 @@ describe("Dado o PostgresProposalRepository", () => {
     await new PostgresProposalRepository(db).reject(row.id);
     expect(calls.setValue?.status).toBe("rejected");
     expect(calls.setValue?.reviewedAt).toBeInstanceOf(Date);
+    expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
+    expect(inArray).toHaveBeenCalledWith(proposals.status, ["pending"]);
   });
 
   it("Deve retornar undefined quando o CAS não casa (0 linhas)", async () => {

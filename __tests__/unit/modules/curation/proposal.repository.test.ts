@@ -39,7 +39,9 @@ describe("Dado o InMemoryProposalRepository", () => {
 
   it("Deve rejeitar registrando reviewedAt", async () => {
     const created = await repository.create(input);
-    expect((await repository.reject(created.id))?.status).toBe("rejected");
+    const rejected = await repository.reject(created.id);
+    expect(rejected?.status).toBe("rejected");
+    expect(rejected?.reviewedAt).not.toBeNull();
   });
 
   it("Deve solicitar revisão guardando as notas e reviewedAt", async () => {
