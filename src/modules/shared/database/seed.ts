@@ -77,8 +77,19 @@ function toPostInsert(post: Post): PostInsert {
  * Idempotently seeds Postgres. `ON CONFLICT DO NOTHING` on the stable seed ids
  * makes reruns safe in any environment (local, CI, prod). The audit ISO strings
  * are converted back to `Date` for the timestamp columns.
+ *
+ * Refuses to seed a real database with the demo admin defaults: explicit
+ * `AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD` are required here (unlike the
+ * ephemeral in-memory store, where the defaults are an intentional convenience).
  */
 export async function seedPostgres(db: Database): Promise<void> {
+  if (!process.env.AUTH_ADMIN_EMAIL || !process.env.AUTH_ADMIN_PASSWORD) {
+    throw new Error(
+      "AUTH_ADMIN_EMAIL and AUTH_ADMIN_PASSWORD must be set to seed Postgres " +
+        "(refusing to persist the default admin credentials).",
+    );
+  }
+
   const { posts, users } = buildSeedData();
   await db
     .insert(postsTable)

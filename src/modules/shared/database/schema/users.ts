@@ -1,7 +1,8 @@
 import { pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { ROLES } from "@/modules/auth/domain/auth.schema";
 
-/** Authorization roles — kept in sync with `roleSchema` (auth.schema.ts). */
-export const userRole = pgEnum("user_role", ["admin"]);
+/** Authorization roles — derived from the same source of truth as `roleSchema`. */
+export const userRole = pgEnum("user_role", ROLES);
 
 /**
  * Users table. Mirrors the `User` domain type (auth.schema.ts); `passwordHash`

@@ -110,6 +110,8 @@ jobs:
 
     env:
       DATABASE_URL: postgres://blog:blog@localhost:5432/blog
+      AUTH_ADMIN_EMAIL: admin@blog.dev
+      AUTH_ADMIN_PASSWORD: ci-admin-password
 
     steps:
       - name: Checkout code
