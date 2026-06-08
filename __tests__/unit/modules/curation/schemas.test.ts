@@ -133,13 +133,16 @@ describe("Dado o draftSchema", () => {
     ).toBe(false);
   });
 
-  it("Deve aceitar coverImageUrl como URL e rejeitar valor inválido", () => {
+  it("Deve aceitar coverImageUrl quando é uma URL válida", () => {
     expect(
       draftSchema.safeParse({
         ...valid,
         coverImageUrl: "https://cdn.example.com/cover.png",
       }).success,
     ).toBe(true);
+  });
+
+  it("Deve rejeitar coverImageUrl quando não é uma URL", () => {
     expect(
       draftSchema.safeParse({ ...valid, coverImageUrl: "nope" }).success,
     ).toBe(false);
