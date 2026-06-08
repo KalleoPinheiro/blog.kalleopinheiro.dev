@@ -48,6 +48,7 @@ export class InMemoryDraftRepository implements DraftRepository {
       editNotes: null,
       approvedAt: null,
       publishedPostId: null,
+      coverImageUrl: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -138,6 +139,7 @@ export function toDraftEntity(row: DraftRow): Draft {
     tags: row.tags,
     category: row.category,
     coverImagePrompt: row.coverImagePrompt,
+    coverImageUrl: row.coverImageUrl,
     status: row.status,
     editNotes: row.editNotes,
     approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,

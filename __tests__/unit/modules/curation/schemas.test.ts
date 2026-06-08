@@ -92,6 +92,7 @@ describe("Dado o draftSchema", () => {
     tags: ["ts"],
     category: "dev",
     coverImagePrompt: null,
+    coverImageUrl: null,
     status: "pending",
     editNotes: null,
     approvedAt: null,
@@ -129,6 +130,18 @@ describe("Dado o draftSchema", () => {
   it("Deve rejeitar publishedPostId definido sem status published", () => {
     expect(
       draftSchema.safeParse({ ...valid, publishedPostId: UUID }).success,
+    ).toBe(false);
+  });
+
+  it("Deve aceitar coverImageUrl como URL e rejeitar valor inválido", () => {
+    expect(
+      draftSchema.safeParse({
+        ...valid,
+        coverImageUrl: "https://cdn.example.com/cover.png",
+      }).success,
+    ).toBe(true);
+    expect(
+      draftSchema.safeParse({ ...valid, coverImageUrl: "nope" }).success,
     ).toBe(false);
   });
 

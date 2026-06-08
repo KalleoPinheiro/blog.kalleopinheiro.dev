@@ -81,6 +81,7 @@ export function toPostEntity(row: PostRow): Post {
     readMin: row.readMin,
     author: row.author,
     featured: row.featured,
+    coverImageUrl: row.coverImageUrl,
     tags: row.tags,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
