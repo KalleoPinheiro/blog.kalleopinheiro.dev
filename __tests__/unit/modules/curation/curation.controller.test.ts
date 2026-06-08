@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  approveDraft,
+  approveProposal,
+  getDraft,
+  getProposal,
+  listDrafts,
+  listProposals,
+  rejectProposal,
+  requestDraftEdit,
+  requestProposalRevision,
+} from "@/modules/curation/api/curation.controller";
+import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
+import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
+import type {
+  CreateDraftInput,
+  CreateProposalInput,
+  Draft,
+  Proposal,
+} from "@/modules/curation/domain/curation.types";
+
+const proposalInput: CreateProposalInput = {
+  rawItemId: null,
+  title: "Título",
+  angle: "Ângulo",
+  targetAudience: "Devs",
+  outline: ["Intro", "Corpo"],
+};
+
+const draftInput: CreateDraftInput = {
+  proposalId: "11111111-1111-4111-8111-111111111111",
+  title: "Título",
+  slug: "meu-rascunho",
+  content: "# corpo",
+  excerpt: "resumo",
+  tags: ["ts"],
+  category: "dev",
+  coverImagePrompt: null,
+};
+
+describe("Dado o controller de curadoria — Proposals", () => {
+  let repository: InMemoryProposalRepository;
+  let store: Map<string, Proposal>;
+
+  beforeEach(() => {
+    store = new Map();
+    repository = new InMemoryProposalRepository(store);
+  });
+
+  it("Deve filtrar por status quando há propostas em estados distintos", async () => {
+    // Arrange
+    const pendingProposal = await repository.create(proposalInput);
+    await repository.create(proposalInput);
+    await repository.approve(pendingProposal.id);
+
+    // Act
+    const all = await listProposals(repository);
+    const pending = await listProposals(repository, "pending");
+    const approved = await listProposals(repository, "approved");
+
+    // Assert
+    expect(all).toHaveLength(2);
+    expect(pending).toHaveLength(1);
+    expect(approved).toHaveLength(1);
+  });
+
+  it("Deve recuperar uma proposta quando o id existe", async () => {
+    // Arrange
+    const created = await repository.create(proposalInput);
+
+    // Act
+    const found = await getProposal(repository, created.id);
+
+    // Assert
+    expect(found?.id).toBe(created.id);
+  });
+
+  it("Deve aprovar retornando ok quando a proposta está pendente", async () => {
+    // Arrange
+    const created = await repository.create(proposalInput);
+
+    // Act
+    const result = await approveProposal(repository, created.id);
+
+    // Assert
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.entity.status).toBe("approved");
+    }
+  });
+
+  it("Deve rejeitar retornando ok quando a proposta está pendente", async () => {
+    // Arrange
+    const created = await repository.create(proposalInput);
+
+    // Act
+    const result = await rejectProposal(repository, created.id);
+
+    // Assert
+    expect(result).toEqual({
+      ok: true,
+      entity: expect.objectContaining({ status: "rejected" }),
+    });
+  });
+
+  it("Deve guardar as notas quando solicita revisão", async () => {
+    // Arrange
+    const created = await repository.create(proposalInput);
+
+    // Act
+    const result = await requestProposalRevision(
+      repository,
+      created.id,
+      "Ajuste o título",
+    );
+
+    // Assert
+    expect(result.ok && result.entity.revisionNotes).toBe("Ajuste o título");
+  });
+
+  it("Deve retornar conflict quando aprova fora do estado pending", async () => {
+    // Arrange
+    const created = await repository.create(proposalInput);
+    await repository.approve(created.id);
+
+    // Act
+    const result = await approveProposal(repository, created.id);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+
+  it("Deve retornar conflict quando o id não existe", async () => {
+    // Act
+    const result = await rejectProposal(repository, "missing");
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+});
+
+describe("Dado o controller de curadoria — Drafts", () => {
+  let repository: InMemoryDraftRepository;
+  let store: Map<string, Draft>;
+
+  beforeEach(() => {
+    store = new Map();
+    repository = new InMemoryDraftRepository(store);
+  });
+
+  it("Deve filtrar por status quando há rascunhos em estados distintos", async () => {
+    // Arrange
+    const pendingDraft = await repository.create(draftInput);
+    await repository.create({ ...draftInput, slug: "outro" });
+    await repository.approve(pendingDraft.id);
+
+    // Act
+    const all = await listDrafts(repository);
+    const approved = await listDrafts(repository, "approved");
+
+    // Assert
+    expect(all).toHaveLength(2);
+    expect(approved).toHaveLength(1);
+  });
+
+  it("Deve recuperar um rascunho quando o id existe", async () => {
+    // Arrange
+    const created = await repository.create(draftInput);
+
+    // Act
+    const found = await getDraft(repository, created.id);
+
+    // Assert
+    expect(found?.id).toBe(created.id);
+  });
+
+  it("Deve aprovar retornando ok quando o rascunho está pendente", async () => {
+    // Arrange
+    const created = await repository.create(draftInput);
+
+    // Act
+    const result = await approveDraft(repository, created.id);
+
+    // Assert
+    expect(result.ok && result.entity.status).toBe("approved");
+  });
+
+  it("Deve guardar as notas quando solicita edição", async () => {
+    // Arrange
+    const created = await repository.create(draftInput);
+
+    // Act
+    const result = await requestDraftEdit(repository, created.id, "Revise");
+
+    // Assert
+    expect(result.ok && result.entity.editNotes).toBe("Revise");
+  });
+
+  it("Deve retornar conflict quando solicita edição fora do estado pending", async () => {
+    // Arrange
+    const created = await repository.create(draftInput);
+    await repository.approve(created.id);
+
+    // Act
+    const result = await requestDraftEdit(repository, created.id, "x");
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+});
