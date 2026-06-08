@@ -74,14 +74,35 @@ describe("Dado o approveProposalAction", () => {
 });
 
 describe("Dado o rejectProposalAction", () => {
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await rejectProposalAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
   it("Deve rejeitar quando admin e a proposta está pendente", async () => {
     sessionMock.mockResolvedValue(admin);
     const created = await getProposalRepository().create(proposalInput);
     expect(await rejectProposalAction(created.id)).toEqual({ success: true });
   });
+
+  it("Deve retornar conflito quando a proposta não está no estado esperado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    expect((await rejectProposalAction(MISSING_ID)).success).toBe(false);
+  });
 });
 
 describe("Dado o requestProposalRevisionAction", () => {
+  it("Deve negar (auth antes da validação) quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await requestProposalRevisionAction(MISSING_ID, "  ")).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
   it("Deve exigir notas não vazias", async () => {
     sessionMock.mockResolvedValue(admin);
     const created = await getProposalRepository().create(proposalInput);
@@ -103,7 +124,10 @@ describe("Dado o requestProposalRevisionAction", () => {
 describe("Dado o approveDraftAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
     sessionMock.mockResolvedValue(null);
-    expect((await approveDraftAction(MISSING_ID)).success).toBe(false);
+    expect(await approveDraftAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
   });
 
   it("Deve aprovar quando admin e o rascunho está pendente", async () => {
@@ -114,10 +138,21 @@ describe("Dado o approveDraftAction", () => {
 });
 
 describe("Dado o requestDraftEditAction", () => {
+  it("Deve negar (auth antes da validação) quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await requestDraftEditAction(MISSING_ID, "")).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
   it("Deve exigir notas não vazias", async () => {
     sessionMock.mockResolvedValue(admin);
     const created = await getDraftRepository().create(draftInput);
-    expect((await requestDraftEditAction(created.id, "")).success).toBe(false);
+    expect(await requestDraftEditAction(created.id, "")).toEqual({
+      success: false,
+      error: "Informe as notas da edição",
+    });
   });
 
   it("Deve solicitar edição quando admin e há notas", async () => {
