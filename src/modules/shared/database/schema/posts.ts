@@ -27,6 +27,7 @@ export const posts = pgTable("posts", {
   readMin: integer("read_min").notNull(),
   author: text("author").notNull(),
   featured: boolean("featured").notNull().default(false),
+  coverImageUrl: text("cover_image_url"),
   tags: text("tags").array().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

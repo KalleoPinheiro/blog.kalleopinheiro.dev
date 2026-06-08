@@ -40,6 +40,9 @@ export const draftSchema = draftContentSchema
     editNotes: z.string().nullable(),
     approvedAt: z.iso.datetime().nullable(),
     publishedPostId: z.uuid().nullable(),
+    // Server-managed: generated from coverImagePrompt at the draft stage (G11,
+    // Phase 6); null until then. Carried to the Post on publish.
+    coverImageUrl: z.url().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })

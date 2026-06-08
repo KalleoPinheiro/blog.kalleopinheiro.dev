@@ -24,6 +24,7 @@ export const drafts = pgTable("drafts", {
   tags: text("tags").array().notNull(),
   category: text("category").notNull(),
   coverImagePrompt: text("cover_image_prompt"),
+  coverImageUrl: text("cover_image_url"),
   status: draftStatus("status").notNull().default("pending"),
   editNotes: text("edit_notes"),
   approvedAt: timestamp("approved_at", { withTimezone: true }),

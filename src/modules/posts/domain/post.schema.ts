@@ -38,6 +38,11 @@ export const postContentSchema = z
     readMin: z.int().positive().openapi({ example: 11 }),
     author: z.string().min(1).openapi({ example: "Kalleo Pinheiro" }),
     featured: z.boolean().optional().openapi({ example: true }),
+    coverImageUrl: z
+      .url()
+      .nullable()
+      .optional()
+      .openapi({ example: "https://cdn.example.com/cover.png" }),
     tags: z.array(z.string().min(1)).openapi({ example: ["React", "Next.js"] }),
   })
   .openapi("PostContent");

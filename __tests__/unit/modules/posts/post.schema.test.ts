@@ -62,6 +62,29 @@ describe("Dado o postContentSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("Deve aceitar coverImageUrl quando é uma URL válida", () => {
+    expect(
+      postContentSchema.safeParse({
+        ...validContent,
+        coverImageUrl: "https://cdn.example.com/cover.png",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("Deve aceitar coverImageUrl quando é null", () => {
+    expect(
+      postContentSchema.safeParse({ ...validContent, coverImageUrl: null })
+        .success,
+    ).toBe(true);
+  });
+
+  it("Deve rejeitar coverImageUrl quando não é uma URL", () => {
+    expect(
+      postContentSchema.safeParse({ ...validContent, coverImageUrl: "nope" })
+        .success,
+    ).toBe(false);
+  });
+
   it("Deve rejeitar um slug que não está em kebab-case", () => {
     // Arrange
     const input = { ...validContent, slug: "Not Kebab" };
