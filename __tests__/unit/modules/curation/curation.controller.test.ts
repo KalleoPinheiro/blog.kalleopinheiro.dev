@@ -47,63 +47,95 @@ describe("Dado o controller de curadoria — Proposals", () => {
     repository = new InMemoryProposalRepository(store);
   });
 
-  it("Deve listar propostas filtrando por status", async () => {
-    const a = await repository.create(proposalInput);
+  it("Deve filtrar por status quando há propostas em estados distintos", async () => {
+    // Arrange
+    const pendingProposal = await repository.create(proposalInput);
     await repository.create(proposalInput);
-    await repository.approve(a.id);
+    await repository.approve(pendingProposal.id);
 
-    expect(await listProposals(repository)).toHaveLength(2);
-    expect(await listProposals(repository, "pending")).toHaveLength(1);
-    expect(await listProposals(repository, "approved")).toHaveLength(1);
+    // Act
+    const all = await listProposals(repository);
+    const pending = await listProposals(repository, "pending");
+    const approved = await listProposals(repository, "approved");
+
+    // Assert
+    expect(all).toHaveLength(2);
+    expect(pending).toHaveLength(1);
+    expect(approved).toHaveLength(1);
   });
 
-  it("Deve recuperar uma proposta pelo id", async () => {
+  it("Deve recuperar uma proposta quando o id existe", async () => {
+    // Arrange
     const created = await repository.create(proposalInput);
-    expect((await getProposal(repository, created.id))?.id).toBe(created.id);
+
+    // Act
+    const found = await getProposal(repository, created.id);
+
+    // Assert
+    expect(found?.id).toBe(created.id);
   });
 
-  it("Deve aprovar uma proposta pendente retornando ok", async () => {
+  it("Deve aprovar retornando ok quando a proposta está pendente", async () => {
+    // Arrange
     const created = await repository.create(proposalInput);
+
+    // Act
     const result = await approveProposal(repository, created.id);
+
+    // Assert
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.entity.status).toBe("approved");
     }
   });
 
-  it("Deve rejeitar uma proposta pendente retornando ok", async () => {
+  it("Deve rejeitar retornando ok quando a proposta está pendente", async () => {
+    // Arrange
     const created = await repository.create(proposalInput);
+
+    // Act
     const result = await rejectProposal(repository, created.id);
+
+    // Assert
     expect(result).toEqual({
       ok: true,
       entity: expect.objectContaining({ status: "rejected" }),
     });
   });
 
-  it("Deve solicitar revisão guardando as notas", async () => {
+  it("Deve guardar as notas quando solicita revisão", async () => {
+    // Arrange
     const created = await repository.create(proposalInput);
+
+    // Act
     const result = await requestProposalRevision(
       repository,
       created.id,
       "Ajuste o título",
     );
+
+    // Assert
     expect(result.ok && result.entity.revisionNotes).toBe("Ajuste o título");
   });
 
-  it("Deve retornar conflict ao aprovar fora do estado pending", async () => {
+  it("Deve retornar conflict quando aprova fora do estado pending", async () => {
+    // Arrange
     const created = await repository.create(proposalInput);
     await repository.approve(created.id);
-    expect(await approveProposal(repository, created.id)).toEqual({
-      ok: false,
-      reason: "conflict",
-    });
+
+    // Act
+    const result = await approveProposal(repository, created.id);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 
-  it("Deve retornar conflict ao agir sobre id inexistente", async () => {
-    expect(await rejectProposal(repository, "missing")).toEqual({
-      ok: false,
-      reason: "conflict",
-    });
+  it("Deve retornar conflict quando o id não existe", async () => {
+    // Act
+    const result = await rejectProposal(repository, "missing");
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });
 
@@ -116,38 +148,63 @@ describe("Dado o controller de curadoria — Drafts", () => {
     repository = new InMemoryDraftRepository(store);
   });
 
-  it("Deve listar rascunhos filtrando por status", async () => {
-    const a = await repository.create(draftInput);
+  it("Deve filtrar por status quando há rascunhos em estados distintos", async () => {
+    // Arrange
+    const pendingDraft = await repository.create(draftInput);
     await repository.create({ ...draftInput, slug: "outro" });
-    await repository.approve(a.id);
+    await repository.approve(pendingDraft.id);
 
-    expect(await listDrafts(repository)).toHaveLength(2);
-    expect(await listDrafts(repository, "approved")).toHaveLength(1);
+    // Act
+    const all = await listDrafts(repository);
+    const approved = await listDrafts(repository, "approved");
+
+    // Assert
+    expect(all).toHaveLength(2);
+    expect(approved).toHaveLength(1);
   });
 
-  it("Deve recuperar um rascunho pelo id", async () => {
+  it("Deve recuperar um rascunho quando o id existe", async () => {
+    // Arrange
     const created = await repository.create(draftInput);
-    expect((await getDraft(repository, created.id))?.id).toBe(created.id);
+
+    // Act
+    const found = await getDraft(repository, created.id);
+
+    // Assert
+    expect(found?.id).toBe(created.id);
   });
 
-  it("Deve aprovar um rascunho pendente retornando ok", async () => {
+  it("Deve aprovar retornando ok quando o rascunho está pendente", async () => {
+    // Arrange
     const created = await repository.create(draftInput);
+
+    // Act
     const result = await approveDraft(repository, created.id);
+
+    // Assert
     expect(result.ok && result.entity.status).toBe("approved");
   });
 
-  it("Deve solicitar edição guardando as notas", async () => {
+  it("Deve guardar as notas quando solicita edição", async () => {
+    // Arrange
     const created = await repository.create(draftInput);
+
+    // Act
     const result = await requestDraftEdit(repository, created.id, "Revise");
+
+    // Assert
     expect(result.ok && result.entity.editNotes).toBe("Revise");
   });
 
-  it("Deve retornar conflict ao solicitar edição fora do estado pending", async () => {
+  it("Deve retornar conflict quando solicita edição fora do estado pending", async () => {
+    // Arrange
     const created = await repository.create(draftInput);
     await repository.approve(created.id);
-    expect(await requestDraftEdit(repository, created.id, "x")).toEqual({
-      ok: false,
-      reason: "conflict",
-    });
+
+    // Act
+    const result = await requestDraftEdit(repository, created.id, "x");
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });
