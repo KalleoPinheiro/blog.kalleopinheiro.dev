@@ -15,7 +15,7 @@ function sha256(value: string): Buffer {
  * access rather than accepting an empty token.
  */
 export function requireBearerToken(request: Request): boolean {
-  const expected = process.env.ROUTINES_API_KEY;
+  const expected = process.env.ROUTINES_API_KEY?.trim();
   if (!expected) {
     return false;
   }
