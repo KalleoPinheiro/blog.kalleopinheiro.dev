@@ -70,7 +70,12 @@ function spyDb(rows: RawItemRow[]): { db: Database; calls: Calls } {
       return {
         values: (values: Record<string, unknown>) => {
           calls.insertValues = values;
-          return { returning: () => Promise.resolve(rows) };
+          return {
+            returning: () => Promise.resolve(rows),
+            onConflictDoNothing: () => ({
+              returning: () => Promise.resolve(rows),
+            }),
+          };
         },
       };
     },
@@ -121,6 +126,21 @@ describe("Dado o PostgresRawItemRepository", () => {
     await new PostgresRawItemRepository(db).create(input);
     expect(calls.insertTable).toBe(rawItems);
     expect(calls.insertValues?.publishedAt).toBeInstanceOf(Date);
+  });
+
+  it("Deve fazer UPSERT (onConflictDoNothing) e mapear o item no ingest", async () => {
+    const { db, calls } = spyDb([row]);
+    const created = await new PostgresRawItemRepository(db).ingest(input);
+    expect(calls.insertTable).toBe(rawItems);
+    expect(calls.insertValues?.publishedAt).toBeInstanceOf(Date);
+    expect(created?.id).toBe(row.id);
+  });
+
+  it("Deve retornar undefined no ingest quando há conflito (0 linhas)", async () => {
+    const { db } = spyDb([]);
+    expect(
+      await new PostgresRawItemRepository(db).ingest(input),
+    ).toBeUndefined();
   });
 
   it("Deve buscar por id filtrando raw_items.id", async () => {

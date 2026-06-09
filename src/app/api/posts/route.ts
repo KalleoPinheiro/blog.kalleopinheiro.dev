@@ -1,17 +1,17 @@
 import type { NextRequest } from "next/server";
 import { requireApiSession } from "@/modules/auth/services/session";
-import {
-  jsonError,
-  jsonOk,
-  readJsonBody,
-  zodErrorResponse,
-} from "@/modules/posts/api/http";
 import { createPost, listPosts } from "@/modules/posts/api/post.controller";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 import {
   createPostSchema,
   listPostsQuerySchema,
 } from "@/modules/posts/domain/post.schema";
+import {
+  jsonError,
+  jsonOk,
+  readJsonBody,
+  zodErrorResponse,
+} from "@/modules/shared/http/http";
 
 export const dynamic = "force-dynamic";
 

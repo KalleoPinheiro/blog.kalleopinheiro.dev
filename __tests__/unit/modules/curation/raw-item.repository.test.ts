@@ -92,3 +92,32 @@ describe("Dado o InMemoryRawItemRepository", () => {
     expect(await repository.queue("missing")).toBeUndefined();
   });
 });
+
+describe("Dado o InMemoryRawItemRepository.ingest (dedup)", () => {
+  let repository: InMemoryRawItemRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryRawItemRepository(new Map());
+  });
+
+  it("Deve criar o item quando o sourceUrl é novo", async () => {
+    // Act
+    const created = await repository.ingest(input);
+
+    // Assert
+    expect(created?.status).toBe("new");
+    expect(await repository.findAll()).toHaveLength(1);
+  });
+
+  it("Deve retornar undefined (no-op) quando o sourceUrl já existe", async () => {
+    // Arrange
+    await repository.ingest(input);
+
+    // Act
+    const result = await repository.ingest(input);
+
+    // Assert
+    expect(result).toBeUndefined();
+    expect(await repository.findAll()).toHaveLength(1);
+  });
+});

@@ -1,11 +1,5 @@
 import { requireApiSession } from "@/modules/auth/services/session";
 import {
-  jsonError,
-  jsonOk,
-  readJsonBody,
-  zodErrorResponse,
-} from "@/modules/posts/api/http";
-import {
   getPost,
   removePost,
   updatePost,
@@ -15,6 +9,12 @@ import {
   idParamSchema,
   updatePostSchema,
 } from "@/modules/posts/domain/post.schema";
+import {
+  jsonError,
+  jsonOk,
+  readJsonBody,
+  zodErrorResponse,
+} from "@/modules/shared/http/http";
 
 export const dynamic = "force-dynamic";
 

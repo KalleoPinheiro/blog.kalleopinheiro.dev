@@ -6,7 +6,7 @@ import {
   jsonOk,
   readJsonBody,
   zodErrorResponse,
-} from "@/modules/posts/api/http";
+} from "@/modules/shared/http/http";
 
 describe("Dado o jsonOk", () => {
   it("Deve serializar dados com envelope de sucesso e status padrão", async () => {

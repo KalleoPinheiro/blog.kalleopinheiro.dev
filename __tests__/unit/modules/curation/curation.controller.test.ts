@@ -4,6 +4,7 @@ import {
   approveProposal,
   getDraft,
   getProposal,
+  ingestRawItem,
   listDrafts,
   listProposals,
   rejectProposal,
@@ -12,11 +13,14 @@ import {
 } from "@/modules/curation/api/curation.controller";
 import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
 import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
   CreateDraftInput,
   CreateProposalInput,
+  CreateRawItemInput,
   Draft,
   Proposal,
+  RawItem,
 } from "@/modules/curation/domain/curation.types";
 
 const proposalInput: CreateProposalInput = {
@@ -206,5 +210,61 @@ describe("Dado o controller de curadoria — Drafts", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+});
+
+const rawItemInput: CreateRawItemInput = {
+  sourceType: "rss",
+  sourceUrl: "https://Example.com/a/?utm_source=x#frag",
+  title: "Título",
+  summary: null,
+  publishedAt: null,
+  tags: ["react"],
+};
+
+describe("Dado o ingestRawItem", () => {
+  let repository: InMemoryRawItemRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+  });
+
+  it("Deve canonicalizar o sourceUrl e criar o item", async () => {
+    // Act
+    const result = await ingestRawItem(repository, rawItemInput);
+
+    // Assert
+    expect(result).toEqual({
+      ok: true,
+      created: expect.objectContaining({
+        sourceUrl: "https://example.com/a",
+        status: "new",
+      }),
+    });
+  });
+
+  it("Deve deduplicar (created undefined) quando o sourceUrl canônico já existe", async () => {
+    // Arrange
+    await ingestRawItem(repository, rawItemInput);
+
+    // Act: mesma URL após canonicalização (variação equivalente)
+    const result = await ingestRawItem(repository, {
+      ...rawItemInput,
+      sourceUrl: "https://example.com/a",
+    });
+
+    // Assert
+    expect(result).toEqual({ ok: true, created: undefined });
+  });
+
+  it("Deve retornar invalid_url quando o esquema não é http/https", async () => {
+    // Act
+    const result = await ingestRawItem(repository, {
+      ...rawItemInput,
+      sourceUrl: "ftp://example.com/x",
+    });
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "invalid_url" });
   });
 });

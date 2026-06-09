@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { ApiError } from "@/modules/shared/http/http";
 import type {
   categoryKeySchema,
   createPostSchema,
@@ -24,10 +25,4 @@ export type ApiResult<TData> =
   | { readonly success: true; readonly data: TData }
   | { readonly success: false; readonly error: ApiError };
 
-export interface ApiError {
-  readonly message: string;
-  readonly issues?: ReadonlyArray<{
-    readonly path: string;
-    readonly message: string;
-  }>;
-}
+export type { ApiError } from "@/modules/shared/http/http";
