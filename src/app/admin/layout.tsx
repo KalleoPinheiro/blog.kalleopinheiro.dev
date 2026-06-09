@@ -28,6 +28,13 @@ export default async function AdminLayout({
             Painel
           </Link>
           <Link
+            href="/admin/curation"
+            className="text-[12.5px] font-mono"
+            style={{ color: "var(--text-2)" }}
+          >
+            curadoria
+          </Link>
+          <Link
             href="/"
             className="text-[12.5px] font-mono"
             style={{ color: "var(--text-2)" }}
