@@ -1,3 +1,4 @@
+import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
 import { DraftReviewActions } from "@/components/admin/DraftReviewActions";
 import { ProposalReviewActions } from "@/components/admin/ProposalReviewActions";
 import {
@@ -6,15 +7,27 @@ import {
 } from "@/modules/curation/api/curation.controller";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import type {
+  DraftStatus,
+  ProposalStatus,
+} from "@/modules/curation/domain/curation.types";
 
 // Curation data is database-backed and mutable; render per request.
 export const dynamic = "force-dynamic";
 
 export default async function CurationQueuePage() {
+  // One findAll per entity; the sections below are derived in memory.
   const [proposals, drafts] = await Promise.all([
-    listProposals(getProposalRepository(), "pending"),
-    listDrafts(getDraftRepository(), "pending"),
+    listProposals(getProposalRepository()),
+    listDrafts(getDraftRepository()),
   ]);
+
+  const pendingProposals = proposals.filter((p) => p.status === "pending");
+  const revisionProposals = proposals.filter(
+    (p) => p.status === "revision_requested",
+  );
+  const pendingDrafts = drafts.filter((d) => d.status === "pending");
+  const editDrafts = drafts.filter((d) => d.status === "edit_requested");
 
   return (
     <section className="flex flex-col gap-10">
@@ -26,90 +39,143 @@ export default async function CurationQueuePage() {
           Curadoria
         </h1>
         <p className="text-[13px] mt-1" style={{ color: "var(--text-3)" }}>
-          {proposals.length} propostas · {drafts.length} rascunhos aguardando
-          revisão
+          {pendingProposals.length} propostas · {pendingDrafts.length} rascunhos
+          aguardando revisão
         </p>
       </div>
 
-      <div>
-        <h2
-          className="font-display font-semibold text-[18px] mb-4"
-          style={{ color: "var(--text)" }}
-        >
-          Propostas pendentes
-        </h2>
-        {proposals.length === 0 ? (
-          <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
-            Nenhuma proposta pendente.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {proposals.map((proposal) => (
-              <li
-                key={proposal.id}
-                className="rounded-lg gradient-border p-5 flex flex-col gap-3"
-                style={{ background: "var(--surface)" }}
-              >
-                <div>
-                  <h3
-                    className="font-display font-medium text-[16px]"
-                    style={{ color: "var(--text)" }}
-                  >
-                    {proposal.title}
-                  </h3>
-                  <p
-                    className="text-[13px] mt-1"
-                    style={{ color: "var(--text-2)" }}
-                  >
-                    {proposal.angle}
-                  </p>
-                </div>
-                <ProposalReviewActions id={proposal.id} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <Section title="Propostas pendentes" empty="Nenhuma proposta pendente.">
+        {pendingProposals.map((proposal) => (
+          <Card
+            key={proposal.id}
+            title={proposal.title}
+            subtitle={proposal.angle}
+            status={proposal.status}
+          >
+            <ProposalReviewActions id={proposal.id} />
+          </Card>
+        ))}
+      </Section>
 
-      <div>
-        <h2
-          className="font-display font-semibold text-[18px] mb-4"
-          style={{ color: "var(--text)" }}
-        >
-          Rascunhos pendentes
-        </h2>
-        {drafts.length === 0 ? (
-          <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
-            Nenhum rascunho pendente.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-4">
-            {drafts.map((draft) => (
-              <li
-                key={draft.id}
-                className="rounded-lg gradient-border p-5 flex flex-col gap-3"
-                style={{ background: "var(--surface)" }}
-              >
-                <div>
-                  <h3
-                    className="font-display font-medium text-[16px]"
-                    style={{ color: "var(--text)" }}
-                  >
-                    {draft.title}
-                  </h3>
-                  <p
-                    className="text-[12.5px] font-mono mt-1"
-                    style={{ color: "var(--text-3)" }}
-                  >
-                    /{draft.slug}
-                  </p>
-                </div>
-                <DraftReviewActions id={draft.id} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {revisionProposals.length > 0 ? (
+        <Section title="Propostas aguardando revisão" empty="">
+          {revisionProposals.map((proposal) => (
+            <Card
+              key={proposal.id}
+              title={proposal.title}
+              subtitle={proposal.angle}
+              status={proposal.status}
+              notes={proposal.revisionNotes}
+            />
+          ))}
+        </Section>
+      ) : null}
+
+      <Section title="Rascunhos pendentes" empty="Nenhum rascunho pendente.">
+        {pendingDrafts.map((draft) => (
+          <Card
+            key={draft.id}
+            title={draft.title}
+            subtitle={`/${draft.slug}`}
+            status={draft.status}
+          >
+            <DraftReviewActions id={draft.id} />
+          </Card>
+        ))}
+      </Section>
+
+      {editDrafts.length > 0 ? (
+        <Section title="Rascunhos aguardando edição" empty="">
+          {editDrafts.map((draft) => (
+            <Card
+              key={draft.id}
+              title={draft.title}
+              subtitle={`/${draft.slug}`}
+              status={draft.status}
+              notes={draft.editNotes}
+            />
+          ))}
+        </Section>
+      ) : null}
     </section>
+  );
+}
+
+function Section({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: React.ReactNode;
+}) {
+  const items = Array.isArray(children) ? children : [children];
+  const isEmpty = items.every((child) => !child);
+
+  return (
+    <div>
+      <h2
+        className="font-display font-semibold text-[18px] mb-4"
+        style={{ color: "var(--text)" }}
+      >
+        {title}
+      </h2>
+      {isEmpty && empty ? (
+        <p className="text-[13px]" style={{ color: "var(--text-3)" }}>
+          {empty}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-4">{children}</ul>
+      )}
+    </div>
+  );
+}
+
+function Card({
+  title,
+  subtitle,
+  status,
+  notes,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  status: ProposalStatus | DraftStatus;
+  notes?: string | null;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li
+      className="rounded-lg gradient-border p-5 flex flex-col gap-3"
+      style={{ background: "var(--surface)" }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3
+            className="font-display font-medium text-[16px]"
+            style={{ color: "var(--text)" }}
+          >
+            {title}
+          </h3>
+          <p
+            className="text-[13px] mt-1 font-mono"
+            style={{ color: "var(--text-2)" }}
+          >
+            {subtitle}
+          </p>
+        </div>
+        <CurationStatusBadge status={status} />
+      </div>
+      {notes ? (
+        <p
+          className="text-[12.5px] rounded-md p-2"
+          style={{ color: "var(--text-2)", background: "var(--bg-elev)" }}
+        >
+          {notes}
+        </p>
+      ) : null}
+      {children}
+    </li>
   );
 }
