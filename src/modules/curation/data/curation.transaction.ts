@@ -2,6 +2,11 @@ import { type Database, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
+  type DraftRepository,
+  InMemoryDraftRepository,
+  PostgresDraftRepository,
+} from "./draft.repository";
+import {
   InMemoryProposalRepository,
   PostgresProposalRepository,
   type ProposalRepository,
@@ -16,6 +21,7 @@ import {
 export interface CurationTransaction {
   readonly proposals: ProposalRepository;
   readonly rawItems: RawItemRepository;
+  readonly drafts: DraftRepository;
 }
 
 /** Runs `work` against repositories sharing a transaction (rollback on throw). */
@@ -38,6 +44,7 @@ export function withCurationTransaction<T>(
       work({
         proposals: new PostgresProposalRepository(tx as unknown as Database),
         rawItems: new PostgresRawItemRepository(tx as unknown as Database),
+        drafts: new PostgresDraftRepository(tx as unknown as Database),
       }),
     );
   }
@@ -45,5 +52,6 @@ export function withCurationTransaction<T>(
   return work({
     proposals: new InMemoryProposalRepository(db.proposals),
     rawItems: new InMemoryRawItemRepository(db.rawItems),
+    drafts: new InMemoryDraftRepository(db.drafts),
   });
 }

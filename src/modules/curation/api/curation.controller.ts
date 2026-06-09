@@ -4,6 +4,7 @@ import type { ProposalRepository } from "../data/proposal.repository";
 import type { RawItemRepository } from "../data/raw-item.repository";
 import { canonicalizeSourceUrl } from "../domain/canonicalize-source-url";
 import type {
+  CreateDraftInput,
   CreateProposalInput,
   CreateRawItemInput,
   Draft,
@@ -86,6 +87,35 @@ export async function submitProposal(
     }
     const proposal = await tx.proposals.create(input);
     return { ok: true, proposal };
+  });
+}
+
+/**
+ * Result of submitting an enriched Draft. `conflict` means the parent Proposal
+ * was not `approved` (already drafted / not found) — the §2.4 compare-and-set
+ * matched no row, so no Draft was created (G2/G3). Callers map it to HTTP 409.
+ */
+export type SubmitDraftResult =
+  | { readonly ok: true; readonly draft: Draft }
+  | { readonly ok: false; readonly reason: "conflict" };
+
+/**
+ * Submits a Draft (spec §5.2). The parent Proposal is atomically consumed
+ * (`approved → drafted`) inside the same transaction as the Draft insert: a
+ * non-approved proposal aborts with conflict and the transaction commits no
+ * Draft (G2/G3).
+ */
+export async function submitDraft(
+  runTransaction: CurationTransactionRunner,
+  input: CreateDraftInput,
+): Promise<SubmitDraftResult> {
+  return runTransaction(async (tx) => {
+    const consumed = await tx.proposals.markDrafted(input.proposalId);
+    if (!consumed) {
+      return { ok: false, reason: "conflict" };
+    }
+    const draft = await tx.drafts.create(input);
+    return { ok: true, draft };
   });
 }
 
