@@ -59,9 +59,14 @@ describe("Dado o canonicalizeSourceUrl", () => {
   });
 
   it("Deve remover a query inteira e o '?' quando só há params de tracking", () => {
-    expect(
-      canonicalizeSourceUrl("https://example.com/a?utm_source=x&gclid=z"),
-    ).toBe("https://example.com/a");
+    // Arrange
+    const input = "https://example.com/a?utm_source=x&gclid=z";
+
+    // Act
+    const result = canonicalizeSourceUrl(input);
+
+    // Assert
+    expect(result).toBe("https://example.com/a");
   });
 
   it("Deve produzir a mesma chave para variações equivalentes (determinismo)", () => {
