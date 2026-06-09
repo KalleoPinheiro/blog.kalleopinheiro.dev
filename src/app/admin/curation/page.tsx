@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
 import { DraftReviewActions } from "@/components/admin/DraftReviewActions";
 import { ProposalReviewActions } from "@/components/admin/ProposalReviewActions";
@@ -48,6 +49,7 @@ export default async function CurationQueuePage() {
         {pendingProposals.map((proposal) => (
           <Card
             key={proposal.id}
+            href={`/admin/curation/proposals/${proposal.id}`}
             title={proposal.title}
             subtitle={proposal.angle}
             status={proposal.status}
@@ -62,6 +64,7 @@ export default async function CurationQueuePage() {
           {revisionProposals.map((proposal) => (
             <Card
               key={proposal.id}
+              href={`/admin/curation/proposals/${proposal.id}`}
               title={proposal.title}
               subtitle={proposal.angle}
               status={proposal.status}
@@ -75,6 +78,7 @@ export default async function CurationQueuePage() {
         {pendingDrafts.map((draft) => (
           <Card
             key={draft.id}
+            href={`/admin/curation/drafts/${draft.id}`}
             title={draft.title}
             subtitle={`/${draft.slug}`}
             status={draft.status}
@@ -89,6 +93,7 @@ export default async function CurationQueuePage() {
           {editDrafts.map((draft) => (
             <Card
               key={draft.id}
+              href={`/admin/curation/drafts/${draft.id}`}
               title={draft.title}
               subtitle={`/${draft.slug}`}
               status={draft.status}
@@ -133,12 +138,14 @@ function Section({
 }
 
 function Card({
+  href,
   title,
   subtitle,
   status,
   notes,
   children,
 }: {
+  href: string;
   title: string;
   subtitle: string;
   status: ProposalStatus | DraftStatus;
@@ -152,12 +159,13 @@ function Card({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3
-            className="font-display font-medium text-[16px]"
+          <Link
+            href={href}
+            className="font-display font-medium text-[16px] hover:underline"
             style={{ color: "var(--text)" }}
           >
             {title}
-          </h3>
+          </Link>
           <p
             className="text-[13px] mt-1 font-mono"
             style={{ color: "var(--text-2)" }}
