@@ -59,4 +59,39 @@ describe("Dado o computeRequestFingerprint", () => {
     // Assert
     expect(result).not.toBe(computeRequestFingerprint(base));
   });
+
+  it("Deve serializar payloads de array de forma determinística", () => {
+    // Arrange
+    const input = { ...base, payload: ["b", "a", { z: 1, a: 2 }] };
+
+    // Act + Assert
+    expect(computeRequestFingerprint(input)).toBe(
+      computeRequestFingerprint(input),
+    );
+  });
+
+  it("Deve ignorar chaves com valor undefined e tolerar payload undefined", () => {
+    // Arrange: { a: 1, b: undefined } deve hashear igual a { a: 1 }
+    const withUndefined = { ...base, payload: { a: 1, b: undefined } };
+    const withoutUndefined = { ...base, payload: { a: 1 } };
+
+    // Act + Assert
+    expect(computeRequestFingerprint(withUndefined)).toBe(
+      computeRequestFingerprint(withoutUndefined),
+    );
+    expect(computeRequestFingerprint({ ...base, payload: undefined })).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+  });
+
+  it("Deve ordenar chaves nos dois sentidos (comparador estável)", () => {
+    // Arrange: ordens opostas das mesmas chaves devem colidir
+    const ascending = { ...base, payload: { a: 1, b: 2, c: 3 } };
+    const descending = { ...base, payload: { c: 3, b: 2, a: 1 } };
+
+    // Act + Assert
+    expect(computeRequestFingerprint(ascending)).toBe(
+      computeRequestFingerprint(descending),
+    );
+  });
 });
