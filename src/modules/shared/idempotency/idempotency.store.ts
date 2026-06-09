@@ -1,0 +1,139 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { type Database, getDb } from "@/modules/shared/database/client";
+import { resolveDbMode } from "@/modules/shared/database/db-mode";
+import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import {
+  type IdempotencyKeyRow,
+  idempotencyKeys,
+} from "@/modules/shared/database/schema/idempotency-keys";
+import type { IdempotencyRecord, StoredResponse } from "./idempotency.types";
+
+/**
+ * Persistence port for the idempotency ledger. The contract is built around an
+ * **atomic reservation** so check-then-act races can't double-apply a side
+ * effect: `reserve` claims the key for exactly one caller; `finalize` records
+ * the response for a claimed key; `release` drops a still-pending claim so a
+ * failed operation stays retryable.
+ */
+export interface IdempotencyStore {
+  /**
+   * Atomically claims `key`. Returns `undefined` when the caller won the claim
+   * (the key was absent and is now reserved), or the existing record when the
+   * key was already present — so only the first caller proceeds to run the
+   * handler.
+   */
+  reserve(
+    key: string,
+    fingerprint: string,
+  ): Promise<IdempotencyRecord | undefined>;
+  /** Records the response for a previously reserved key. */
+  finalize(key: string, response: StoredResponse): Promise<void>;
+  /** Drops a still-pending (un-finalized) reservation so it can be retried. */
+  release(key: string): Promise<void>;
+  find(key: string): Promise<IdempotencyRecord | undefined>;
+}
+
+/** In-memory adapter (explicit test mode only). */
+export class InMemoryIdempotencyStore implements IdempotencyStore {
+  constructor(private readonly store: Map<string, IdempotencyRecord>) {}
+
+  async reserve(
+    key: string,
+    fingerprint: string,
+  ): Promise<IdempotencyRecord | undefined> {
+    const existing = this.store.get(key);
+    if (existing) {
+      return existing;
+    }
+    this.store.set(key, { key, fingerprint });
+    return undefined;
+  }
+
+  async finalize(key: string, response: StoredResponse): Promise<void> {
+    const existing = this.store.get(key);
+    if (existing) {
+      this.store.set(key, { ...existing, response });
+    }
+  }
+
+  async release(key: string): Promise<void> {
+    if (!this.store.get(key)?.response) {
+      this.store.delete(key);
+    }
+  }
+
+  async find(key: string): Promise<IdempotencyRecord | undefined> {
+    return this.store.get(key);
+  }
+}
+
+/** Maps a persisted row to the domain record (pending until finalized). */
+export function toIdempotencyRecord(row: IdempotencyKeyRow): IdempotencyRecord {
+  return {
+    key: row.key,
+    fingerprint: row.fingerprint,
+    response:
+      row.responseStatus === null
+        ? undefined
+        : { status: row.responseStatus, body: row.responseBody },
+  };
+}
+
+/** Postgres adapter backed by Drizzle. */
+export class PostgresIdempotencyStore implements IdempotencyStore {
+  constructor(private readonly db: Database) {}
+
+  async reserve(
+    key: string,
+    fingerprint: string,
+  ): Promise<IdempotencyRecord | undefined> {
+    // Atomic claim: INSERT ... ON CONFLICT DO NOTHING RETURNING. A returned row
+    // means we won the claim; an empty result means the key already existed.
+    const inserted = await this.db
+      .insert(idempotencyKeys)
+      .values({ key, fingerprint })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted[0]) {
+      return undefined;
+    }
+    return this.find(key);
+  }
+
+  async finalize(key: string, response: StoredResponse): Promise<void> {
+    await this.db
+      .update(idempotencyKeys)
+      .set({ responseStatus: response.status, responseBody: response.body })
+      .where(eq(idempotencyKeys.key, key));
+  }
+
+  async release(key: string): Promise<void> {
+    await this.db
+      .delete(idempotencyKeys)
+      .where(
+        and(
+          eq(idempotencyKeys.key, key),
+          isNull(idempotencyKeys.responseStatus),
+        ),
+      );
+  }
+
+  async find(key: string): Promise<IdempotencyRecord | undefined> {
+    const rows = await this.db
+      .select()
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.key, key));
+    return rows[0] ? toIdempotencyRecord(rows[0]) : undefined;
+  }
+}
+
+/**
+ * Returns the idempotency store for the active persistence mode (no silent
+ * fallback): Postgres when configured, in-memory only in explicit test mode.
+ */
+export function getIdempotencyStore(): IdempotencyStore {
+  if (resolveDbMode() === "postgres") {
+    return new PostgresIdempotencyStore(getDb());
+  }
+  return new InMemoryIdempotencyStore(getDatabase().idempotencyKeys);
+}

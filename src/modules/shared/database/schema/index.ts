@@ -5,6 +5,7 @@
  * push-subscriptions) follow in later PRs. See persistence.md.
  */
 export * from "./drafts";
+export * from "./idempotency-keys";
 export * from "./posts";
 export * from "./proposals";
 export * from "./push-subscriptions";
