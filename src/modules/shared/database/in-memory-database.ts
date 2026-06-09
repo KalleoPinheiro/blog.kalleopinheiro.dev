@@ -6,6 +6,7 @@ import type {
   RawItem,
 } from "@/modules/curation/domain/curation.types";
 import type { Post } from "@/modules/posts/domain/post.types";
+import type { IdempotencyRecord } from "@/modules/shared/idempotency/idempotency.types";
 import { seedDatabase } from "./seed";
 
 /**
@@ -20,6 +21,7 @@ export interface InMemoryDatabase {
   proposals: Map<string, Proposal>;
   drafts: Map<string, Draft>;
   pushSubscriptions: Map<string, PushSubscription>;
+  idempotencyKeys: Map<string, IdempotencyRecord>;
 }
 
 let database: InMemoryDatabase | undefined;
@@ -34,6 +36,7 @@ export function getDatabase(): InMemoryDatabase {
       proposals: new Map(),
       drafts: new Map(),
       pushSubscriptions: new Map(),
+      idempotencyKeys: new Map(),
     };
     seedDatabase(database);
   }
