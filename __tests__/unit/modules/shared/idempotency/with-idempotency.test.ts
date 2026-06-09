@@ -1,10 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { InMemoryIdempotencyStore } from "@/modules/shared/idempotency/idempotency.store";
+import {
+  type IdempotencyStore,
+  InMemoryIdempotencyStore,
+} from "@/modules/shared/idempotency/idempotency.store";
 import type { IdempotencyRecord } from "@/modules/shared/idempotency/idempotency.types";
 import { withIdempotency } from "@/modules/shared/idempotency/with-idempotency";
 
 const KEY = "11111111-1111-1111-1111-111111111111";
 const FINGERPRINT = "abc123";
+
+/** Mock store with a won claim by default; override per test. */
+function mockStore(
+  overrides: Partial<IdempotencyStore> = {},
+): IdempotencyStore {
+  return {
+    reserve: vi.fn().mockResolvedValue(undefined),
+    finalize: vi.fn().mockResolvedValue(undefined),
+    release: vi.fn().mockResolvedValue(undefined),
+    find: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
+const noSleep = async (): Promise<void> => {};
 
 describe("Dado o withIdempotency", () => {
   let store: InMemoryIdempotencyStore;
@@ -94,6 +112,52 @@ describe("Dado o withIdempotency", () => {
       withIdempotency(KEY, FINGERPRINT, handler, store),
     ).rejects.toThrow("boom");
     expect(records.has(KEY)).toBe(false);
+  });
+
+  it("Deve repetir o finalize sem liberar a reserva quando há falha transitória", async () => {
+    // Arrange: finalize falha uma vez e depois sucede
+    const finalize = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("db blip"))
+      .mockResolvedValueOnce(undefined);
+    const release = vi.fn();
+    const store = mockStore({ finalize, release });
+    const handler = vi
+      .fn()
+      .mockResolvedValue({ status: 201, body: { id: "1" } });
+
+    // Act
+    const outcome = await withIdempotency(KEY, FINGERPRINT, handler, store, {
+      sleep: noSleep,
+    });
+
+    // Assert: handler roda uma vez, finalize repete, reserva NÃO é liberada
+    expect(handler).toHaveBeenCalledOnce();
+    expect(finalize).toHaveBeenCalledTimes(2);
+    expect(release).not.toHaveBeenCalled();
+    expect(outcome).toEqual({
+      kind: "executed",
+      status: 201,
+      body: { id: "1" },
+    });
+  });
+
+  it("Deve propagar o erro sem liberar quando o finalize esgota as tentativas", async () => {
+    // Arrange: finalize sempre falha
+    const finalize = vi.fn().mockRejectedValue(new Error("db down"));
+    const release = vi.fn();
+    const store = mockStore({ finalize, release });
+    const handler = vi.fn().mockResolvedValue({ status: 201, body: {} });
+
+    // Act + Assert
+    await expect(
+      withIdempotency(KEY, FINGERPRINT, handler, store, {
+        attempts: 2,
+        sleep: noSleep,
+      }),
+    ).rejects.toThrow("db down");
+    expect(finalize).toHaveBeenCalledTimes(2);
+    expect(release).not.toHaveBeenCalled();
   });
 
   it("Deve executar o handler exatamente uma vez sob chamadas concorrentes", async () => {
