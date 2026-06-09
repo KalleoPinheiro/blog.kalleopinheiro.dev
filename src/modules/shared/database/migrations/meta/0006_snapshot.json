@@ -1,5 +1,5 @@
 {
-  "id": "cc1bacc7-d219-441d-bc78-332fef16b9d2",
+  "id": "de23c0c8-6848-4ec8-88e2-c308929c5eb1",
   "prevId": "f21a05d8-40b7-449e-94f5-a5fb1b0475e1",
   "version": "7",
   "dialect": "postgresql",
@@ -157,13 +157,13 @@
           "name": "response_status",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "response_body": {
           "name": "response_body",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

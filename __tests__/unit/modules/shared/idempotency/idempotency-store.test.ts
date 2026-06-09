@@ -3,16 +3,7 @@ import { InMemoryIdempotencyStore } from "@/modules/shared/idempotency/idempoten
 import type { IdempotencyRecord } from "@/modules/shared/idempotency/idempotency.types";
 
 const KEY = "22222222-2222-2222-2222-222222222222";
-
-function record(overrides: Partial<IdempotencyRecord> = {}): IdempotencyRecord {
-  return {
-    key: KEY,
-    fingerprint: "fp",
-    status: 201,
-    body: { id: "1" },
-    ...overrides,
-  };
-}
+const FINGERPRINT = "fp";
 
 describe("Dado o InMemoryIdempotencyStore", () => {
   let records: Map<string, IdempotencyRecord>;
@@ -23,35 +14,63 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     store = new InMemoryIdempotencyStore(records);
   });
 
-  it("Deve retornar undefined para uma chave desconhecida", async () => {
+  it("Deve reservar a chave e retornar undefined quando ela está ausente", async () => {
     // Act
-    const found = await store.find(KEY);
+    const existing = await store.reserve(KEY, FINGERPRINT);
 
     // Assert
-    expect(found).toBeUndefined();
+    expect(existing).toBeUndefined();
+    expect(records.get(KEY)).toEqual({ key: KEY, fingerprint: FINGERPRINT });
   });
 
-  it("Deve persistir e recuperar um registro", async () => {
+  it("Deve retornar o registro existente em uma segunda reserva (claim perdido)", async () => {
     // Arrange
-    const entry = record();
+    await store.reserve(KEY, FINGERPRINT);
 
     // Act
-    await store.save(entry);
-    const found = await store.find(KEY);
+    const existing = await store.reserve(KEY, "outro");
 
-    // Assert
-    expect(found).toEqual(entry);
+    // Assert: a reserva original vence; o fingerprint não é sobrescrito
+    expect(existing).toEqual({ key: KEY, fingerprint: FINGERPRINT });
   });
 
-  it("Deve preservar o primeiro registro (insert-once) em chamadas repetidas", async () => {
+  it("Deve gravar a resposta ao finalizar uma reserva", async () => {
     // Arrange
-    await store.save(record({ status: 201 }));
+    await store.reserve(KEY, FINGERPRINT);
 
     // Act
-    await store.save(record({ status: 500, body: { error: "late" } }));
-    const found = await store.find(KEY);
+    await store.finalize(KEY, { status: 201, body: { id: "1" } });
 
     // Assert
-    expect(found?.status).toBe(201);
+    expect(await store.find(KEY)).toEqual({
+      key: KEY,
+      fingerprint: FINGERPRINT,
+      response: { status: 201, body: { id: "1" } },
+    });
+  });
+
+  it("Deve remover uma reserva pendente ao liberar (release)", async () => {
+    // Arrange
+    await store.reserve(KEY, FINGERPRINT);
+
+    // Act
+    await store.release(KEY);
+
+    // Assert
+    expect(await store.find(KEY)).toBeUndefined();
+  });
+
+  it("Deve preservar uma reserva já finalizada ao liberar", async () => {
+    // Arrange
+    await store.reserve(KEY, FINGERPRINT);
+    await store.finalize(KEY, { status: 201, body: { id: "1" } });
+
+    // Act
+    await store.release(KEY);
+
+    // Assert
+    expect(await store.find(KEY)).toMatchObject({
+      response: { status: 201 },
+    });
   });
 });

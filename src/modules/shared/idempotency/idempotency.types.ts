@@ -4,8 +4,13 @@ export interface StoredResponse {
   readonly body: unknown;
 }
 
-/** A persisted idempotency ledger entry (spec §5.2): key + fingerprint + response. */
-export interface IdempotencyRecord extends StoredResponse {
+/**
+ * A row in the idempotency ledger (spec §5.2). A freshly **reserved** record has
+ * no `response` yet (the handler is still in flight); once **finalized** the
+ * `response` holds the original status + body to replay.
+ */
+export interface IdempotencyRecord {
   readonly key: string;
   readonly fingerprint: string;
+  readonly response?: StoredResponse;
 }
