@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
+import { Field } from "@/components/admin/DetailField";
 import { DraftReviewActions } from "@/components/admin/DraftReviewActions";
 import { getDraft } from "@/modules/curation/api/curation.controller";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
@@ -81,27 +82,5 @@ export default async function DraftDetailPage({
 
       {draft.status === "pending" ? <DraftReviewActions id={draft.id} /> : null}
     </section>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <h2
-        className="text-[12px] font-mono uppercase tracking-wider mb-1"
-        style={{ color: "var(--text-3)" }}
-      >
-        {label}
-      </h2>
-      <p className="text-[14px]" style={{ color: "var(--text)" }}>
-        {children}
-      </p>
-    </div>
   );
 }

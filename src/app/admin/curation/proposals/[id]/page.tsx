@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
+import { Field } from "@/components/admin/DetailField";
 import { ProposalReviewActions } from "@/components/admin/ProposalReviewActions";
 import { getProposal } from "@/modules/curation/api/curation.controller";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
@@ -56,8 +57,8 @@ export default async function ProposalDetailPage({
           className="list-decimal pl-5 flex flex-col gap-1 text-[14px]"
           style={{ color: "var(--text)" }}
         >
-          {proposal.outline.map((item) => (
-            <li key={item}>{item}</li>
+          {proposal.outline.map((item, index) => (
+            <li key={`${index}-${item}`}>{item}</li>
           ))}
         </ol>
       </div>
@@ -70,27 +71,5 @@ export default async function ProposalDetailPage({
         <ProposalReviewActions id={proposal.id} />
       ) : null}
     </section>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <h2
-        className="text-[12px] font-mono uppercase tracking-wider mb-1"
-        style={{ color: "var(--text-3)" }}
-      >
-        {label}
-      </h2>
-      <p className="text-[14px]" style={{ color: "var(--text)" }}>
-        {children}
-      </p>
-    </div>
   );
 }
