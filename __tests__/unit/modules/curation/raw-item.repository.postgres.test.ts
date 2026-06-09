@@ -48,12 +48,22 @@ interface Calls {
   fromTable?: unknown;
   insertTable?: unknown;
   insertValues?: Record<string, unknown>;
+  onConflictTarget?: unknown;
   updateTable?: unknown;
   setValue?: Record<string, unknown>;
 }
 
-function spyDb(rows: RawItemRow[]): { db: Database; calls: Calls } {
+function spyDb(rows: RawItemRow[]): {
+  db: Database;
+  calls: Calls;
+  onConflictDoNothing: ReturnType<typeof vi.fn>;
+} {
   const calls: Calls = {};
+  // Spy so the ingest tests can assert the UPSERT branch was actually taken.
+  const onConflictDoNothing = vi.fn((target?: unknown) => {
+    calls.onConflictTarget = target;
+    return { returning: () => Promise.resolve(rows) };
+  });
   const db = {
     select: () => ({
       from: (table: unknown) => {
@@ -70,7 +80,10 @@ function spyDb(rows: RawItemRow[]): { db: Database; calls: Calls } {
       return {
         values: (values: Record<string, unknown>) => {
           calls.insertValues = values;
-          return { returning: () => Promise.resolve(rows) };
+          return {
+            returning: () => Promise.resolve(rows),
+            onConflictDoNothing,
+          };
         },
       };
     },
@@ -84,7 +97,7 @@ function spyDb(rows: RawItemRow[]): { db: Database; calls: Calls } {
       };
     },
   } as unknown as Database;
-  return { db, calls };
+  return { db, calls, onConflictDoNothing };
 }
 
 afterEach(() => {
@@ -121,6 +134,24 @@ describe("Dado o PostgresRawItemRepository", () => {
     await new PostgresRawItemRepository(db).create(input);
     expect(calls.insertTable).toBe(rawItems);
     expect(calls.insertValues?.publishedAt).toBeInstanceOf(Date);
+  });
+
+  it("Deve fazer UPSERT (onConflictDoNothing) no sourceUrl e mapear o item no ingest", async () => {
+    const { db, calls, onConflictDoNothing } = spyDb([row]);
+    const created = await new PostgresRawItemRepository(db).ingest(input);
+    expect(calls.insertTable).toBe(rawItems);
+    expect(calls.insertValues?.publishedAt).toBeInstanceOf(Date);
+    expect(onConflictDoNothing).toHaveBeenCalled();
+    expect(calls.onConflictTarget).toEqual({ target: rawItems.sourceUrl });
+    expect(created?.id).toBe(row.id);
+  });
+
+  it("Deve retornar undefined no ingest quando há conflito (0 linhas)", async () => {
+    const { db, onConflictDoNothing } = spyDb([]);
+    expect(
+      await new PostgresRawItemRepository(db).ingest(input),
+    ).toBeUndefined();
+    expect(onConflictDoNothing).toHaveBeenCalled();
   });
 
   it("Deve buscar por id filtrando raw_items.id", async () => {

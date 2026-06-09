@@ -1,5 +1,13 @@
 import type { z } from "zod";
-import type { ApiError } from "../domain/post.types";
+
+/** Structured error envelope returned across API layers. */
+export interface ApiError {
+  readonly message: string;
+  readonly issues?: ReadonlyArray<{
+    readonly path: string;
+    readonly message: string;
+  }>;
+}
 
 /** Serialises a successful payload into a JSON Response with the given status. */
 export function jsonOk<TData>(data: TData, status = 200): Response {
@@ -16,7 +24,7 @@ export function jsonError(
   return Response.json({ success: false, error }, { status });
 }
 
-/** Maps a ZodError into the module's structured ApiError shape. */
+/** Maps a ZodError into the structured ApiError shape. */
 export function formatZodError(error: z.ZodError): ApiError {
   return {
     message: "Validation failed",

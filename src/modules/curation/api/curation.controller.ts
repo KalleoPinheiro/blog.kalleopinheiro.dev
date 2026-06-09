@@ -1,10 +1,14 @@
 import type { DraftRepository } from "../data/draft.repository";
 import type { ProposalRepository } from "../data/proposal.repository";
+import type { RawItemRepository } from "../data/raw-item.repository";
+import { canonicalizeSourceUrl } from "../domain/canonicalize-source-url";
 import type {
+  CreateRawItemInput,
   Draft,
   DraftStatus,
   Proposal,
   ProposalStatus,
+  RawItem,
 } from "../domain/curation.types";
 
 /**
@@ -18,6 +22,37 @@ export type TransitionResult<T> =
 
 function toTransitionResult<T>(entity: T | undefined): TransitionResult<T> {
   return entity ? { ok: true, entity } : { ok: false, reason: "conflict" };
+}
+
+// --- RawItems (Ingest routine) --------------------------------------------
+
+/**
+ * Result of ingesting a RawItem. `created: undefined` is the dedup no-op (the
+ * canonical sourceUrl was already ingested); `invalid_url` means the URL could
+ * not be canonicalized (unsupported scheme / malformed). Callers map these to
+ * 201, 200, and 400 respectively.
+ */
+export type IngestResult =
+  | { readonly ok: true; readonly created: RawItem | undefined }
+  | { readonly ok: false; readonly reason: "invalid_url" };
+
+/**
+ * Canonicalizes the source URL (spec §1.1) and ingests the item with dedup.
+ * Canonicalization is the URL validation boundary: a throw becomes `invalid_url`
+ * rather than a 500.
+ */
+export async function ingestRawItem(
+  repository: RawItemRepository,
+  input: CreateRawItemInput,
+): Promise<IngestResult> {
+  let sourceUrl: string;
+  try {
+    sourceUrl = canonicalizeSourceUrl(input.sourceUrl);
+  } catch {
+    return { ok: false, reason: "invalid_url" };
+  }
+  const created = await repository.ingest({ ...input, sourceUrl });
+  return { ok: true, created };
 }
 
 // --- Proposals (admin review queue) ---------------------------------------

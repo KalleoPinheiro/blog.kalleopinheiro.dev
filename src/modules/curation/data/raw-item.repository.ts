@@ -22,6 +22,13 @@ import {
  */
 export interface RawItemRepository {
   create(input: CreateRawItemInput): Promise<RawItem>;
+  /**
+   * Ingest dedup (spec §1.1, G4): UPSERT on the unique (canonical) `sourceUrl`
+   * with `ON CONFLICT DO NOTHING`. Resolves to the created item, or `undefined`
+   * when the URL was already ingested — a no-op that never resurrects
+   * `discarded`/`ideated` items.
+   */
+  ingest(input: CreateRawItemInput): Promise<RawItem | undefined>;
   findById(id: string): Promise<RawItem | undefined>;
   findAll(): Promise<RawItem[]>;
   queue(id: string): Promise<RawItem | undefined>;
@@ -51,6 +58,16 @@ export class InMemoryRawItemRepository implements RawItemRepository {
     };
     this.store.set(item.id, item);
     return item;
+  }
+
+  async ingest(input: CreateRawItemInput): Promise<RawItem | undefined> {
+    // ON CONFLICT DO NOTHING: a known sourceUrl re-ingest is a no-op.
+    for (const existing of this.store.values()) {
+      if (existing.sourceUrl === input.sourceUrl) {
+        return undefined;
+      }
+    }
+    return this.create(input);
   }
 
   async findById(id: string): Promise<RawItem | undefined> {
@@ -101,6 +118,18 @@ export class InMemoryRawItemRepository implements RawItemRepository {
   }
 }
 
+/** Maps an ingest payload to the row shape (publishedAt ISO → Date, null-safe). */
+function toRawItemInsertValues(input: CreateRawItemInput) {
+  return {
+    sourceType: input.sourceType,
+    sourceUrl: input.sourceUrl,
+    title: input.title,
+    summary: input.summary,
+    publishedAt: input.publishedAt ? new Date(input.publishedAt) : null,
+    tags: input.tags,
+  };
+}
+
 /** Maps a persisted row to the domain entity (timestamps → ISO, null-safe). */
 export function toRawItemEntity(row: RawItemRow): RawItem {
   return {
@@ -124,16 +153,20 @@ export class PostgresRawItemRepository implements RawItemRepository {
   async create(input: CreateRawItemInput): Promise<RawItem> {
     const rows = await this.db
       .insert(rawItems)
-      .values({
-        sourceType: input.sourceType,
-        sourceUrl: input.sourceUrl,
-        title: input.title,
-        summary: input.summary,
-        publishedAt: input.publishedAt ? new Date(input.publishedAt) : null,
-        tags: input.tags,
-      })
+      .values(toRawItemInsertValues(input))
       .returning();
     return toRawItemEntity(rows[0]);
+  }
+
+  async ingest(input: CreateRawItemInput): Promise<RawItem | undefined> {
+    const rows = await this.db
+      .insert(rawItems)
+      .values(toRawItemInsertValues(input))
+      // Scope the no-op to the sourceUrl unique key (the dedup target), not any
+      // future unique constraint on the table.
+      .onConflictDoNothing({ target: rawItems.sourceUrl })
+      .returning();
+    return rows[0] ? toRawItemEntity(rows[0]) : undefined;
   }
 
   async findById(id: string): Promise<RawItem | undefined> {
