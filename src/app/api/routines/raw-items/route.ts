@@ -1,6 +1,7 @@
 import { requireBearerToken } from "@/modules/auth/services/routine-auth";
 import { ingestRawItem } from "@/modules/curation/api/curation.controller";
 import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
+import { canonicalizeSourceUrl } from "@/modules/curation/domain/canonicalize-source-url";
 import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
 import {
   jsonError,
@@ -14,6 +15,21 @@ export const dynamic = "force-dynamic";
 
 const ROUTE = "/api/routines/raw-items";
 const AUTH_SCOPE = "routine";
+
+/**
+ * Best-effort canonical URL for the idempotency fingerprint, so cosmetically
+ * different but semantically identical requests (tracking params, case,
+ * fragment) hash the same and a legit retry replays instead of conflicting. An
+ * unparseable URL falls back to the raw value — the handler still rejects it
+ * with 400 via the controller's canonicalization.
+ */
+function canonicalUrlOrRaw(raw: string): string {
+  try {
+    return canonicalizeSourceUrl(raw);
+  } catch {
+    return raw;
+  }
+}
 
 /**
  * Ingest routine endpoint (spec §5.2). Bearer-authenticated, idempotent per
@@ -39,10 +55,15 @@ export async function POST(request: Request): Promise<Response> {
     return zodErrorResponse(parsed.error);
   }
 
+  // Fingerprint over the canonical URL so the idempotency key matches the dedup
+  // key — equivalent requests don't false-conflict on cosmetic URL differences.
   const fingerprint = computeRequestFingerprint({
     method: "POST",
     route: ROUTE,
-    payload: parsed.data,
+    payload: {
+      ...parsed.data,
+      sourceUrl: canonicalUrlOrRaw(parsed.data.sourceUrl),
+    },
     authScope: AUTH_SCOPE,
   });
 

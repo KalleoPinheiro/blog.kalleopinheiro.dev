@@ -130,6 +130,26 @@ describe("Dado o POST /api/routines/raw-items", () => {
     expect(getDatabase().rawItems.size).toBe(1);
   });
 
+  it("Deve repetir (não 409) quando a mesma chave traz um sourceUrl canonicamente igual", async () => {
+    // Arrange: primeira ingestão
+    const created = await (await POST(authed())).json();
+
+    // Act: mesma chave, sourceUrl só com diferenças cosméticas (tracking/case)
+    const response = await POST(
+      authed({
+        body: {
+          ...validBody,
+          sourceUrl: "https://Example.com/article?utm_source=news",
+        },
+      }),
+    );
+    const json = await response.json();
+
+    // Assert: o fingerprint canônico bate → replay da resposta original
+    expect(response.status).toBe(201);
+    expect(json.data.id).toBe(created.data.id);
+  });
+
   it("Deve responder 409 quando a mesma chave traz um payload diferente", async () => {
     // Arrange
     await POST(authed());

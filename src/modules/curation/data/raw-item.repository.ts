@@ -162,7 +162,9 @@ export class PostgresRawItemRepository implements RawItemRepository {
     const rows = await this.db
       .insert(rawItems)
       .values(toRawItemInsertValues(input))
-      .onConflictDoNothing()
+      // Scope the no-op to the sourceUrl unique key (the dedup target), not any
+      // future unique constraint on the table.
+      .onConflictDoNothing({ target: rawItems.sourceUrl })
       .returning();
     return rows[0] ? toRawItemEntity(rows[0]) : undefined;
   }
