@@ -22,4 +22,19 @@ describe("Dado o CurationStatusBadge", () => {
     render(<CurationStatusBadge status="published" />);
     expect(screen.getByText("publicado")).toBeInTheDocument();
   });
+
+  it("Deve exibir o rótulo para approved", () => {
+    render(<CurationStatusBadge status="approved" />);
+    expect(screen.getByText("aprovado")).toBeInTheDocument();
+  });
+
+  it("Deve exibir o rótulo para rejected", () => {
+    render(<CurationStatusBadge status="rejected" />);
+    expect(screen.getByText("rejeitado")).toBeInTheDocument();
+  });
+
+  it("Deve exibir o rótulo para drafted", () => {
+    render(<CurationStatusBadge status="drafted" />);
+    expect(screen.getByText("rascunhado")).toBeInTheDocument();
+  });
 });
