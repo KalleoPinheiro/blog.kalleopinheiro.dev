@@ -1,8 +1,10 @@
+import type { CurationTransactionRunner } from "../data/curation.transaction";
 import type { DraftRepository } from "../data/draft.repository";
 import type { ProposalRepository } from "../data/proposal.repository";
 import type { RawItemRepository } from "../data/raw-item.repository";
 import { canonicalizeSourceUrl } from "../domain/canonicalize-source-url";
 import type {
+  CreateProposalInput,
   CreateRawItemInput,
   Draft,
   DraftStatus,
@@ -53,6 +55,38 @@ export async function ingestRawItem(
   }
   const created = await repository.ingest({ ...input, sourceUrl });
   return { ok: true, created };
+}
+
+/**
+ * Result of submitting an ideation Proposal. `conflict` means the source RawItem
+ * was not `queued` (already consumed / not found) — the §2.4 compare-and-set
+ * matched no row, so no Proposal was created (G2). Callers map it to HTTP 409.
+ */
+export type SubmitProposalResult =
+  | { readonly ok: true; readonly proposal: Proposal }
+  | { readonly ok: false; readonly reason: "conflict" };
+
+/**
+ * Submits a Proposal (spec §5.2). When it originates from a RawItem
+ * (`rawItemId`), that item is atomically consumed (`queued → ideated`) inside
+ * the same transaction as the Proposal insert: a non-queued item aborts with
+ * conflict and the transaction commits no Proposal (G2). A null `rawItemId`
+ * (manual origin) just creates the Proposal.
+ */
+export async function submitProposal(
+  runTransaction: CurationTransactionRunner,
+  input: CreateProposalInput,
+): Promise<SubmitProposalResult> {
+  return runTransaction(async (tx) => {
+    if (input.rawItemId !== null) {
+      const consumed = await tx.rawItems.ideate(input.rawItemId);
+      if (!consumed) {
+        return { ok: false, reason: "conflict" };
+      }
+    }
+    const proposal = await tx.proposals.create(input);
+    return { ok: true, proposal };
+  });
 }
 
 // --- Proposals (admin review queue) ---------------------------------------

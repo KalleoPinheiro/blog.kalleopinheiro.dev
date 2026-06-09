@@ -10,7 +10,9 @@ import {
   rejectProposal,
   requestDraftEdit,
   requestProposalRevision,
+  submitProposal,
 } from "@/modules/curation/api/curation.controller";
+import type { CurationTransaction } from "@/modules/curation/data/curation.transaction";
 import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
 import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
 import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
@@ -266,5 +268,88 @@ describe("Dado o ingestRawItem", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "invalid_url" });
+  });
+});
+
+describe("Dado o submitProposal (consumo G2)", () => {
+  let rawItems: InMemoryRawItemRepository;
+  let proposals: InMemoryProposalRepository;
+  let rawStore: Map<string, RawItem>;
+  let proposalStore: Map<string, Proposal>;
+  let runTransaction: <T>(
+    work: (tx: CurationTransaction) => Promise<T>,
+  ) => Promise<T>;
+
+  beforeEach(() => {
+    rawStore = new Map();
+    proposalStore = new Map();
+    rawItems = new InMemoryRawItemRepository(rawStore);
+    proposals = new InMemoryProposalRepository(proposalStore);
+    const tx: CurationTransaction = { rawItems, proposals };
+    runTransaction = (work) => work(tx);
+  });
+
+  async function seedQueuedRawItem(): Promise<string> {
+    const item = await rawItems.create({
+      sourceType: "rss",
+      sourceUrl: "https://example.com/a",
+      title: "Origem",
+      summary: null,
+      publishedAt: null,
+      tags: ["react"],
+    });
+    await rawItems.queue(item.id);
+    return item.id;
+  }
+
+  it("Deve consumir o RawItem (queued→ideated) e criar a proposta", async () => {
+    // Arrange
+    const rawItemId = await seedQueuedRawItem();
+
+    // Act
+    const result = await submitProposal(runTransaction, {
+      ...proposalInput,
+      rawItemId,
+    });
+
+    // Assert
+    expect(result.ok).toBe(true);
+    expect(rawStore.get(rawItemId)?.status).toBe("ideated");
+    expect(proposalStore.size).toBe(1);
+  });
+
+  it("Deve retornar conflict e não criar proposta quando o RawItem não está queued", async () => {
+    // Arrange: item recém-criado (status 'new', não 'queued')
+    const item = await rawItems.create({
+      sourceType: "rss",
+      sourceUrl: "https://example.com/b",
+      title: "Nova",
+      summary: null,
+      publishedAt: null,
+      tags: [],
+    });
+
+    // Act
+    const result = await submitProposal(runTransaction, {
+      ...proposalInput,
+      rawItemId: item.id,
+    });
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+    expect(proposalStore.size).toBe(0);
+    expect(rawStore.get(item.id)?.status).toBe("new");
+  });
+
+  it("Deve criar a proposta sem consumir nada quando rawItemId é null", async () => {
+    // Act
+    const result = await submitProposal(runTransaction, {
+      ...proposalInput,
+      rawItemId: null,
+    });
+
+    // Assert
+    expect(result.ok && result.proposal.status).toBe("pending");
+    expect(proposalStore.size).toBe(1);
   });
 });
