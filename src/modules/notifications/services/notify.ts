@@ -15,26 +15,32 @@ function adminEmail(): string {
  * Fans a push payload out to every subscription of the single admin
  * (best-effort, spec §5.3 / G6). Sends in parallel and prunes any subscription
  * the push service reports as `gone` (404/410). Skips the database lookups
- * entirely when VAPID is not configured.
+ * entirely when VAPID is not configured. Never throws: a repository or push
+ * failure must not fail the caller, and `allSettled` keeps one device's failure
+ * from aborting delivery to the others.
  */
 async function pushToAdmin(payload: PushPayload): Promise<void> {
   if (!isPushConfigured()) {
     return;
   }
-  const admin = await getUserRepository().findByEmail(adminEmail());
-  if (!admin) {
-    return;
+  try {
+    const admin = await getUserRepository().findByEmail(adminEmail());
+    if (!admin) {
+      return;
+    }
+    const repo = getPushSubscriptionRepository();
+    const subscriptions = await repo.findByUserId(admin.id);
+    await Promise.allSettled(
+      subscriptions.map(async (subscription) => {
+        const outcome = await sendPush(subscription, payload);
+        if (outcome.status === "gone") {
+          await repo.removeByEndpoint(subscription.endpoint);
+        }
+      }),
+    );
+  } catch {
+    // best-effort (G6): a lookup/push failure must never fail the submission
   }
-  const repo = getPushSubscriptionRepository();
-  const subscriptions = await repo.findByUserId(admin.id);
-  await Promise.all(
-    subscriptions.map(async (subscription) => {
-      const outcome = await sendPush(subscription, payload);
-      if (outcome.status === "gone") {
-        await repo.removeByEndpoint(subscription.endpoint);
-      }
-    }),
-  );
 }
 
 /** What a new submission notification carries to the admin (G6). */

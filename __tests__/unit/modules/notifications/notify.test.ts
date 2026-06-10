@@ -5,8 +5,8 @@ vi.mock("@/modules/notifications/services/web-push.service", () => ({
   sendPush: vi.fn(),
 }));
 
-import { getUserRepository } from "@/modules/auth/data/user.repository";
-import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
+import * as userRepoModule from "@/modules/auth/data/user.repository";
+import * as pushRepoModule from "@/modules/curation/data/push-subscription.repository";
 import {
   notifyDraftPublished,
   notifyNewSubmission,
@@ -16,6 +16,9 @@ import {
   sendPush,
 } from "@/modules/notifications/services/web-push.service";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+
+const { getUserRepository } = userRepoModule;
+const { getPushSubscriptionRepository } = pushRepoModule;
 
 const configuredMock = vi.mocked(isPushConfigured);
 const sendPushMock = vi.mocked(sendPush);
@@ -76,10 +79,35 @@ describe("Dado o notifyNewSubmission", () => {
   });
 
   it("Deve não enviar (nem consultar o admin) quando o push não está configurado", async () => {
+    // Arrange: spy created after setup so only the notify call is observed
     configuredMock.mockReturnValue(false);
     await registerAdminSubscription();
+    const getUserRepoSpy = vi.spyOn(userRepoModule, "getUserRepository");
+
+    // Act
     await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert: short-circuits before any repository lookup
     expect(sendPushMock).not.toHaveBeenCalled();
+    expect(getUserRepoSpy).not.toHaveBeenCalled();
+    getUserRepoSpy.mockRestore();
+  });
+
+  it("Deve não lançar quando o repositório de inscrições falha (best-effort)", async () => {
+    // Arrange: the subscription lookup rejects (e.g. a DB error)
+    const repoSpy = vi
+      .spyOn(pushRepoModule, "getPushSubscriptionRepository")
+      .mockReturnValue({
+        register: vi.fn(),
+        findByUserId: vi.fn().mockRejectedValue(new Error("db down")),
+        removeByEndpoint: vi.fn(),
+      } as never);
+
+    // Act + Assert: the failure is swallowed, the caller is never rejected
+    await expect(
+      notifyNewSubmission({ kind: "proposal", id: "x", title: "T" }),
+    ).resolves.toBeUndefined();
+    repoSpy.mockRestore();
   });
 
   it("Deve remover a inscrição quando o envio retorna 'gone'", async () => {
