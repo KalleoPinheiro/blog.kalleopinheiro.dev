@@ -1,10 +1,29 @@
-import { submitProposal } from "@/modules/curation/api/curation.controller";
+import {
+  listProposals,
+  submitProposal,
+} from "@/modules/curation/api/curation.controller";
 import { withCurationTransaction } from "@/modules/curation/data/curation.transaction";
-import { createProposalSchema } from "@/modules/curation/domain/proposal.schema";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import {
+  createProposalSchema,
+  proposalStatusSchema,
+} from "@/modules/curation/domain/proposal.schema";
 import { notifyNewSubmission } from "@/modules/notifications/services/notify";
+import { runRoutineList } from "@/modules/routines/api/routine-list";
 import { runRoutinePost } from "@/modules/routines/api/routine-post";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Read routine endpoint (spec §5.2). Bearer-authenticated; lists proposals,
+ * optionally filtered by `?status=` — `enrich` reads `?status=approved`.
+ */
+export async function GET(request: Request): Promise<Response> {
+  return runRoutineList(request, {
+    statusSchema: proposalStatusSchema,
+    list: (status) => listProposals(getProposalRepository(), status),
+  });
+}
 
 /**
  * Submit-proposal routine endpoint (spec §5.2). Atomically consumes the source
