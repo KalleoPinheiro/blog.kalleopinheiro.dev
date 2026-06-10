@@ -131,6 +131,14 @@ export async function requestProposalRevision(
   return toTransitionResult(await repository.requestRevision(id, notes));
 }
 
+/** Re-submits a Proposal after a revision request (revision_requested → pending). */
+export async function resubmitProposal(
+  repository: ProposalRepository,
+  id: string,
+): Promise<TransitionResult<Proposal>> {
+  return toTransitionResult(await repository.resubmit(id));
+}
+
 // --- Drafts (admin review queue) ------------------------------------------
 
 /** Lists drafts, optionally narrowed to a single status. */
@@ -164,4 +172,12 @@ export async function requestDraftEdit(
   notes: string,
 ): Promise<TransitionResult<Draft>> {
   return toTransitionResult(await repository.requestEdit(id, notes));
+}
+
+/** Re-submits a Draft after an edit request (edit_requested → pending). */
+export async function resubmitDraft(
+  repository: DraftRepository,
+  id: string,
+): Promise<TransitionResult<Draft>> {
+  return toTransitionResult(await repository.resubmit(id));
 }

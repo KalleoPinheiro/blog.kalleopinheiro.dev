@@ -10,6 +10,8 @@ import {
   rejectProposal,
   requestDraftEdit,
   requestProposalRevision,
+  resubmitDraft,
+  resubmitProposal,
   submitProposal,
 } from "@/modules/curation/api/curation.controller";
 import type { CurationTransaction } from "@/modules/curation/data/curation.transaction";
@@ -351,5 +353,59 @@ describe("Dado o submitProposal (consumo G2)", () => {
     // Assert
     expect(result.ok && result.proposal.status).toBe("pending");
     expect(proposalStore.size).toBe(1);
+  });
+});
+
+describe("Dado o resubmitProposal / resubmitDraft (G16)", () => {
+  it("Deve reenfileirar a proposta (revision_requested→pending) limpando a revisão", async () => {
+    // Arrange
+    const repository = new InMemoryProposalRepository(new Map());
+    const created = await repository.create(proposalInput);
+    await repository.requestRevision(created.id, "Ajuste");
+
+    // Act
+    const result = await resubmitProposal(repository, created.id);
+
+    // Assert
+    expect(result.ok && result.entity.status).toBe("pending");
+    expect(result.ok && result.entity.revisionNotes).toBeNull();
+  });
+
+  it("Deve retornar conflict ao reenviar uma proposta fora de revision_requested", async () => {
+    // Arrange: proposta pendente (não em revision_requested)
+    const repository = new InMemoryProposalRepository(new Map());
+    const created = await repository.create(proposalInput);
+
+    // Act
+    const result = await resubmitProposal(repository, created.id);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+
+  it("Deve reenfileirar o rascunho (edit_requested→pending) limpando as notas", async () => {
+    // Arrange
+    const repository = new InMemoryDraftRepository(new Map());
+    const created = await repository.create(draftInput);
+    await repository.requestEdit(created.id, "Revise");
+
+    // Act
+    const result = await resubmitDraft(repository, created.id);
+
+    // Assert
+    expect(result.ok && result.entity.status).toBe("pending");
+    expect(result.ok && result.entity.editNotes).toBeNull();
+  });
+
+  it("Deve retornar conflict ao reenviar um rascunho fora de edit_requested", async () => {
+    // Arrange
+    const repository = new InMemoryDraftRepository(new Map());
+    const created = await repository.create(draftInput);
+
+    // Act
+    const result = await resubmitDraft(repository, created.id);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });
