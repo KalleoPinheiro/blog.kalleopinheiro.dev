@@ -105,6 +105,7 @@ describe("Dado o sendPush", () => {
 
     // Assert
     expect(result).toEqual({ status: "error" });
+    expect(webpush.setVapidDetails).not.toHaveBeenCalled();
     expect(webpush.sendNotification).not.toHaveBeenCalled();
   });
 
