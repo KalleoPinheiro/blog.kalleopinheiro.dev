@@ -3,7 +3,7 @@ import {
   PostgresPostRepository,
   type PostRepository,
 } from "@/modules/posts/data/post.repository";
-import { type Database, getDb } from "@/modules/shared/database/client";
+import { getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
@@ -35,8 +35,8 @@ export function withPublishTransaction<T>(
   if (resolveDbMode() === "postgres") {
     return getDb().transaction((tx) =>
       work({
-        drafts: new PostgresDraftRepository(tx as unknown as Database),
-        posts: new PostgresPostRepository(tx as unknown as Database),
+        drafts: new PostgresDraftRepository(tx),
+        posts: new PostgresPostRepository(tx),
       }),
     );
   }

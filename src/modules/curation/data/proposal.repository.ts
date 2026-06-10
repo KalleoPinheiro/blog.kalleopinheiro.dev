@@ -5,7 +5,7 @@ import type {
   ProposalStatus,
 } from "@/modules/curation/domain/curation.types";
 import { nextState } from "@/modules/curation/domain/transitions";
-import { type Database, getDb } from "@/modules/shared/database/client";
+import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
@@ -162,7 +162,7 @@ interface ReviewColumns {
 
 /** Postgres adapter backed by Drizzle. */
 export class PostgresProposalRepository implements ProposalRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: DatabaseExecutor) {}
 
   async create(input: CreateProposalInput): Promise<Proposal> {
     const rows = await this.db

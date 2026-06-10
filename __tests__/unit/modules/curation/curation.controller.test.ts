@@ -603,4 +603,23 @@ describe("Dado o publishDraft (§2.5 G7)", () => {
     expect(result).toEqual({ ok: false, reason: "invalid_category" });
     expect(postStore.size).toBe(0);
   });
+
+  it("Deve retornar conflict quando o CAS de publish falha após criar o post (concorrência)", async () => {
+    // Arrange: an approved draft, but a tx whose publish loses the race (CAS
+    // miss → undefined) even though findById still sees it as approved.
+    const draftId = await seedApprovedDraft({ slug: "corrida" });
+    const racingDrafts = new InMemoryDraftRepository(draftStore);
+    racingDrafts.publish = async () => undefined;
+    const racingTx: PublishTransaction = {
+      posts: postsRepo,
+      drafts: racingDrafts,
+    };
+
+    // Act
+    const result = await publishDraft((work) => work(racingTx), draftId);
+
+    // Assert: the Post was created in this tx, but the publish CAS missed; the
+    // surrounding DB transaction would roll the Post back, so this maps to 409.
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
 });

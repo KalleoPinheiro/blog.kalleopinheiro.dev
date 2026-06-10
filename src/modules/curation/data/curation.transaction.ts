@@ -1,4 +1,4 @@
-import { type Database, getDb } from "@/modules/shared/database/client";
+import { getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
@@ -42,9 +42,9 @@ export function withCurationTransaction<T>(
   if (resolveDbMode() === "postgres") {
     return getDb().transaction((tx) =>
       work({
-        proposals: new PostgresProposalRepository(tx as unknown as Database),
-        rawItems: new PostgresRawItemRepository(tx as unknown as Database),
-        drafts: new PostgresDraftRepository(tx as unknown as Database),
+        proposals: new PostgresProposalRepository(tx),
+        rawItems: new PostgresRawItemRepository(tx),
+        drafts: new PostgresDraftRepository(tx),
       }),
     );
   }
