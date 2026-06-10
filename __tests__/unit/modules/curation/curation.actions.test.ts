@@ -7,6 +7,7 @@ import { readSession } from "@/modules/auth/services/session";
 import {
   approveDraftAction,
   approveProposalAction,
+  publishDraftAction,
   rejectProposalAction,
   requestDraftEditAction,
   requestProposalRevisionAction,
@@ -17,6 +18,7 @@ import type {
   CreateDraftInput,
   CreateProposalInput,
 } from "@/modules/curation/domain/curation.types";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 const sessionMock = vi.mocked(readSession);
 const admin = {
@@ -160,6 +162,61 @@ describe("Dado o requestDraftEditAction", () => {
     const created = await getDraftRepository().create(draftInput);
     expect(await requestDraftEditAction(created.id, "Revise a intro")).toEqual({
       success: true,
+    });
+  });
+});
+
+describe("Dado o publishDraftAction", () => {
+  async function seedApprovedDraft(slug: string): Promise<string> {
+    const repo = getDraftRepository();
+    const created = await repo.create({ ...draftInput, slug });
+    await repo.approve(created.id);
+    return created.id;
+  }
+
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await publishDraftAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
+  it("Deve publicar quando admin e o rascunho está approved", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const id = await seedApprovedDraft("publicar-acao-ok");
+    expect(await publishDraftAction(id)).toEqual({ success: true });
+  });
+
+  it("Deve retornar conflito quando o rascunho não está approved", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const created = await getDraftRepository().create({
+      ...draftInput,
+      slug: "publicar-acao-pending",
+    });
+    const result = await publishDraftAction(created.id);
+    expect(result).toEqual({
+      success: false,
+      error: "Conflito: o rascunho não está aprovado",
+    });
+  });
+
+  it("Deve avisar quando o slug já existe nos posts", async () => {
+    sessionMock.mockResolvedValue(admin);
+    await getPostRepository().create({
+      slug: "publicar-acao-dup",
+      category: "dev",
+      title: "Existente",
+      excerpt: "resumo",
+      date: "10 Jun 2026",
+      readMin: 5,
+      author: "Kalleo Pinheiro",
+      tags: [],
+    });
+    const id = await seedApprovedDraft("publicar-acao-dup");
+    expect(await publishDraftAction(id)).toEqual({
+      success: false,
+      error: "O slug já está em uso por outro post",
     });
   });
 });
