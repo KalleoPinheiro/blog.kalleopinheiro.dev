@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/modules/auth/services/session", () => ({
+  requireApiSession: vi.fn(),
+}));
+
+import { POST } from "@/app/api/push/unsubscribe/route";
+import { requireApiSession } from "@/modules/auth/services/session";
+import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
+import { getDatabase } from "@/modules/shared/database/in-memory-database";
+
+const sessionMock = vi.mocked(requireApiSession);
+
+const adminClaims = {
+  sub: "11111111-1111-4111-8111-111111111111",
+  email: "admin@blog.dev",
+  name: "Admin",
+  role: "admin" as const,
+};
+
+const ENDPOINT = "https://push.example.com/abc";
+
+function jsonRequest(body: unknown): Request {
+  return new Request("http://localhost/api/push/unsubscribe", {
+    method: "POST",
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  sessionMock.mockReset();
+  getDatabase().pushSubscriptions.clear();
+});
+
+async function seedSubscription(): Promise<void> {
+  await getPushSubscriptionRepository().register({
+    userId: adminClaims.sub,
+    endpoint: ENDPOINT,
+    p256dh: "p256dh-key",
+    auth: "auth-secret",
+    userAgent: null,
+  });
+}
+
+describe("Dado o POST /api/push/unsubscribe", () => {
+  it("Deve responder 401 sem sessão", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect((await POST(jsonRequest({ endpoint: ENDPOINT }))).status).toBe(401);
+  });
+
+  it("Deve remover a inscrição existente e responder removed: true", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(adminClaims);
+    await seedSubscription();
+
+    // Act
+    const response = await POST(jsonRequest({ endpoint: ENDPOINT }));
+    const body = await response.json();
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect(body.data.removed).toBe(true);
+    expect(getDatabase().pushSubscriptions.size).toBe(0);
+  });
+
+  it("Deve ser idempotente (removed: false) quando o endpoint não existe", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const body = await (await POST(jsonRequest({ endpoint: ENDPOINT }))).json();
+    expect(body.data.removed).toBe(false);
+  });
+
+  it("Deve responder 400 quando o endpoint é inválido", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    expect((await POST(jsonRequest({ endpoint: "nope" }))).status).toBe(400);
+  });
+
+  it("Deve responder 400 quando o corpo é JSON malformado", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    expect((await POST(jsonRequest("{not json"))).status).toBe(400);
+  });
+});
