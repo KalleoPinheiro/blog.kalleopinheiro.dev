@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { type Database, getDb } from "@/modules/shared/database/client";
+import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
@@ -90,7 +90,7 @@ export function toPostEntity(row: PostRow): Post {
 
 /** Postgres adapter backed by Drizzle. Implements the same async port (DIP). */
 export class PostgresPostRepository implements PostRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: DatabaseExecutor) {}
 
   async findAll(): Promise<Post[]> {
     const rows = await this.db.select().from(posts);

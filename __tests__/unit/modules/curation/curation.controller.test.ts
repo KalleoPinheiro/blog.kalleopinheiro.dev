@@ -7,6 +7,7 @@ import {
   ingestRawItem,
   listDrafts,
   listProposals,
+  publishDraft,
   rejectProposal,
   requestDraftEdit,
   requestProposalRevision,
@@ -18,6 +19,7 @@ import {
 import type { CurationTransaction } from "@/modules/curation/data/curation.transaction";
 import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
 import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
+import type { PublishTransaction } from "@/modules/curation/data/publish.transaction";
 import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
   CreateDraftInput,
@@ -27,6 +29,8 @@ import type {
   Proposal,
   RawItem,
 } from "@/modules/curation/domain/curation.types";
+import { InMemoryPostRepository } from "@/modules/posts/data/post.repository";
+import type { Post } from "@/modules/posts/domain/post.types";
 
 const proposalInput: CreateProposalInput = {
   rawItemId: null,
@@ -471,5 +475,151 @@ describe("Dado o submitDraft (consumo G2/G3)", () => {
     expect(result).toEqual({ ok: false, reason: "conflict" });
     expect(draftStore.size).toBe(0);
     expect(proposalStore.get(proposal.id)?.status).toBe("pending");
+  });
+});
+
+const PROPOSAL_ID = "11111111-1111-4111-8111-111111111111";
+
+const approvedDraftContent: CreateDraftInput = {
+  proposalId: PROPOSAL_ID,
+  title: "RSC Mental Model",
+  slug: "rsc-mental-model-pub",
+  content: `# corpo ${"palavra ".repeat(210)}`,
+  excerpt: "Resumo do artigo",
+  tags: ["React", "Next.js"],
+  category: "dev",
+  coverImagePrompt: null,
+};
+
+describe("Dado o publishDraft (§2.5 G7)", () => {
+  let draftsRepo: InMemoryDraftRepository;
+  let postsRepo: InMemoryPostRepository;
+  let draftStore: Map<string, Draft>;
+  let postStore: Map<string, Post>;
+  let runTransaction: <T>(
+    work: (tx: PublishTransaction) => Promise<T>,
+  ) => Promise<T>;
+
+  beforeEach(() => {
+    draftStore = new Map();
+    postStore = new Map();
+    draftsRepo = new InMemoryDraftRepository(draftStore);
+    postsRepo = new InMemoryPostRepository(postStore);
+    const tx: PublishTransaction = { drafts: draftsRepo, posts: postsRepo };
+    runTransaction = (work) => work(tx);
+  });
+
+  async function seedApprovedDraft(
+    overrides: Partial<CreateDraftInput> = {},
+  ): Promise<string> {
+    const draft = await draftsRepo.create({
+      ...approvedDraftContent,
+      ...overrides,
+    });
+    await draftsRepo.approve(draft.id);
+    return draft.id;
+  }
+
+  it("Deve criar o post e publicar o draft quando aprovado e slug livre", async () => {
+    // Arrange
+    const draftId = await seedApprovedDraft();
+
+    // Act
+    const result = await publishDraft(runTransaction, draftId);
+
+    // Assert
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.status).toBe("published");
+    expect(result.draft.publishedPostId).toBe(result.post.id);
+    expect(postStore.size).toBe(1);
+    expect(draftStore.get(draftId)?.status).toBe("published");
+  });
+
+  it("Deve derivar readMin estimado a partir da contagem de palavras (mínimo 1)", async () => {
+    // Arrange: short content (fewer than 200 words)
+    const draftId = await seedApprovedDraft({
+      slug: "curto",
+      content: "curto",
+    });
+
+    // Act
+    const result = await publishDraft(runTransaction, draftId);
+
+    // Assert
+    expect(result.ok && result.post.readMin).toBe(1);
+  });
+
+  it("Deve retornar conflict quando o draft não está approved", async () => {
+    // Arrange: draft still in 'pending'
+    const draft = await draftsRepo.create(approvedDraftContent);
+
+    // Act
+    const result = await publishDraft(runTransaction, draft.id);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+    expect(postStore.size).toBe(0);
+  });
+
+  it("Deve retornar conflict quando o draftId não existe", async () => {
+    const result = await publishDraft(runTransaction, PROPOSAL_ID);
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+
+  it("Deve retornar slug_taken quando o slug já existe nos posts", async () => {
+    // Arrange: pre-existing post with the same slug
+    await postsRepo.create({
+      slug: "rsc-mental-model-pub",
+      category: "dev",
+      title: "Outro",
+      excerpt: "Outro",
+      date: "10 Jun 2026",
+      readMin: 5,
+      author: "Kalleo Pinheiro",
+      tags: [],
+    });
+    const draftId = await seedApprovedDraft();
+
+    // Act
+    const result = await publishDraft(runTransaction, draftId);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "slug_taken" });
+    expect(postStore.size).toBe(1); // no new post added
+  });
+
+  it("Deve retornar invalid_category quando a categoria do draft não é uma CategoryKey válida", async () => {
+    // Arrange: approved draft with a free-text category not in the enum
+    const draftId = await seedApprovedDraft({
+      slug: "cat-invalida",
+      category: "nao-existe",
+    });
+
+    // Act
+    const result = await publishDraft(runTransaction, draftId);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "invalid_category" });
+    expect(postStore.size).toBe(0);
+  });
+
+  it("Deve retornar conflict quando o CAS de publish falha após criar o post (concorrência)", async () => {
+    // Arrange: an approved draft, but a tx whose publish loses the race (CAS
+    // miss → undefined) even though findById still sees it as approved.
+    const draftId = await seedApprovedDraft({ slug: "corrida" });
+    const racingDrafts = new InMemoryDraftRepository(draftStore);
+    racingDrafts.publish = async () => undefined;
+    const racingTx: PublishTransaction = {
+      posts: postsRepo,
+      drafts: racingDrafts,
+    };
+
+    // Act
+    const result = await publishDraft((work) => work(racingTx), draftId);
+
+    // Assert: the Post was created in this tx, but the publish CAS missed; the
+    // surrounding DB transaction would roll the Post back, so this maps to 409.
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });

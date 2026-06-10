@@ -4,6 +4,17 @@ import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
 
+/**
+ * A transaction handle as passed to the `getDb().transaction()` callback,
+ * extracted from the client itself. Repositories accept this alongside the root
+ * client (see {@link DatabaseExecutor}) so they can run inside a transaction
+ * without an unsafe cast.
+ */
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** What a Postgres repository runs against: the root client or a transaction. */
+export type DatabaseExecutor = Database | Transaction;
+
 let db: Database | undefined;
 
 /**

@@ -1,6 +1,9 @@
+import { categoryKeySchema } from "@/modules/posts/domain/post.schema";
+import type { Post } from "@/modules/posts/domain/post.types";
 import type { CurationTransactionRunner } from "../data/curation.transaction";
 import type { DraftRepository } from "../data/draft.repository";
 import type { ProposalRepository } from "../data/proposal.repository";
+import type { PublishTransactionRunner } from "../data/publish.transaction";
 import type { RawItemRepository } from "../data/raw-item.repository";
 import { canonicalizeSourceUrl } from "../domain/canonicalize-source-url";
 import type {
@@ -210,4 +213,98 @@ export async function resubmitDraft(
   id: string,
 ): Promise<TransitionResult<Draft>> {
   return toTransitionResult(await repository.resubmit(id));
+}
+
+// --- Publish (§2.5) -------------------------------------------------------
+
+/**
+ * Result of publishing a Draft. `conflict` means the draft was not `approved`
+ * (already published / not found) — the CAS matched no row (spec §2.4).
+ * `slug_taken` means the derived slug is already in use (G7). `invalid_category`
+ * means the draft's free-text category is not a recognized Post category key.
+ */
+export type PublishDraftResult =
+  | { readonly ok: true; readonly post: Post; readonly draft: Draft }
+  | {
+      readonly ok: false;
+      readonly reason: "conflict" | "slug_taken" | "invalid_category";
+    };
+
+const BLOG_AUTHOR = "Kalleo Pinheiro";
+
+const PT_MONTHS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+] as const;
+
+function formatPublishDate(): string {
+  const now = new Date();
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${day} ${PT_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+}
+
+function estimateReadMin(content: string): number {
+  const words = content.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+/**
+ * Publishes a Draft (spec §2.5). Within one transaction:
+ * 1. Validates the draft is `approved` (CAS guard).
+ * 2. Validates the draft category against the Post enum (G7).
+ * 3. Checks slug uniqueness in posts (G7).
+ * 4. Creates the Post from draft metadata.
+ * 5. Transitions the Draft `approved → published`, linking `publishedPostId`.
+ * A throw in any step rolls back the entire transaction.
+ */
+export async function publishDraft(
+  runTransaction: PublishTransactionRunner,
+  draftId: string,
+): Promise<PublishDraftResult> {
+  return runTransaction(async (tx) => {
+    const draft = await tx.drafts.findById(draftId);
+    if (!draft || draft.status !== "approved") {
+      return { ok: false, reason: "conflict" };
+    }
+
+    const categoryResult = categoryKeySchema.safeParse(draft.category);
+    if (!categoryResult.success) {
+      return { ok: false, reason: "invalid_category" };
+    }
+
+    const existing = await tx.posts.findBySlug(draft.slug);
+    if (existing) {
+      return { ok: false, reason: "slug_taken" };
+    }
+
+    const post = await tx.posts.create({
+      slug: draft.slug,
+      category: categoryResult.data,
+      title: draft.title,
+      excerpt: draft.excerpt,
+      date: formatPublishDate(),
+      readMin: estimateReadMin(draft.content),
+      author: BLOG_AUTHOR,
+      featured: false,
+      coverImageUrl: draft.coverImageUrl,
+      tags: draft.tags,
+    });
+
+    const publishedDraft = await tx.drafts.publish(draftId, post.id);
+    if (!publishedDraft) {
+      return { ok: false, reason: "conflict" };
+    }
+
+    return { ok: true, post, draft: publishedDraft };
+  });
 }
