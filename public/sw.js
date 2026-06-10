@@ -24,18 +24,26 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data?.url || "/";
+  const target = new URL(
+    event.notification.data?.url || "/",
+    self.location.origin,
+  );
 
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
-          if (client.url.includes(target) && "focus" in client) {
+          // Match an existing tab by path (origin is implied), not a loose
+          // substring, so we never focus an unrelated window.
+          if (
+            new URL(client.url).pathname === target.pathname &&
+            "focus" in client
+          ) {
             return client.focus();
           }
         }
-        return self.clients.openWindow(target);
+        return self.clients.openWindow(target.href);
       }),
   );
 });

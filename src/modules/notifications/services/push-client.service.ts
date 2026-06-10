@@ -71,7 +71,10 @@ export async function enablePushNotifications(): Promise<EnablePushResult> {
     if (permission !== "granted") {
       return { status: "denied" };
     }
-    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.register("/sw.js");
+    // Wait for an *active* service worker before subscribing — registration can
+    // resolve while the worker is still installing, which would race subscribe.
+    const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(key),

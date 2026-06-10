@@ -2,7 +2,7 @@
   "name": "blog.kalleopinheiro.dev",
   "short_name": "Blog Admin",
   "description": "Painel de curadoria do blog.kalleopinheiro.dev",
-  "start_url": "/admin",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",

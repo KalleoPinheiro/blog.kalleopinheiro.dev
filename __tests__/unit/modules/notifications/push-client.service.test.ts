@@ -35,12 +35,13 @@ function mockSupportedBrowser(opts: MockEnvOptions = {}) {
       ? Promise.reject(new Error("subscribe failed"))
       : Promise.resolve(fakeSubscription()),
   );
-  const register = vi.fn().mockResolvedValue({ pushManager: { subscribe } });
+  const registration = { pushManager: { subscribe } };
+  const register = vi.fn().mockResolvedValue(registration);
   const requestPermission = vi.fn().mockResolvedValue(permission);
   const fetchMock = vi.fn().mockResolvedValue({ ok: fetchOk });
 
   Object.defineProperty(navigator, "serviceWorker", {
-    value: { register },
+    value: { register, ready: Promise.resolve(registration) },
     configurable: true,
   });
   vi.stubGlobal("PushManager", function PushManager() {});
