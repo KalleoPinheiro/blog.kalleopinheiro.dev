@@ -17,3 +17,21 @@ export async function notifyNewSubmission(
 ): Promise<void> {
   // no-op until the web-push sender is implemented
 }
+
+/** What a draft-published notification carries (cover-image + social stubs). */
+export interface DraftPublishedSummary {
+  readonly postId: string;
+  readonly title: string;
+  readonly slug: string;
+}
+
+/**
+ * Best-effort post-publish notification (cover-image generation + LinkedIn).
+ *
+ * Stub: real implementations land in later phases. Fire-and-forget by callers.
+ */
+export async function notifyDraftPublished(
+  _summary: DraftPublishedSummary,
+): Promise<void> {
+  // no-op until cover-image and LinkedIn senders are implemented
+}
