@@ -4,8 +4,10 @@ import { z } from "zod";
 export const pushSubscriptionContentSchema = z.object({
   userId: z.uuid(),
   endpoint: z.url(),
-  p256dh: z.string().min(1),
-  auth: z.string().min(1),
+  // The browser's ECDH public key and auth secret are base64url-encoded,
+  // unpadded, per the Push API / RFC 8291 — reject anything else up front.
+  p256dh: z.base64url().min(1),
+  auth: z.base64url().min(1),
   userAgent: z.string().nullable(),
 });
 

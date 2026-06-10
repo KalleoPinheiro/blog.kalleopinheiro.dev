@@ -180,4 +180,10 @@ describe("Dado o pushSubscriptionSchema", () => {
       pushSubscriptionSchema.safeParse({ ...valid, endpoint: "x" }).success,
     ).toBe(false);
   });
+
+  it("Deve rejeitar p256dh que não é base64url (ex.: com padding '=')", () => {
+    expect(
+      pushSubscriptionSchema.safeParse({ ...valid, p256dh: "QQ==" }).success,
+    ).toBe(false);
+  });
 });
