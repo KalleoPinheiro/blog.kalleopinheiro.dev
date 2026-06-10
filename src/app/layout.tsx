@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   title: "blog.kalleopinheiro.dev",
   description:
     "Notas sobre engenharia, IA e os atalhos que quase funcionam — React, TypeScript, LLMs e arquitetura de sistemas.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { EnableNotifications } from "@/components/admin/EnableNotifications";
 import {
   getCurrentUser,
   logoutAction,
@@ -43,6 +44,7 @@ export default async function AdminLayout({
           </Link>
         </div>
         <div className="flex items-center gap-3">
+          <EnableNotifications />
           <span
             className="text-[12.5px] font-mono"
             style={{ color: "var(--text-3)" }}
