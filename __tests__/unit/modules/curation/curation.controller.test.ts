@@ -288,7 +288,11 @@ describe("Dado o submitProposal (consumo G2)", () => {
     proposalStore = new Map();
     rawItems = new InMemoryRawItemRepository(rawStore);
     proposals = new InMemoryProposalRepository(proposalStore);
-    const tx: CurationTransaction = { rawItems, proposals };
+    const tx: CurationTransaction = {
+      rawItems,
+      proposals,
+      drafts: new InMemoryDraftRepository(new Map<string, Draft>()),
+    };
     runTransaction = (work) => work(tx);
   });
 

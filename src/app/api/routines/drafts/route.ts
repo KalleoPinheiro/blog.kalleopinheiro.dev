@@ -26,7 +26,10 @@ export async function POST(request: Request): Promise<Response> {
           },
         };
       }
-      await safeNotify(result.draft.id, result.draft.title);
+      // G6: post-commit, best-effort, fire-and-forget — the notifier must not
+      // delay the response, and a failure never fails the submission. The
+      // handler runs once (replays don't re-run it), so it won't re-notify.
+      void safeNotify(result.draft.id, result.draft.title);
       return { status: 201, body: { success: true, data: result.draft } };
     },
   });
