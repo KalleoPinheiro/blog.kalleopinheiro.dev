@@ -6,6 +6,7 @@ import { readSession } from "@/modules/auth/services/session";
 import {
   approveDraft,
   approveProposal,
+  publishDraft,
   rejectProposal,
   requestDraftEdit,
   requestProposalRevision,
@@ -13,6 +14,7 @@ import {
 } from "../api/curation.controller";
 import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
+import { withPublishTransaction } from "../data/publish.transaction";
 
 export type AdminActionResult =
   | { success: true }
@@ -100,4 +102,31 @@ export async function requestDraftEditAction(
   return toActionResult(
     await requestDraftEdit(getDraftRepository(), id, parsed.data),
   );
+}
+
+/** Maps a publish failure reason to a user-facing message. */
+const PUBLISH_ERRORS = {
+  conflict: "Conflito: o rascunho não está aprovado",
+  slug_taken: "O slug já está em uso por outro post",
+  invalid_category: "A categoria do rascunho não é válida para um post",
+} as const;
+
+/**
+ * Publishes an approved Draft (spec §2.5): atomically creates the Post and
+ * transitions the Draft to `published`. Revalidates the public blog and the
+ * admin queue on success so the new post appears immediately.
+ */
+export async function publishDraftAction(
+  id: string,
+): Promise<AdminActionResult> {
+  if (!(await isAdmin())) {
+    return UNAUTHORIZED;
+  }
+  const result = await publishDraft(withPublishTransaction, id);
+  if (!result.ok) {
+    return { success: false, error: PUBLISH_ERRORS[result.reason] };
+  }
+  revalidatePath("/");
+  revalidatePath("/admin/curation");
+  return { success: true };
 }
