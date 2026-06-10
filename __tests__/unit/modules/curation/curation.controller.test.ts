@@ -12,6 +12,7 @@ import {
   requestProposalRevision,
   resubmitDraft,
   resubmitProposal,
+  submitDraft,
   submitProposal,
 } from "@/modules/curation/api/curation.controller";
 import type { CurationTransaction } from "@/modules/curation/data/curation.transaction";
@@ -287,7 +288,11 @@ describe("Dado o submitProposal (consumo G2)", () => {
     proposalStore = new Map();
     rawItems = new InMemoryRawItemRepository(rawStore);
     proposals = new InMemoryProposalRepository(proposalStore);
-    const tx: CurationTransaction = { rawItems, proposals };
+    const tx: CurationTransaction = {
+      rawItems,
+      proposals,
+      drafts: new InMemoryDraftRepository(new Map<string, Draft>()),
+    };
     runTransaction = (work) => work(tx);
   });
 
@@ -407,5 +412,64 @@ describe("Dado o resubmitProposal / resubmitDraft (G16)", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "conflict" });
+  });
+});
+
+describe("Dado o submitDraft (consumo G2/G3)", () => {
+  let proposals: InMemoryProposalRepository;
+  let drafts: InMemoryDraftRepository;
+  let proposalStore: Map<string, Proposal>;
+  let draftStore: Map<string, Draft>;
+  let runTransaction: <T>(
+    work: (tx: CurationTransaction) => Promise<T>,
+  ) => Promise<T>;
+
+  beforeEach(() => {
+    proposalStore = new Map();
+    draftStore = new Map();
+    proposals = new InMemoryProposalRepository(proposalStore);
+    drafts = new InMemoryDraftRepository(draftStore);
+    const tx = {
+      proposals,
+      drafts,
+      rawItems: new InMemoryRawItemRepository(new Map<string, RawItem>()),
+    } as CurationTransaction;
+    runTransaction = (work) => work(tx);
+  });
+
+  async function seedApprovedProposal(): Promise<string> {
+    const proposal = await proposals.create(proposalInput);
+    await proposals.approve(proposal.id);
+    return proposal.id;
+  }
+
+  function draftFor(proposalId: string): CreateDraftInput {
+    return { ...draftInput, proposalId };
+  }
+
+  it("Deve consumir o Proposal (approved→drafted) e criar o draft", async () => {
+    // Arrange
+    const proposalId = await seedApprovedProposal();
+
+    // Act
+    const result = await submitDraft(runTransaction, draftFor(proposalId));
+
+    // Assert
+    expect(result.ok).toBe(true);
+    expect(proposalStore.get(proposalId)?.status).toBe("drafted");
+    expect(draftStore.size).toBe(1);
+  });
+
+  it("Deve retornar conflict e não criar draft quando o Proposal não está approved", async () => {
+    // Arrange: proposta pendente (não aprovada)
+    const proposal = await proposals.create(proposalInput);
+
+    // Act
+    const result = await submitDraft(runTransaction, draftFor(proposal.id));
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "conflict" });
+    expect(draftStore.size).toBe(0);
+    expect(proposalStore.get(proposal.id)?.status).toBe("pending");
   });
 });
