@@ -4,8 +4,10 @@ import { z } from "zod";
 export const pushSubscriptionContentSchema = z.object({
   userId: z.uuid(),
   endpoint: z.url(),
-  p256dh: z.string().min(1),
-  auth: z.string().min(1),
+  // The browser's ECDH public key and auth secret are base64url-encoded,
+  // unpadded, per the Push API / RFC 8291 — reject anything else up front.
+  p256dh: z.base64url().min(1),
+  auth: z.base64url().min(1),
   userAgent: z.string().nullable(),
 });
 
@@ -18,3 +20,16 @@ export const pushSubscriptionSchema = pushSubscriptionContentSchema.extend({
 
 /** Payload accepted when registering/upserting a subscription. */
 export const createPushSubscriptionSchema = pushSubscriptionContentSchema;
+
+/**
+ * Client payload to register a subscription. The browser sends only its push
+ * endpoint and keys — the server supplies `userId` from the session (never the
+ * client, for integrity) and `userAgent` from the request header.
+ */
+export const subscribePushSchema = pushSubscriptionContentSchema.omit({
+  userId: true,
+  userAgent: true,
+});
+
+/** Client payload to remove a subscription, addressed by its push endpoint. */
+export const unsubscribePushSchema = z.object({ endpoint: z.url() });
