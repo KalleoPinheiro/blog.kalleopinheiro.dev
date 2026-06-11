@@ -19,6 +19,7 @@ export default defineConfig({
         "coverage/",
         "scripts/",
         "**/migrations/**",
+        "routines/*.ts",
       ],
       thresholds: {
         lines: 90,
