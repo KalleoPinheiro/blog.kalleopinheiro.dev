@@ -1,10 +1,28 @@
-import { ingestRawItem } from "@/modules/curation/api/curation.controller";
+import {
+  ingestRawItem,
+  listRawItems,
+} from "@/modules/curation/api/curation.controller";
 import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import { canonicalizeSourceUrl } from "@/modules/curation/domain/canonicalize-source-url";
-import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
+import {
+  createRawItemSchema,
+  rawItemStatusSchema,
+} from "@/modules/curation/domain/raw-item.schema";
+import { runRoutineList } from "@/modules/routines/api/routine-list";
 import { runRoutinePost } from "@/modules/routines/api/routine-post";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Read routine endpoint (spec §5.2). Bearer-authenticated; lists raw items,
+ * optionally filtered by `?status=` — `ideate` reads `?status=queued`.
+ */
+export async function GET(request: Request): Promise<Response> {
+  return runRoutineList(request, {
+    statusSchema: rawItemStatusSchema,
+    list: (status) => listRawItems(getRawItemRepository(), status),
+  });
+}
 
 /**
  * Best-effort canonical URL for the idempotency fingerprint, so cosmetically

@@ -15,6 +15,7 @@ import type {
   Proposal,
   ProposalStatus,
   RawItem,
+  RawItemStatus,
 } from "../domain/curation.types";
 
 /**
@@ -59,6 +60,17 @@ export async function ingestRawItem(
   }
   const created = await repository.ingest({ ...input, sourceUrl });
   return { ok: true, created };
+}
+
+/** Lists raw items, optionally narrowed to a single status (e.g. the queue). */
+export async function listRawItems(
+  repository: RawItemRepository,
+  status?: RawItemStatus,
+): Promise<RawItem[]> {
+  const all = await repository.findAll();
+  return status === undefined
+    ? all
+    : all.filter((rawItem) => rawItem.status === status);
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   ingestRawItem,
   listDrafts,
   listProposals,
+  listRawItems,
   publishDraft,
   rejectProposal,
   requestDraftEdit,
@@ -275,6 +276,46 @@ describe("Dado o ingestRawItem", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "invalid_url" });
+  });
+});
+
+describe("Dado o listRawItems", () => {
+  let repository: InMemoryRawItemRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+  });
+
+  async function seedQueuedAndNew(): Promise<void> {
+    const queued = await repository.create({
+      sourceType: "rss",
+      sourceUrl: "https://example.com/q",
+      title: "Na fila",
+      summary: null,
+      publishedAt: null,
+      tags: [],
+    });
+    await repository.queue(queued.id);
+    await repository.create({
+      sourceType: "rss",
+      sourceUrl: "https://example.com/n",
+      title: "Novo",
+      summary: null,
+      publishedAt: null,
+      tags: [],
+    });
+  }
+
+  it("Deve retornar todos quando o status é undefined", async () => {
+    await seedQueuedAndNew();
+    expect(await listRawItems(repository)).toHaveLength(2);
+  });
+
+  it("Deve filtrar pelo status informado", async () => {
+    await seedQueuedAndNew();
+    const queued = await listRawItems(repository, "queued");
+    expect(queued).toHaveLength(1);
+    expect(queued[0].status).toBe("queued");
   });
 });
 
