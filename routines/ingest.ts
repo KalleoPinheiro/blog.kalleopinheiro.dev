@@ -11,14 +11,31 @@ import { runIngest } from "./lib/run-ingest";
  * unit-tested `lib/` modules; this file is only the runtime wiring (real env,
  * real `fetch`, exit code), and is therefore excluded from coverage.
  */
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, {
-    headers: { accept: "application/rss+xml, application/xml, text/xml" },
-  });
-  if (!response.ok) {
-    throw new Error(`Feed fetch failed (${response.status}): ${url}`);
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+async function fetchText(
+  url: string,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      headers: { accept: "application/rss+xml, application/xml, text/xml" },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Feed fetch failed (${response.status}): ${url}`);
+    }
+    return await response.text();
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Feed fetch timeout (${timeoutMs}ms): ${url}`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.text();
 }
 
 async function main(): Promise<void> {

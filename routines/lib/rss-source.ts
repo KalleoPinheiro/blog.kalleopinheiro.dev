@@ -1,5 +1,5 @@
 import Parser from "rss-parser";
-import { createRawItemSchema } from "../../src/modules/curation/domain/raw-item.schema";
+import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
 import type { RawItemPayload } from "./routines-client";
 
 /** Fetches the raw feed document (XML) for a URL; injectable for tests. */

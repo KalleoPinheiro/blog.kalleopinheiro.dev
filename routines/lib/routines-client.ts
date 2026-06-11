@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { createRawItemSchema } from "../../src/modules/curation/domain/raw-item.schema";
+import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
 
 /** Payload accepted by `POST /api/routines/raw-items` (reused server schema). */
 export type RawItemPayload = z.infer<typeof createRawItemSchema>;
@@ -98,10 +98,21 @@ export function createRoutinesClient(
         throw new RoutinesApiError(response.status, route, envelope);
       }
 
+      const created = response.status === 201;
+      const deduplicated =
+        response.status === 200 && isDeduplicated(envelope?.data);
+
+      // The endpoint only ever answers 201 (created) or 200 (dedup no-op). Any
+      // other 2xx is unexpected — surface it so runIngest counts it as a
+      // failure instead of silently dropping the item.
+      if (!created && !deduplicated) {
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
+
       return {
         status: response.status,
-        created: response.status === 201,
-        deduplicated: response.status === 200 && isDeduplicated(envelope?.data),
+        created,
+        deduplicated,
         data: envelope?.data,
       };
     },

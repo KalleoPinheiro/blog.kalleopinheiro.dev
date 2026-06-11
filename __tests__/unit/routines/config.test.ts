@@ -33,6 +33,20 @@ describe("Dado o carregamento da configuração de routines", () => {
     expect(config.baseUrl).toBe("https://blog.dev");
   });
 
+  it("Deve remover múltiplas barras finais do baseUrl", () => {
+    // Arrange
+    const env = {
+      ROUTINES_BASE_URL: "https://blog.dev///",
+      ROUTINES_API_KEY: "key-key-key-key-key-key-key-key-key",
+    };
+
+    // Act
+    const config = loadRoutinesConfig(env);
+
+    // Assert
+    expect(config.baseUrl).toBe("https://blog.dev");
+  });
+
   it("Deve lançar listando as variáveis ausentes quando faltam ambas", () => {
     // Arrange
     const env = {};

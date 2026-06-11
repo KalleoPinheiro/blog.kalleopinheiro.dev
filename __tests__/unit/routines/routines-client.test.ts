@@ -74,6 +74,23 @@ describe("Dado o cliente HTTP das routines", () => {
     expect(result.deduplicated).toBe(true);
   });
 
+  it("Deve lançar RoutinesApiError quando a resposta é 2xx inesperada", async () => {
+    // Arrange: a 200 without the dedup flag is neither created nor dedup
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { success: true, data: {} }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.ingestRawItem(PAYLOAD)).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
+  });
+
   it("Deve lançar RoutinesApiError quando a resposta é não-2xx", async () => {
     // Arrange
     const fetchMock = vi.fn().mockResolvedValue(

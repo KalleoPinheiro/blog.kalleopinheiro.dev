@@ -10,9 +10,9 @@ export interface RoutinesConfig {
   readonly apiKey: string;
 }
 
-/** Drops a single trailing slash so URL joins never produce `//api`. */
+/** Drops any trailing slashes so URL joins never produce `//api`. */
 function stripTrailingSlash(value: string): string {
-  return value.endsWith("/") ? value.slice(0, -1) : value;
+  return value.replace(/\/+$/, "");
 }
 
 /**
