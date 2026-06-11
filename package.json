@@ -16,6 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/db-seed.ts",
     "db:reset": "echo '⚠️  DESTRUCTIVE: drops the local DB volume (docker compose down -v) and all its data. Ctrl-C within 5s to abort…' && sleep 5 && docker compose down -v && docker compose up -d --wait db && pnpm db:migrate && pnpm db:seed",
+    "routine:ingest": "tsx routines/ingest.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "cypress run",
@@ -35,6 +36,7 @@
     "postgres": "^3.4.9",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "rss-parser": "^3.13.0",
     "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
