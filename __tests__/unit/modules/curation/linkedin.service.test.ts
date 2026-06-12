@@ -119,6 +119,25 @@ describe("Dado o poster do LinkedIn", () => {
     expect(body.lifecycleState).toBe("PUBLISHED");
   });
 
+  it("Deve usar a versão padrão quando LINKEDIN_API_VERSION está em branco", async () => {
+    // Arrange: an empty env version must fall through to the default
+    vi.stubEnv("LINKEDIN_API_VERSION", "");
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(201));
+    const poster = createLinkedInPoster({
+      accessToken: "tok",
+      authorUrn: "urn:li:person:abc",
+      fetch: fetchMock,
+    });
+
+    // Act
+    await poster({ url: "https://blog.dev/posts/x", title: "X", text: "y" });
+
+    // Assert
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({
+      "linkedin-version": "202401",
+    });
+  });
+
   it("Deve lançar quando a resposta é não-2xx", async () => {
     // Arrange
     const fetchMock = vi

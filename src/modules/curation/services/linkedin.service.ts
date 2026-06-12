@@ -81,9 +81,12 @@ export function createLinkedInPoster(
   },
 ): LinkedInPoster {
   const doFetch = options.fetch ?? (globalThis.fetch as FetchLike);
+  // Truthy fallback so a blank options value or `LINKEDIN_API_VERSION=""`
+  // (which `.trim()` leaves as "") falls through to the default, not an empty
+  // version header.
   const apiVersion =
-    options.apiVersion ??
-    process.env.LINKEDIN_API_VERSION?.trim() ??
+    options.apiVersion?.trim() ||
+    process.env.LINKEDIN_API_VERSION?.trim() ||
     DEFAULT_API_VERSION;
 
   return async (share) => {

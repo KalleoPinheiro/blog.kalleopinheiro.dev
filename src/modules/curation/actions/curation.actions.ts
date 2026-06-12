@@ -138,15 +138,43 @@ export async function publishDraftAction(
   if (!result.ok) {
     return { success: false, error: PUBLISH_ERRORS[result.reason] };
   }
-  // Best-effort, post-commit (spec §2.5): generate a cover image when one was
-  // requested and none exists yet. A failure here never fails the publication.
-  await generateCoverImageForPost(result.post, result.draft.coverImagePrompt);
-  // Best-effort, post-commit (spec §2.5): cross-post to LinkedIn. Fires once per
-  // successful publish (re-publish is a 409), so there is one share per Post.
-  await crossPostPublishedPost(result.post);
+  // Best-effort, post-commit (spec §2.5). Each side effect is bounded by a
+  // deadline and never rethrows, so a slow or failing image/cross-post can't
+  // hang the request or revert the committed publication.
+  await withDeadline("cover-image", () =>
+    generateCoverImageForPost(result.post, result.draft.coverImagePrompt),
+  );
+  await withDeadline("linkedin", () => crossPostPublishedPost(result.post));
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
+}
+
+/** Upper bound for a single post-commit side effect on the request path. */
+const SIDE_EFFECT_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs a best-effort side effect under a deadline, swallowing any error or
+ * timeout so publication always succeeds. `label` identifies the effect in logs.
+ */
+async function withDeadline(
+  label: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${label} side effect timed out`)),
+      SIDE_EFFECT_TIMEOUT_MS,
+    );
+  });
+  try {
+    await Promise.race([run(), deadline]);
+  } catch (error) {
+    console.error(`[publish] ${label} side effect failed`, error);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -169,23 +197,33 @@ async function generateCoverImageForPost(
   });
 }
 
-/** Public site origin (no trailing slash) used to build canonical post URLs. */
-function siteUrl(): string {
-  const raw = process.env.SITE_URL?.trim() || "http://localhost:3000";
-  return raw.replace(/\/+$/, "");
+/**
+ * Public site origin (no trailing slash) from `SITE_URL`, or `null` when unset.
+ * No localhost fallback: a cross-post must never publish a non-public link.
+ */
+function siteUrl(): string | null {
+  const raw = process.env.SITE_URL?.trim();
+  return raw ? raw.replace(/\/+$/, "") : null;
 }
 
 /**
- * Cross-posts a freshly-published post to LinkedIn, when configured. Awaited but
- * never throws — a share failure leaves the post published.
+ * Cross-posts a freshly-published post to LinkedIn, when configured. Skips (and
+ * logs) when `SITE_URL` is missing so a localhost link is never shared.
  */
 async function crossPostPublishedPost(post: Post): Promise<void> {
   if (!isLinkedInConfigured()) {
     return;
   }
+  const origin = siteUrl();
+  if (!origin) {
+    console.error(
+      "[publish] SITE_URL is not set — skipping LinkedIn cross-post",
+    );
+    return;
+  }
   await crossPostToLinkedIn({
     post,
-    postUrl: `${siteUrl()}/posts/${post.slug}`,
+    postUrl: `${origin}/posts/${post.slug}`,
     share: createLinkedInPoster(),
   });
 }

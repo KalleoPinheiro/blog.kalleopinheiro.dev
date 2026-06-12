@@ -72,6 +72,10 @@ const MISSING_ID = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
   sessionMock.mockReset();
+  // Clear call history on the side-effect mocks so per-test assertions about
+  // whether they were invoked don't see calls leaked from earlier tests.
+  vi.mocked(generateCoverImage).mockClear();
+  vi.mocked(crossPostToLinkedIn).mockClear();
 });
 
 describe("Dado o approveProposalAction", () => {
@@ -240,6 +244,20 @@ describe("Dado o publishDraftAction", () => {
         postUrl: "https://blog.dev/posts/publicar-acao-linkedin",
       }),
     );
+    vi.unstubAllEnvs();
+  });
+
+  it("Deve pular o cross-post quando SITE_URL não está definido", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValueOnce(true);
+    vi.stubEnv("SITE_URL", "");
+    const id = await seedApprovedDraft("publicar-acao-sem-site");
+
+    const result = await publishDraftAction(id);
+
+    // Publication still succeeds, but no localhost link is shared.
+    expect(result).toEqual({ success: true });
+    expect(crossPostToLinkedIn).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 
