@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createRoutinesClient,
+  type DraftPayload,
   type ProposalPayload,
   type RawItemPayload,
   RoutinesApiError,
@@ -12,6 +13,17 @@ const PROPOSAL: ProposalPayload = {
   angle: "Um ângulo único",
   targetAudience: "Engenheiros",
   outline: ["Intro", "Conclusão"],
+};
+
+const DRAFT: DraftPayload = {
+  proposalId: "22222222-2222-4222-8222-222222222222",
+  title: "Um post completo",
+  slug: "um-post-completo",
+  content: "# Título\n\nCorpo do post.",
+  excerpt: "Um resumo.",
+  tags: ["ia"],
+  category: "Engenharia",
+  coverImagePrompt: null,
 };
 
 const PAYLOAD: RawItemPayload = {
@@ -310,5 +322,108 @@ describe("Dado o submitProposal do cliente", () => {
     await expect(client.submitProposal(PROPOSAL)).rejects.toBeInstanceOf(
       RoutinesApiError,
     );
+  });
+});
+
+describe("Dado o listProposals do cliente", () => {
+  it("Deve enviar o filtro de status e retornar o array de dados", async () => {
+    // Arrange
+    const items = [{ id: "p1" }];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { success: true, data: items }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act
+    const result = await client.listProposals("approved");
+
+    // Assert
+    expect(result).toEqual(items);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://blog.dev/api/routines/proposals?status=approved",
+    );
+  });
+
+  it("Deve lançar RoutinesApiError quando a resposta é não-2xx", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(500, { success: false }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.listProposals("approved")).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
+  });
+});
+
+describe("Dado o submitDraft do cliente", () => {
+  it("Deve marcar created quando a resposta é 201", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(201, { success: true, data: { id: "draft-1" } }),
+      );
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+      idempotencyKey: () => "fixed-key",
+    });
+
+    // Act
+    const result = await client.submitDraft(DRAFT);
+
+    // Assert
+    expect(result).toMatchObject({ created: true, conflict: false });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://blog.dev/api/routines/drafts");
+    expect(init.headers).toMatchObject({ "idempotency-key": "fixed-key" });
+  });
+
+  it("Deve marcar conflict (sem lançar) quando a resposta é 409", async () => {
+    // Arrange
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(409, {
+        success: false,
+        error: { message: "Parent Proposal is not approved" },
+      }),
+    );
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act
+    const result = await client.submitDraft(DRAFT);
+
+    // Assert
+    expect(result).toMatchObject({ created: false, conflict: true });
+  });
+
+  it("Deve validar o payload localmente e lançar antes de chamar fetch", async () => {
+    // Arrange
+    const fetchMock = vi.fn();
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+    const invalid = { ...DRAFT, slug: "Not Kebab" } as DraftPayload;
+
+    // Act & Assert
+    await expect(client.submitDraft(invalid)).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

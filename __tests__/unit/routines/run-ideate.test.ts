@@ -51,7 +51,13 @@ function clientWith(
   listRawItems: RoutinesClient["listRawItems"],
   submitProposal: RoutinesClient["submitProposal"],
 ): RoutinesClient {
-  return { ingestRawItem: vi.fn(), listRawItems, submitProposal };
+  return {
+    ingestRawItem: vi.fn(),
+    listRawItems,
+    submitProposal,
+    listProposals: vi.fn(),
+    submitDraft: vi.fn(),
+  };
 }
 
 describe("Dada a orquestração do Ideate", () => {
