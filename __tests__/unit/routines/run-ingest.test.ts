@@ -16,6 +16,13 @@ function rssWith(links: string[]): string {
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
+/** Wraps an ingest impl into a full client; the read methods are unused here. */
+function clientWith(
+  ingestRawItem: RoutinesClient["ingestRawItem"],
+): RoutinesClient {
+  return { ingestRawItem, listRawItems: vi.fn(), submitProposal: vi.fn() };
+}
+
 function result(overrides: Partial<IngestRawItemResult>): IngestRawItemResult {
   return {
     status: 201,
@@ -43,7 +50,7 @@ describe("Dada a orquestração do Ingest", () => {
       .mockResolvedValueOnce(result({ created: true }))
       .mockResolvedValueOnce(result({ created: false, deduplicated: true }))
       .mockResolvedValueOnce(result({ created: true }));
-    const client: RoutinesClient = { ingestRawItem };
+    const client = clientWith(ingestRawItem);
 
     // Act
     const summary = await runIngest({
@@ -78,7 +85,7 @@ describe("Dada a orquestração do Ingest", () => {
     const ingestRawItem = vi
       .fn<RoutinesClient["ingestRawItem"]>()
       .mockResolvedValue(result({ created: true }));
-    const client: RoutinesClient = { ingestRawItem };
+    const client = clientWith(ingestRawItem);
 
     // Act
     const summary = await runIngest({
@@ -104,7 +111,7 @@ describe("Dada a orquestração do Ingest", () => {
       .fn<RoutinesClient["ingestRawItem"]>()
       .mockRejectedValueOnce(new Error("500"))
       .mockResolvedValueOnce(result({ created: true }));
-    const client: RoutinesClient = { ingestRawItem };
+    const client = clientWith(ingestRawItem);
 
     // Act
     const summary = await runIngest({
@@ -122,9 +129,9 @@ describe("Dada a orquestração do Ingest", () => {
     // Arrange
     const feeds: RssFeed[] = [{ url: "https://a.dev/feed" }];
     const fetchText = vi.fn(async () => rssWith(["https://a.dev/1"]));
-    const client: RoutinesClient = {
-      ingestRawItem: vi.fn().mockResolvedValue(result({ created: true })),
-    };
+    const client = clientWith(
+      vi.fn().mockResolvedValue(result({ created: true })),
+    );
 
     // Act
     const summary = await runIngest({ client, feeds, fetchText });

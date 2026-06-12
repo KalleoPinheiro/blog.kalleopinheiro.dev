@@ -1,0 +1,80 @@
+import type { GenerateProposal } from "./ideate-prompt";
+import type { RoutinesClient } from "./routines-client";
+import type { RoutineLogger } from "./run-ingest";
+
+/** Default cap on how many queued items one ideate run consumes. */
+export const DEFAULT_IDEATE_LIMIT = 10;
+
+/** Injected collaborators for {@link runIdeate}. */
+export interface IdeateDeps {
+  readonly client: RoutinesClient;
+  readonly generate: GenerateProposal;
+  /** Max queued items to process this run (defaults to {@link DEFAULT_IDEATE_LIMIT}). */
+  readonly limit?: number;
+  readonly logger?: RoutineLogger;
+}
+
+/** Tally of one ideate run, returned for logging and exit-code decisions. */
+export interface IdeateSummary {
+  /** Queued items discovered (before the limit is applied). */
+  readonly queued: number;
+  /** Items actually attempted this run. */
+  readonly processed: number;
+  /** Proposals created (`201`). */
+  readonly created: number;
+  /** Items skipped because they were no longer queued (`409`). */
+  readonly conflicts: number;
+  /** Items that errored during generation or submission. */
+  readonly failed: number;
+}
+
+const noopLogger: RoutineLogger = {
+  log: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+/**
+ * Reads the queued raw items, asks the model for a proposal per item, and
+ * submits each to the proposals endpoint (spec §5, Phase 5 — Ideate). Resilient
+ * by design: a generation or submission that throws is logged and skipped, and
+ * a `409` (item already consumed, G2) is counted as a conflict rather than a
+ * failure, so one bad item never aborts the batch. Returns an {@link IdeateSummary}.
+ */
+export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
+  const logger = deps.logger ?? noopLogger;
+  const limit = deps.limit ?? DEFAULT_IDEATE_LIMIT;
+
+  const queued = await deps.client.listRawItems("queued");
+  const batch = queued.slice(0, limit);
+
+  let created = 0;
+  let conflicts = 0;
+  let failed = 0;
+
+  for (const item of batch) {
+    try {
+      const draft = await deps.generate(item);
+      const result = await deps.client.submitProposal({
+        rawItemId: item.id,
+        ...draft,
+      });
+      if (result.created) {
+        created += 1;
+      } else if (result.conflict) {
+        conflicts += 1;
+      }
+    } catch (error) {
+      failed += 1;
+      logger.error(`[ideate] item failed: ${item.id}`, error);
+    }
+  }
+
+  return {
+    queued: queued.length,
+    processed: batch.length,
+    created,
+    conflicts,
+    failed,
+  };
+}
