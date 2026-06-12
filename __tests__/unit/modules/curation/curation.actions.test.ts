@@ -9,6 +9,12 @@ vi.mock("@/modules/curation/services/cover-image.service", () => ({
   createOpenAiCoverImageGenerator: vi.fn(() => vi.fn()),
   generateCoverImage: vi.fn(),
 }));
+// Same for the LinkedIn cross-post — defaults to "not configured".
+vi.mock("@/modules/curation/services/linkedin.service", () => ({
+  isLinkedInConfigured: vi.fn(() => false),
+  createLinkedInPoster: vi.fn(() => vi.fn()),
+  crossPostToLinkedIn: vi.fn(),
+}));
 
 import { readSession } from "@/modules/auth/services/session";
 import {
@@ -29,6 +35,10 @@ import {
   generateCoverImage,
   isCoverImageConfigured,
 } from "@/modules/curation/services/cover-image.service";
+import {
+  crossPostToLinkedIn,
+  isLinkedInConfigured,
+} from "@/modules/curation/services/linkedin.service";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 const sessionMock = vi.mocked(readSession);
@@ -213,6 +223,24 @@ describe("Dado o publishDraftAction", () => {
         coverImagePrompt: null,
       }),
     );
+  });
+
+  it("Deve cross-postar no LinkedIn quando configurado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValueOnce(true);
+    vi.stubEnv("SITE_URL", "https://blog.dev/");
+    const id = await seedApprovedDraft("publicar-acao-linkedin");
+
+    const result = await publishDraftAction(id);
+
+    expect(result).toEqual({ success: true });
+    expect(crossPostToLinkedIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        post: expect.objectContaining({ slug: "publicar-acao-linkedin" }),
+        postUrl: "https://blog.dev/posts/publicar-acao-linkedin",
+      }),
+    );
+    vi.unstubAllEnvs();
   });
 
   it("Deve retornar conflito quando o rascunho não está approved", async () => {

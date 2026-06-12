@@ -22,6 +22,11 @@ import {
   generateCoverImage,
   isCoverImageConfigured,
 } from "../services/cover-image.service";
+import {
+  createLinkedInPoster,
+  crossPostToLinkedIn,
+  isLinkedInConfigured,
+} from "../services/linkedin.service";
 
 export type AdminActionResult =
   | { success: true }
@@ -136,6 +141,9 @@ export async function publishDraftAction(
   // Best-effort, post-commit (spec §2.5): generate a cover image when one was
   // requested and none exists yet. A failure here never fails the publication.
   await generateCoverImageForPost(result.post, result.draft.coverImagePrompt);
+  // Best-effort, post-commit (spec §2.5): cross-post to LinkedIn. Fires once per
+  // successful publish (re-publish is a 409), so there is one share per Post.
+  await crossPostPublishedPost(result.post);
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
@@ -158,5 +166,26 @@ async function generateCoverImageForPost(
     coverImagePrompt,
     posts: getPostRepository(),
     generate: createOpenAiCoverImageGenerator(),
+  });
+}
+
+/** Public site origin (no trailing slash) used to build canonical post URLs. */
+function siteUrl(): string {
+  const raw = process.env.SITE_URL?.trim() || "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
+}
+
+/**
+ * Cross-posts a freshly-published post to LinkedIn, when configured. Awaited but
+ * never throws — a share failure leaves the post published.
+ */
+async function crossPostPublishedPost(post: Post): Promise<void> {
+  if (!isLinkedInConfigured()) {
+    return;
+  }
+  await crossPostToLinkedIn({
+    post,
+    postUrl: `${siteUrl()}/posts/${post.slug}`,
+    share: createLinkedInPoster(),
   });
 }
