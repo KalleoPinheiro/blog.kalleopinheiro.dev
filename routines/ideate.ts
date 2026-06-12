@@ -1,0 +1,61 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { loadRoutinesConfig } from "./lib/config";
+import {
+  buildProposalPrompt,
+  type GenerateProposal,
+  parseProposalDraft,
+  proposalDraftSchema,
+} from "./lib/ideate-prompt";
+import { createRoutinesClient } from "./lib/routines-client";
+import { runIdeate } from "./lib/run-ideate";
+
+/**
+ * Ideate routine entrypoint (spec §5, Phase 5): `pnpm tsx routines/ideate.ts`.
+ *
+ * Reads the queued raw items over the Bearer API, asks Claude for one blog-post
+ * proposal per item (structured output), and POSTs each to
+ * `/api/routines/proposals`. All orchestration and prompt logic lives in the
+ * unit-tested `lib/` modules; this file is only the runtime wiring (real env,
+ * the Anthropic SDK call, exit code), and is therefore excluded from coverage.
+ */
+const DEFAULT_MODEL = "claude-opus-4-8";
+
+function buildGenerator(): GenerateProposal {
+  const client = new Anthropic();
+  const model = process.env.ROUTINE_IDEATE_MODEL?.trim() || DEFAULT_MODEL;
+
+  return async (item) => {
+    const { system, user } = buildProposalPrompt(item);
+    const message = await client.messages.parse({
+      model,
+      max_tokens: 4096,
+      thinking: { type: "adaptive" },
+      system,
+      messages: [{ role: "user", content: user }],
+      output_config: { format: zodOutputFormat(proposalDraftSchema) },
+    });
+    // Re-validate locally so a malformed draft fails here, not at the endpoint.
+    return parseProposalDraft(message.parsed_output);
+  };
+}
+
+async function main(): Promise<void> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    throw new Error("Missing required env var: ANTHROPIC_API_KEY");
+  }
+
+  const config = loadRoutinesConfig();
+  const client = createRoutinesClient(config);
+  const summary = await runIdeate({
+    client,
+    generate: buildGenerator(),
+    logger: console,
+  });
+  console.log("[ideate] done", JSON.stringify(summary));
+}
+
+main().catch((error) => {
+  console.error("[ideate] fatal", error);
+  process.exitCode = 1;
+});

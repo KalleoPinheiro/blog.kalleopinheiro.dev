@@ -1,9 +1,29 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
+import {
+  createProposalSchema,
+  type proposalStatusSchema,
+} from "@/modules/curation/domain/proposal.schema";
+import {
+  createRawItemSchema,
+  type rawItemSchema,
+  type rawItemStatusSchema,
+} from "@/modules/curation/domain/raw-item.schema";
 
 /** Payload accepted by `POST /api/routines/raw-items` (reused server schema). */
 export type RawItemPayload = z.infer<typeof createRawItemSchema>;
+
+/** A fully persisted RawItem as returned by the read endpoint. */
+export type RawItem = z.infer<typeof rawItemSchema>;
+
+/** RawItem lifecycle status used to filter the read endpoint. */
+export type RawItemStatus = z.infer<typeof rawItemStatusSchema>;
+
+/** Payload accepted by `POST /api/routines/proposals` (reused server schema). */
+export type ProposalPayload = z.infer<typeof createProposalSchema>;
+
+/** Proposal lifecycle status used to filter the read endpoint. */
+export type ProposalStatus = z.infer<typeof proposalStatusSchema>;
 
 /** Minimal `fetch` surface, injectable so tests never touch the network. */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -29,6 +49,21 @@ export interface IngestRawItemResult {
   readonly data: unknown;
 }
 
+/** Outcome of submitting an ideation proposal. */
+export interface SubmitProposalResult {
+  readonly status: number;
+  /** `201` — the proposal was created and its source RawItem consumed. */
+  readonly created: boolean;
+  /**
+   * `409` — the source RawItem was no longer `queued` (already consumed by a
+   * concurrent ideate run, G2). Surfaced rather than thrown so the routine can
+   * skip it and move on instead of aborting the batch.
+   */
+  readonly conflict: boolean;
+  /** The response envelope's `data` field (the created proposal on `201`). */
+  readonly data: unknown;
+}
+
 /** Raised when a routine endpoint answers with a non-2xx status. */
 export class RoutinesApiError extends Error {
   constructor(
@@ -45,6 +80,10 @@ export class RoutinesApiError extends Error {
 export interface RoutinesClient {
   /** Submits a discovered raw item to `POST /api/routines/raw-items`. */
   ingestRawItem(payload: RawItemPayload): Promise<IngestRawItemResult>;
+  /** Lists raw items from `GET /api/routines/raw-items`, optionally by status. */
+  listRawItems(status?: RawItemStatus): Promise<RawItem[]>;
+  /** Submits an ideation proposal to `POST /api/routines/proposals`. */
+  submitProposal(payload: ProposalPayload): Promise<SubmitProposalResult>;
 }
 
 interface Envelope {
@@ -84,6 +123,13 @@ export function createRoutinesClient(
     });
   }
 
+  async function get(route: string): Promise<Response> {
+    return doFetch(`${options.baseUrl}${route}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${options.apiKey}` },
+    });
+  }
+
   return {
     async ingestRawItem(payload) {
       const parsed = createRawItemSchema.parse(payload);
@@ -113,6 +159,52 @@ export function createRoutinesClient(
         status: response.status,
         created,
         deduplicated,
+        data: envelope?.data,
+      };
+    },
+
+    async listRawItems(status) {
+      const route = status
+        ? `/api/routines/raw-items?status=${encodeURIComponent(status)}`
+        : "/api/routines/raw-items";
+      const response = await get(route);
+      const envelope = (await response
+        .json()
+        .catch(() => null)) as Envelope | null;
+
+      if (!response.ok) {
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
+      return Array.isArray(envelope?.data) ? (envelope.data as RawItem[]) : [];
+    },
+
+    async submitProposal(payload) {
+      const parsed = createProposalSchema.parse(payload);
+      const route = "/api/routines/proposals";
+      const response = await post(route, parsed);
+      const envelope = (await response
+        .json()
+        .catch(() => null)) as Envelope | null;
+
+      // A 409 means the source RawItem is no longer queued (G2 compare-and-set).
+      // That's an expected skip, not a failure — report it instead of throwing.
+      if (response.status === 409) {
+        return {
+          status: 409,
+          created: false,
+          conflict: true,
+          data: envelope?.data,
+        };
+      }
+
+      if (response.status !== 201) {
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
+
+      return {
+        status: 201,
+        created: true,
+        conflict: false,
         data: envelope?.data,
       };
     },
