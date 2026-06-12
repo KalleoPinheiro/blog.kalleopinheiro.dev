@@ -54,6 +54,10 @@ async function main(): Promise<void> {
     logger: console,
   });
   console.log("[ingest] done", JSON.stringify(summary));
+  // Surface failures (failed feeds or item submissions) to the scheduler.
+  if (summary.failed > 0) {
+    process.exitCode = 1;
+  }
 }
 
 main().catch((error) => {

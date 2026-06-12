@@ -177,7 +177,13 @@ export function createRoutinesClient(
     if (!response.ok) {
       throw new RoutinesApiError(response.status, route, envelope);
     }
-    return Array.isArray(envelope?.data) ? (envelope.data as T[]) : [];
+    // The read endpoints always envelope a list as `{ data: [...] }`. A missing
+    // or non-array `data` is a malformed response — fail loud rather than
+    // silently yielding an empty list that callers would read as "nothing to do".
+    if (!Array.isArray(envelope?.data)) {
+      throw new RoutinesApiError(response.status, route, envelope);
+    }
+    return envelope.data as T[];
   }
 
   /**

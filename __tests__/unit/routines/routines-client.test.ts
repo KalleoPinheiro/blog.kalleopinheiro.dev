@@ -213,8 +213,8 @@ describe("Dado o listRawItems do cliente", () => {
     );
   });
 
-  it("Deve retornar lista vazia quando data não é um array", async () => {
-    // Arrange
+  it("Deve lançar RoutinesApiError quando data não é um array", async () => {
+    // Arrange: a malformed envelope must fail loud, not coerce to []
     const fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse(200, { success: true, data: null }));
@@ -225,7 +225,9 @@ describe("Dado o listRawItems do cliente", () => {
     });
 
     // Act & Assert
-    expect(await client.listRawItems("queued")).toEqual([]);
+    await expect(client.listRawItems("queued")).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
   });
 
   it("Deve lançar RoutinesApiError quando a resposta é não-2xx", async () => {

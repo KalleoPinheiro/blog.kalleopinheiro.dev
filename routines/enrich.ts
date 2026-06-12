@@ -55,6 +55,11 @@ async function main(): Promise<void> {
     logger: console,
   });
   console.log("[enrich] done", JSON.stringify(summary));
+  // Surface non-conflict failures to the scheduler. 409 conflicts are counted
+  // separately (summary.conflicts) and are an expected no-op, so they stay 0.
+  if (summary.failed > 0) {
+    process.exitCode = 1;
+  }
 }
 
 main().catch((error) => {
