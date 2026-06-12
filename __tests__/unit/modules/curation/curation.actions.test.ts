@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/modules/auth/services/session", () => ({ readSession: vi.fn() }));
@@ -8,6 +8,12 @@ vi.mock("@/modules/curation/services/cover-image.service", () => ({
   isCoverImageConfigured: vi.fn(() => false),
   createOpenAiCoverImageGenerator: vi.fn(() => vi.fn()),
   generateCoverImage: vi.fn(),
+}));
+// Same for the LinkedIn cross-post — defaults to "not configured".
+vi.mock("@/modules/curation/services/linkedin.service", () => ({
+  isLinkedInConfigured: vi.fn(() => false),
+  createLinkedInPoster: vi.fn(() => vi.fn()),
+  crossPostToLinkedIn: vi.fn(),
 }));
 
 import { readSession } from "@/modules/auth/services/session";
@@ -29,6 +35,10 @@ import {
   generateCoverImage,
   isCoverImageConfigured,
 } from "@/modules/curation/services/cover-image.service";
+import {
+  crossPostToLinkedIn,
+  isLinkedInConfigured,
+} from "@/modules/curation/services/linkedin.service";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 const sessionMock = vi.mocked(readSession);
@@ -62,6 +72,16 @@ const MISSING_ID = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
   sessionMock.mockReset();
+  // Clear call history on the side-effect mocks so per-test assertions about
+  // whether they were invoked don't see calls leaked from earlier tests.
+  vi.mocked(generateCoverImage).mockClear();
+  vi.mocked(crossPostToLinkedIn).mockClear();
+});
+
+// Unstub any env overrides (e.g. SITE_URL) so they never leak between tests,
+// even if a test throws before its own cleanup.
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("Dado o approveProposalAction", () => {
@@ -213,6 +233,36 @@ describe("Dado o publishDraftAction", () => {
         coverImagePrompt: null,
       }),
     );
+  });
+
+  it("Deve cross-postar no LinkedIn quando configurado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValueOnce(true);
+    vi.stubEnv("SITE_URL", "https://blog.dev/");
+    const id = await seedApprovedDraft("publicar-acao-linkedin");
+
+    const result = await publishDraftAction(id);
+
+    expect(result).toEqual({ success: true });
+    expect(crossPostToLinkedIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        post: expect.objectContaining({ slug: "publicar-acao-linkedin" }),
+        postUrl: "https://blog.dev/posts/publicar-acao-linkedin",
+      }),
+    );
+  });
+
+  it("Deve pular o cross-post quando SITE_URL não está definido", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValueOnce(true);
+    vi.stubEnv("SITE_URL", "");
+    const id = await seedApprovedDraft("publicar-acao-sem-site");
+
+    const result = await publishDraftAction(id);
+
+    // Publication still succeeds, but no localhost link is shared.
+    expect(result).toEqual({ success: true });
+    expect(crossPostToLinkedIn).not.toHaveBeenCalled();
   });
 
   it("Deve retornar conflito quando o rascunho não está approved", async () => {
