@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/modules/auth/services/session", () => ({ readSession: vi.fn() }));
@@ -76,6 +76,12 @@ beforeEach(() => {
   // whether they were invoked don't see calls leaked from earlier tests.
   vi.mocked(generateCoverImage).mockClear();
   vi.mocked(crossPostToLinkedIn).mockClear();
+});
+
+// Unstub any env overrides (e.g. SITE_URL) so they never leak between tests,
+// even if a test throws before its own cleanup.
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("Dado o approveProposalAction", () => {
@@ -244,7 +250,6 @@ describe("Dado o publishDraftAction", () => {
         postUrl: "https://blog.dev/posts/publicar-acao-linkedin",
       }),
     );
-    vi.unstubAllEnvs();
   });
 
   it("Deve pular o cross-post quando SITE_URL não está definido", async () => {
@@ -258,7 +263,6 @@ describe("Dado o publishDraftAction", () => {
     // Publication still succeeds, but no localhost link is shared.
     expect(result).toEqual({ success: true });
     expect(crossPostToLinkedIn).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
   });
 
   it("Deve retornar conflito quando o rascunho não está approved", async () => {

@@ -144,7 +144,9 @@ export async function publishDraftAction(
   await withDeadline("cover-image", () =>
     generateCoverImageForPost(result.post, result.draft.coverImagePrompt),
   );
-  await withDeadline("linkedin", () => crossPostPublishedPost(result.post));
+  await withDeadline("linkedin", (signal) =>
+    crossPostPublishedPost(result.post, signal),
+  );
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
@@ -159,17 +161,20 @@ const SIDE_EFFECT_TIMEOUT_MS = 10_000;
  */
 async function withDeadline(
   label: string,
-  run: () => Promise<void>,
+  run: (signal: AbortSignal) => Promise<void>,
 ): Promise<void> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${label} side effect timed out`)),
-      SIDE_EFFECT_TIMEOUT_MS,
-    );
+    timer = setTimeout(() => {
+      // Cancel the in-flight request so a timed-out side effect doesn't keep
+      // running (and can't write after the publication has been revalidated).
+      controller.abort();
+      reject(new Error(`${label} side effect timed out`));
+    }, SIDE_EFFECT_TIMEOUT_MS);
   });
   try {
-    await Promise.race([run(), deadline]);
+    await Promise.race([run(controller.signal), deadline]);
   } catch (error) {
     console.error(`[publish] ${label} side effect failed`, error);
   } finally {
@@ -210,7 +215,10 @@ function siteUrl(): string | null {
  * Cross-posts a freshly-published post to LinkedIn, when configured. Skips (and
  * logs) when `SITE_URL` is missing so a localhost link is never shared.
  */
-async function crossPostPublishedPost(post: Post): Promise<void> {
+async function crossPostPublishedPost(
+  post: Post,
+  signal?: AbortSignal,
+): Promise<void> {
   if (!isLinkedInConfigured()) {
     return;
   }
@@ -225,5 +233,6 @@ async function crossPostPublishedPost(post: Post): Promise<void> {
     post,
     postUrl: `${origin}/posts/${post.slug}`,
     share: createLinkedInPoster(),
+    signal,
   });
 }

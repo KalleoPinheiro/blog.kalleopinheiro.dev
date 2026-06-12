@@ -41,6 +41,15 @@ describe("Dado o isLinkedInConfigured", () => {
     // Act & Assert
     expect(isLinkedInConfigured()).toBe(false);
   });
+
+  it("Deve ser false quando o token está ausente", () => {
+    // Arrange
+    vi.stubEnv("LINKEDIN_ACCESS_TOKEN", "");
+    vi.stubEnv("LINKEDIN_AUTHOR_URN", "urn:li:person:abc");
+
+    // Act & Assert
+    expect(isLinkedInConfigured()).toBe(false);
+  });
 });
 
 describe("Dado o cross-post best-effort no LinkedIn", () => {
@@ -57,11 +66,32 @@ describe("Dado o cross-post best-effort no LinkedIn", () => {
     });
 
     // Assert
-    expect(share).toHaveBeenCalledWith({
-      url: "https://blog.dev/posts/edge-ai",
-      title: "Edge AI na prática",
-      text: "Lições de produção rodando modelos na borda.",
+    expect(share).toHaveBeenCalledWith(
+      {
+        url: "https://blog.dev/posts/edge-ai",
+        title: "Edge AI na prática",
+        text: "Lições de produção rodando modelos na borda.",
+      },
+      undefined,
+    );
+  });
+
+  it("Deve repassar o AbortSignal ao poster", async () => {
+    // Arrange
+    const share = vi.fn<LinkedInPoster>().mockResolvedValue(undefined);
+    const signal = new AbortController().signal;
+
+    // Act
+    await crossPostToLinkedIn({
+      post: POST,
+      postUrl: "https://blog.dev/posts/edge-ai",
+      share,
+      signal,
+      logger: silentLogger,
     });
+
+    // Assert
+    expect(share).toHaveBeenCalledWith(expect.anything(), signal);
   });
 
   it("Não deve lançar quando o share falha (best-effort)", async () => {

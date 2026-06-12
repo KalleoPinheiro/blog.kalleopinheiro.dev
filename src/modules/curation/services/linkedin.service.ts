@@ -10,7 +10,10 @@ export interface LinkedInShare {
 }
 
 /** Publishes a share to LinkedIn. Injectable so tests never hit the network. */
-export type LinkedInPoster = (share: LinkedInShare) => Promise<void>;
+export type LinkedInPoster = (
+  share: LinkedInShare,
+  signal?: AbortSignal,
+) => Promise<void>;
 
 /** Minimal logger surface; satisfied by `console`. */
 export type LinkedInLogger = Pick<Console, "error">;
@@ -39,6 +42,8 @@ export interface CrossPostDeps {
   readonly postUrl: string;
   readonly share: LinkedInPoster;
   readonly logger?: LinkedInLogger;
+  /** Aborts the in-flight request when the publish deadline fires. */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -50,11 +55,14 @@ export interface CrossPostDeps {
 export async function crossPostToLinkedIn(deps: CrossPostDeps): Promise<void> {
   const logger = deps.logger ?? console;
   try {
-    await deps.share({
-      url: deps.postUrl,
-      title: deps.post.title,
-      text: deps.post.excerpt,
-    });
+    await deps.share(
+      {
+        url: deps.postUrl,
+        title: deps.post.title,
+        text: deps.post.excerpt,
+      },
+      deps.signal,
+    );
   } catch (error) {
     // Best-effort (spec §2.5): never revert a committed publication.
     logger.error(
@@ -89,9 +97,10 @@ export function createLinkedInPoster(
     process.env.LINKEDIN_API_VERSION?.trim() ||
     DEFAULT_API_VERSION;
 
-  return async (share) => {
+  return async (share, signal) => {
     const response = await doFetch("https://api.linkedin.com/rest/posts", {
       method: "POST",
+      signal,
       headers: {
         authorization: `Bearer ${options.accessToken}`,
         "content-type": "application/json",
