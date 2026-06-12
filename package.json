@@ -18,6 +18,7 @@
     "db:reset": "echo '⚠️  DESTRUCTIVE: drops the local DB volume (docker compose down -v) and all its data. Ctrl-C within 5s to abort…' && sleep 5 && docker compose down -v && docker compose up -d --wait db && pnpm db:migrate && pnpm db:seed",
     "routine:ingest": "tsx routines/ingest.ts",
     "routine:ideate": "tsx routines/ideate.ts",
+    "routine:enrich": "tsx routines/enrich.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "cypress run",

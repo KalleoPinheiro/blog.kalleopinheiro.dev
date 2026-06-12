@@ -20,7 +20,13 @@ const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
 function clientWith(
   ingestRawItem: RoutinesClient["ingestRawItem"],
 ): RoutinesClient {
-  return { ingestRawItem, listRawItems: vi.fn(), submitProposal: vi.fn() };
+  return {
+    ingestRawItem,
+    listRawItems: vi.fn(),
+    submitProposal: vi.fn(),
+    listProposals: vi.fn(),
+    submitDraft: vi.fn(),
+  };
 }
 
 function result(overrides: Partial<IngestRawItemResult>): IngestRawItemResult {
