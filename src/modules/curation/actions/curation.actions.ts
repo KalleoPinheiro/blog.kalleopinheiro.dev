@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { readSession } from "@/modules/auth/services/session";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
+import type { Post } from "@/modules/posts/domain/post.types";
 import {
   approveDraft,
   approveProposal,
@@ -15,6 +17,11 @@ import {
 import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
 import { withPublishTransaction } from "../data/publish.transaction";
+import {
+  createOpenAiCoverImageGenerator,
+  generateCoverImage,
+  isCoverImageConfigured,
+} from "../services/cover-image.service";
 
 export type AdminActionResult =
   | { success: true }
@@ -126,7 +133,30 @@ export async function publishDraftAction(
   if (!result.ok) {
     return { success: false, error: PUBLISH_ERRORS[result.reason] };
   }
+  // Best-effort, post-commit (spec §2.5): generate a cover image when one was
+  // requested and none exists yet. A failure here never fails the publication.
+  await generateCoverImageForPost(result.post, result.draft.coverImagePrompt);
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
+}
+
+/**
+ * Generates and attaches a cover image after a successful publish, when OpenAI
+ * is configured. Awaited so the revalidated pages reflect the new image, but the
+ * underlying service never throws — an image failure leaves the post published.
+ */
+async function generateCoverImageForPost(
+  post: Post,
+  coverImagePrompt: string | null,
+): Promise<void> {
+  if (!isCoverImageConfigured()) {
+    return;
+  }
+  await generateCoverImage({
+    post,
+    coverImagePrompt,
+    posts: getPostRepository(),
+    generate: createOpenAiCoverImageGenerator(),
+  });
 }
