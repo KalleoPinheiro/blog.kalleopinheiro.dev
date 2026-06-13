@@ -4,10 +4,12 @@
  * Ideate/Enrich routines, which call Claude), the admin approves each step and
  * publishes through the real UI, and the post appears on the public site.
  *
- * The routine API key is provided to Cypress as `CYPRESS_ROUTINES_API_KEY` and
- * must match the server's `ROUTINES_API_KEY` (wired in the `test:ci` script).
+ * The routine key is a fixed test value that must match `ROUTINES_API_KEY` in
+ * the server's env (`.github/workflows/test-e2e.yml` job env and the `test:ci`
+ * script). `Cypress.env()` is disabled (`allowCypressEnv: false`), so the value
+ * is a literal here rather than read from the environment.
  */
-const ROUTINES_API_KEY = Cypress.env("ROUTINES_API_KEY");
+const ROUTINES_API_KEY = "e2e-routines-key-0123456789abcdef";
 
 // Unique per run so re-runs never collide on the published slug.
 const STAMP = Date.now();

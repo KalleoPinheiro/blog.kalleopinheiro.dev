@@ -46,6 +46,10 @@ jobs:
     # (no Postgres needed). Production sets DATABASE_URL instead.
     env:
       USE_IN_MEMORY: "true"
+      # Bearer secret the curation E2E uses to seed proposals/drafts via the
+      # routine endpoints. Must match the literal in
+      # __tests__/e2e/curation/publish-flow.cy.ts (Cypress.env is disabled).
+      ROUTINES_API_KEY: "e2e-routines-key-0123456789abcdef"
 
     strategy:
       matrix:

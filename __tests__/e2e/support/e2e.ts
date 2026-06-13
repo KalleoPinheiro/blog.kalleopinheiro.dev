@@ -22,12 +22,11 @@ declare global {
 Cypress.Commands.add("loginAsAdmin", () => {
   cy.session("admin", () => {
     cy.visit("/login");
-    cy.get('input[name="email"]').type(
-      Cypress.env("ADMIN_EMAIL") || "admin@blog.dev",
-    );
-    cy.get('input[name="password"]').type(
-      Cypress.env("ADMIN_PASSWORD") || "admin123",
-    );
+    // Credentials match the in-memory seed defaults used by the E2E job
+    // (USE_IN_MEMORY with no AUTH_ADMIN_* override). Hardcoded because
+    // `Cypress.env()` is disabled (`allowCypressEnv: false`).
+    cy.get('input[name="email"]').type("admin@blog.dev");
+    cy.get('input[name="password"]').type("admin123");
     cy.get('button[type="submit"]').click();
     cy.url().should("include", "/admin");
   });
