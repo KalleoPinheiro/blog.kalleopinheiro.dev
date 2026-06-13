@@ -24,12 +24,24 @@ export interface InMemoryDatabase {
   idempotencyKeys: Map<string, IdempotencyRecord>;
 }
 
-let database: InMemoryDatabase | undefined;
+/**
+ * Stored on `globalThis` under a registry symbol so the singleton is shared
+ * across every module bundle in the same Node process. Next.js can evaluate
+ * route handlers and server components in separate module registries, each with
+ * its own module-level state — a plain `let` would give a route's writes and a
+ * page's reads different maps (the G1 defect). `globalThis` unifies them.
+ */
+const DATABASE_KEY = Symbol.for("blog.inMemoryDatabase");
+
+type GlobalWithDatabase = typeof globalThis & {
+  [DATABASE_KEY]?: InMemoryDatabase;
+};
 
 /** Returns the process-wide database singleton, seeded once on first access. */
 export function getDatabase(): InMemoryDatabase {
-  if (!database) {
-    database = {
+  const globalScope = globalThis as GlobalWithDatabase;
+  if (!globalScope[DATABASE_KEY]) {
+    const database: InMemoryDatabase = {
       posts: new Map(),
       users: new Map(),
       rawItems: new Map(),
@@ -39,6 +51,7 @@ export function getDatabase(): InMemoryDatabase {
       idempotencyKeys: new Map(),
     };
     seedDatabase(database);
+    globalScope[DATABASE_KEY] = database;
   }
-  return database;
+  return globalScope[DATABASE_KEY];
 }
