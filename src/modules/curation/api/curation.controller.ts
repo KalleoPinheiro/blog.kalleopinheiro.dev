@@ -69,6 +69,11 @@ export async function ingestRawItem(
     return { ok: true, created: undefined };
   }
   const queued = await repository.queue(created.id);
+  // `queue` is a compare-and-set on `new → queued`; it only returns undefined if
+  // the row is no longer `new`. We just created it as `new`, so this is
+  // effectively unreachable — the fallback is a defensive guard that returns the
+  // freshly-created (still `new`) item rather than throwing, so ingestion never
+  // fails on this edge.
   return { ok: true, created: queued ?? created };
 }
 
