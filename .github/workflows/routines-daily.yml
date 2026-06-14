@@ -1,0 +1,67 @@
+# Daily Curation Routines (gaps-and-roadmap Phase B)
+#
+# Runs the Claude Code Routines on a schedule against the DEPLOYED app:
+# ingest (discover RSS) -> ideate (queued -> proposals via Claude) -> enrich
+# (approved proposals -> drafts via Claude). New proposals/drafts trigger the
+# app's Web Push notification, so the admin is alerted on mobile to review.
+#
+# Required GitHub repo secrets:
+#   ROUTINES_BASE_URL   public origin of the deployed app (e.g. https://blog.dev)
+#   ROUTINES_API_KEY    Bearer secret guarding /api/routines/* (matches the app)
+#   ANTHROPIC_API_KEY   Claude API key (ideate + enrich)
+#   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest
+# Optional repo variables (vars):
+#   ROUTINE_IDEATE_MODEL / ROUTINE_ENRICH_MODEL  override the default model
+
+name: Daily Curation Routines
+
+on:
+  schedule:
+    # 08:00 UTC every day. Adjust as needed (cron is always UTC).
+    - cron: "0 8 * * *"
+  workflow_dispatch: {}
+
+# Avoid overlapping runs if a previous one is still going.
+concurrency:
+  group: routines-daily
+  cancel-in-progress: false
+
+jobs:
+  routines:
+    runs-on: ubuntu-latest
+
+    env:
+      ROUTINES_BASE_URL: ${{ secrets.ROUTINES_BASE_URL }}
+      ROUTINES_API_KEY: ${{ secrets.ROUTINES_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ROUTINE_RSS_FEEDS: ${{ secrets.ROUTINE_RSS_FEEDS }}
+      ROUTINE_IDEATE_MODEL: ${{ vars.ROUTINE_IDEATE_MODEL }}
+      ROUTINE_ENRICH_MODEL: ${{ vars.ROUTINE_ENRICH_MODEL }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Each routine exits non-zero on a non-conflict failure, so `&&` stops the
+      # chain and fails the job — surfacing the problem to the Actions UI.
+      - name: Ingest (discover RSS → raw-items)
+        run: pnpm routine:ingest
+
+      - name: Ideate (queued raw-items → proposals)
+        run: pnpm routine:ideate
+
+      - name: Enrich (approved proposals → drafts)
+        run: pnpm routine:enrich
