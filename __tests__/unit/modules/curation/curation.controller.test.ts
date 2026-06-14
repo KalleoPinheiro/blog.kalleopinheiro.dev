@@ -239,18 +239,22 @@ describe("Dado o ingestRawItem", () => {
     repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
   });
 
-  it("Deve canonicalizar o sourceUrl e criar o item", async () => {
+  it("Deve canonicalizar o sourceUrl, criar e auto-enfileirar o item", async () => {
     // Act
     const result = await ingestRawItem(repository, rawItemInput);
 
-    // Assert
+    // Assert: created and transitioned new → queued so Ideate can consume it
     expect(result).toEqual({
       ok: true,
       created: expect.objectContaining({
         sourceUrl: "https://example.com/a",
-        status: "new",
+        status: "queued",
       }),
     });
+    // And it is discoverable in the ideation queue.
+    const queue = await listRawItems(repository, "queued");
+    expect(queue).toHaveLength(1);
+    expect(queue[0].sourceUrl).toBe("https://example.com/a");
   });
 
   it("Deve deduplicar (created undefined) quando o sourceUrl canônico já existe", async () => {

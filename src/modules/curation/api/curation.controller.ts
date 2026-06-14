@@ -44,9 +44,14 @@ export type IngestResult =
   | { readonly ok: false; readonly reason: "invalid_url" };
 
 /**
- * Canonicalizes the source URL (spec §1.1) and ingests the item with dedup.
- * Canonicalization is the URL validation boundary: a throw becomes `invalid_url`
- * rather than a 500.
+ * Canonicalizes the source URL (spec §1.1), ingests the item with dedup, and
+ * auto-queues it for ideation. Canonicalization is the URL validation boundary:
+ * a throw becomes `invalid_url` rather than a 500.
+ *
+ * Auto-queue (gaps-and-roadmap Phase A): the Ingest routine is the triage actor,
+ * so a freshly discovered item transitions `new → queued` immediately —
+ * otherwise it would sit in `new` and Ideate, which reads `queued`, would never
+ * pick it up. Trend-based selection is applied later, at ideation.
  */
 export async function ingestRawItem(
   repository: RawItemRepository,
@@ -59,7 +64,12 @@ export async function ingestRawItem(
     return { ok: false, reason: "invalid_url" };
   }
   const created = await repository.ingest({ ...input, sourceUrl });
-  return { ok: true, created };
+  if (!created) {
+    // Dedup no-op: a known canonical sourceUrl was re-ingested.
+    return { ok: true, created: undefined };
+  }
+  const queued = await repository.queue(created.id);
+  return { ok: true, created: queued ?? created };
 }
 
 /** Lists raw items, optionally narrowed to a single status (e.g. the queue). */
