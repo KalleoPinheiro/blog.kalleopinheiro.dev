@@ -40,6 +40,11 @@ function routinePost<T>(path: string, body: Cypress.RequestBody) {
 describe("Fluxo de curadoria → publicação", () => {
   it("aprova proposta e rascunho e publica o post no site", () => {
     cy.loginAsAdmin();
+    // Admin mutations run as Server Actions that POST to the page path. Wait on
+    // those POSTs (not the client-side router.refresh) and re-visit for a fresh
+    // server render, so the assertions are deterministic instead of racing the
+    // refresh.
+    cy.intercept("POST", "**/admin/curation/**").as("curationAction");
 
     // 1. Ideate output: a pending proposal (rawItemId null → no item to consume).
     routinePost<{ id: string }>("/api/routines/proposals", {
@@ -53,8 +58,7 @@ describe("Fluxo de curadoria → publicação", () => {
       cy.visit(`/admin/curation/proposals/${proposal.id}`);
       cy.contains(PROPOSAL_TITLE).should("be.visible");
       cy.contains("button", "aprovar").click();
-      // Once approved, the pending-only review controls disappear.
-      cy.contains("button", "aprovar").should("not.exist");
+      cy.wait("@curationAction"); // proposal is approved server-side
 
       // 3. Enrich output: a draft that consumes the approved proposal.
       routinePost<{ id: string }>("/api/routines/drafts", {
@@ -71,9 +75,11 @@ describe("Fluxo de curadoria → publicação", () => {
         cy.visit(`/admin/curation/drafts/${draft.id}`);
         cy.contains(DRAFT_TITLE).should("be.visible");
         cy.contains("button", "aprovar").click();
-        // After approval the publish control appears; publish creates the Post.
+        cy.wait("@curationAction"); // draft is approved server-side
+        // Re-visit for a fresh render that shows the publish control.
+        cy.visit(`/admin/curation/drafts/${draft.id}`);
         cy.contains("button", "publicar").click();
-        cy.contains("button", "publicar").should("not.exist");
+        cy.wait("@curationAction"); // draft is published, Post created
 
         // 5. The published post is live on the public site.
         cy.visit(`/posts/${SLUG}`);
