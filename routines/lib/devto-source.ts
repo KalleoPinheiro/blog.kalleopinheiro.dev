@@ -65,6 +65,11 @@ export async function fetchDevtoItems(
 
   const items: RawItemPayload[] = [];
   for (const entry of body) {
+    // Drop non-object entries (null, strings, …) instead of throwing on
+    // property access — keeps one malformed entry from aborting the source.
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
     const record = entry as Record<string, unknown>;
     const candidate = {
       sourceType: "devto" as const,

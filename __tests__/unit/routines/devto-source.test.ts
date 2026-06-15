@@ -20,7 +20,7 @@ function article(overrides: Record<string, unknown> = {}) {
 const CONFIG: DevtoConfig = { tag: "javascript", perPage: 30 };
 
 describe("Dado o discovery de itens do dev.to", () => {
-  it("Deve mapear um artigo válido para o payload de raw item", async () => {
+  it("Deve mapear o artigo para o payload de raw item quando ele é válido", async () => {
     // Arrange
     const fetchJson = vi.fn().mockResolvedValue([article()]);
 
@@ -39,7 +39,7 @@ describe("Dado o discovery de itens do dev.to", () => {
     });
   });
 
-  it("Deve consultar a API com tag e per_page", async () => {
+  it("Deve consultar a API com tag e per_page quando ambos são configurados", async () => {
     // Arrange
     const fetchJson = vi.fn().mockResolvedValue([]);
 
@@ -65,7 +65,7 @@ describe("Dado o discovery de itens do dev.to", () => {
     );
   });
 
-  it("Deve descartar artigos que falham o schema (sem url ou título)", async () => {
+  it("Deve descartar artigos quando falham o schema (sem url ou título)", async () => {
     // Arrange: one valid, one missing url, one missing title.
     const fetchJson = vi
       .fn()
@@ -98,6 +98,21 @@ describe("Dado o discovery de itens do dev.to", () => {
     expect(items[0].publishedAt).toBeNull();
   });
 
+  it("Deve descartar entradas não-objeto quando a lista contém null/strings", async () => {
+    // Arrange: a null and a string among valid articles must not throw.
+    const fetchJson = vi
+      .fn()
+      .mockResolvedValue([null, "not-an-object", article()]);
+
+    // Act
+    const items = await fetchDevtoItems(CONFIG, fetchJson);
+
+    // Assert
+    expect(items.map((i) => i.sourceUrl)).toEqual([
+      "https://dev.to/autor/um-artigo-123",
+    ]);
+  });
+
   it("Deve retornar vazio quando a resposta não é uma lista", async () => {
     // Arrange: dev.to returns an error object instead of an array.
     const fetchJson = vi.fn().mockResolvedValue({ error: "rate limited" });
@@ -111,7 +126,7 @@ describe("Dado o discovery de itens do dev.to", () => {
 });
 
 describe("Dada a fonte dev.to como ItemSource", () => {
-  it("Deve expor um label e delegar o discover ao fetchDevtoItems", async () => {
+  it("Deve expor um label e delegar o discover ao fetchDevtoItems quando construída via devtoSource", async () => {
     // Arrange
     const fetchJson = vi.fn().mockResolvedValue([article()]);
     const source = devtoSource({ tag: "rust" }, fetchJson);

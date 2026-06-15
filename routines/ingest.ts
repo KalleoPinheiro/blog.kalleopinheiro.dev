@@ -62,10 +62,12 @@ function parseDevtoTags(raw: string | undefined): string[] {
   if (!raw) {
     return [];
   }
-  return raw
+  const tags = raw
     .split(",")
     .map((tag) => tag.trim())
     .filter((tag) => tag.length > 0);
+  // Dedupe so `ai,ai` doesn't build two identical sources (redundant calls).
+  return [...new Set(tags)];
 }
 
 function buildSources(): ItemSource[] {

@@ -58,7 +58,7 @@ function result(overrides: Partial<IngestRawItemResult>): IngestRawItemResult {
 }
 
 describe("Dada a orquestração do Ingest", () => {
-  it("Deve agregar created e deduplicated em todas as fontes", async () => {
+  it("Deve agregar created e deduplicated quando várias fontes retornam itens", async () => {
     // Arrange
     const sources = [
       sourceOf("a", [payload("https://a.dev/1"), payload("https://a.dev/2")]),
@@ -134,7 +134,7 @@ describe("Dada a orquestração do Ingest", () => {
     expect(summary).toMatchObject({ created: 1, failed: 1, discovered: 2 });
   });
 
-  it("Deve funcionar sem logger injetado (usa o noop)", async () => {
+  it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
     const sources = [sourceOf("a", [payload("https://a.dev/1")])];
     const client = clientWith(
