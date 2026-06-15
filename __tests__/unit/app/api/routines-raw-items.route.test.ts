@@ -88,15 +88,15 @@ describe("Dado o POST /api/routines/raw-items", () => {
     expect(response.status).toBe(400);
   });
 
-  it("Deve criar o item e responder 201 na primeira ingestão", async () => {
+  it("Deve criar, auto-enfileirar e responder 201 na primeira ingestão", async () => {
     // Act
     const response = await POST(authed());
     const json = await response.json();
 
-    // Assert
+    // Assert: the item is created and auto-queued (new → queued) for Ideate.
     expect(response.status).toBe(201);
     expect(json.success).toBe(true);
-    expect(json.data.status).toBe("new");
+    expect(json.data.status).toBe("queued");
     expect(json.data.sourceUrl).toBe("https://example.com/article");
   });
 

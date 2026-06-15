@@ -1,6 +1,7 @@
 import type { GenerateProposal } from "./ideate-prompt";
 import type { RoutinesClient } from "./routines-client";
 import type { RoutineLogger } from "./run-ingest";
+import { selectTrending } from "./trends";
 
 /** Default cap on how many queued items one ideate run consumes. */
 export const DEFAULT_IDEATE_LIMIT = 10;
@@ -46,7 +47,9 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   const limit = deps.limit ?? DEFAULT_IDEATE_LIMIT;
 
   const queued = await deps.client.listRawItems("queued");
-  const batch = queued.slice(0, limit);
+  // Phase C: pick the strongest trends (recurring topics + recency), not the
+  // first N by ingestion order.
+  const batch = selectTrending(queued, limit);
 
   let created = 0;
   let conflicts = 0;
