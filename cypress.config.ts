@@ -10,5 +10,13 @@ export default defineConfig({
     viewportWidth: 1280,
     viewportHeight: 720,
     allowCypressEnv: false,
+    // Surface only the E2E inputs the specs need (read via `cy.env()`), sourced
+    // from the process environment — never committed literals. Absent values
+    // stay undefined so the specs fail fast with a clear message.
+    env: {
+      ROUTINES_API_KEY: process.env.ROUTINES_API_KEY,
+      E2E_ADMIN_EMAIL: process.env.E2E_ADMIN_EMAIL,
+      E2E_ADMIN_PASSWORD: process.env.E2E_ADMIN_PASSWORD,
+    },
   },
 });

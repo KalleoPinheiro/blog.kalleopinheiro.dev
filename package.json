@@ -25,7 +25,7 @@
     "test:e2e:open": "cypress open",
     "test:coverage": "vitest run --coverage",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:ci": "bash -c 'export USE_IN_MEMORY=true; pnpm build && pnpm dev > /tmp/test-ci-server.log 2>&1 & SERVER_PID=$!; trap \"kill $SERVER_PID 2>/dev/null || true\" EXIT; sleep 2; timeout 30 bash -c \"until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 0.5; done\" && pnpm test:coverage && pnpm test:e2e'"
+    "test:ci": "bash -c 'export USE_IN_MEMORY=true; export AUTH_SECRET=${AUTH_SECRET:?set AUTH_SECRET for the E2E server}; export ROUTINES_API_KEY=${ROUTINES_API_KEY:?set ROUTINES_API_KEY for the E2E run}; export E2E_ADMIN_EMAIL=${E2E_ADMIN_EMAIL:?set E2E_ADMIN_EMAIL}; export E2E_ADMIN_PASSWORD=${E2E_ADMIN_PASSWORD:?set E2E_ADMIN_PASSWORD}; export AUTH_ADMIN_EMAIL=$E2E_ADMIN_EMAIL; export AUTH_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD; pnpm build && pnpm dev > /tmp/test-ci-server.log 2>&1 & SERVER_PID=$!; trap \"kill $SERVER_PID 2>/dev/null || true\" EXIT; sleep 2; timeout 30 bash -c \"until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 0.5; done\" && pnpm test:coverage && pnpm test:e2e'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
