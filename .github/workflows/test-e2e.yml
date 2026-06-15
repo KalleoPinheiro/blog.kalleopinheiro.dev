@@ -44,15 +44,22 @@ jobs:
     # The server renders pages from the repository at request time. E2E is an
     # explicit test context, so it opts into the deterministic in-memory seed
     # (no Postgres needed). Production sets DATABASE_URL instead.
+    # E2E test inputs come from repository variables (non-sensitive fixtures for
+    # the in-memory server), not committed literals. Set these under
+    # Settings → Secrets and variables → Actions → Variables:
+    #   E2E_ROUTINES_API_KEY, E2E_AUTH_SECRET, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD
+    # An unset value leaves the var empty, so the server (AUTH_SECRET) and the
+    # specs (cy.env) fail fast with a clear message.
     env:
       USE_IN_MEMORY: "true"
-      # Signs the admin session JWT. Required for the curation E2E's login;
-      # no default exists, so an unset value throws on sign-in.
-      AUTH_SECRET: "e2e-auth-secret-0123456789abcdef"
-      # Bearer secret the curation E2E uses to seed proposals/drafts via the
-      # routine endpoints. Must match the literal in
-      # __tests__/e2e/curation/publish-flow.cy.ts (Cypress.env is disabled).
-      ROUTINES_API_KEY: "e2e-routines-key-0123456789abcdef"
+      # Server side: signs the admin session JWT and seeds the admin user.
+      AUTH_SECRET: ${{ vars.E2E_AUTH_SECRET }}
+      ROUTINES_API_KEY: ${{ vars.E2E_ROUTINES_API_KEY }}
+      AUTH_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+      AUTH_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD }}
+      # Cypress side (read via cy.env): must match the server's values above.
+      E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD }}
 
     strategy:
       matrix:

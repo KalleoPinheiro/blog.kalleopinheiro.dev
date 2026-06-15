@@ -10,9 +10,10 @@ declare global {
   namespace Cypress {
     interface Chainable {
       /**
-       * Signs in as the seeded admin via the real login form and caches the
-       * session cookie across tests (`cy.session`). Credentials match the
-       * in-memory seed defaults used in CI (`admin@blog.dev` / `admin123`).
+       * Signs in as the admin via the real login form and caches the session
+       * cookie across tests (`cy.session`). Credentials are read from the
+       * environment (`E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD`) — never hardcoded
+       * — and must match the admin the E2E server seeds.
        */
       loginAsAdmin(): Chainable<void>;
     }
@@ -20,15 +21,26 @@ declare global {
 }
 
 Cypress.Commands.add("loginAsAdmin", () => {
-  cy.session("admin", () => {
-    cy.visit("/login");
-    // Credentials match the in-memory seed defaults used by the E2E job
-    // (USE_IN_MEMORY with no AUTH_ADMIN_* override). Hardcoded because
-    // `Cypress.env()` is disabled (`allowCypressEnv: false`).
-    cy.get('input[name="email"]').type("admin@blog.dev");
-    cy.get('input[name="password"]').type("admin123");
-    cy.get('button[type="submit"]').click();
-    cy.url().should("include", "/admin");
+  cy.env(["E2E_ADMIN_EMAIL", "E2E_ADMIN_PASSWORD"]).then((env) => {
+    const email = env.E2E_ADMIN_EMAIL as string | undefined;
+    const password = env.E2E_ADMIN_PASSWORD as string | undefined;
+    // Fail fast with a clear message instead of submitting blank credentials.
+    expect(email, "E2E_ADMIN_EMAIL must be provided to the E2E run").to.be.a(
+      "string",
+    ).and.not.be.empty;
+    expect(
+      password,
+      "E2E_ADMIN_PASSWORD must be provided to the E2E run",
+    ).to.be.a("string").and.not.be.empty;
+
+    // Key the cached session by email so a credential change invalidates it.
+    cy.session(["admin", email as string], () => {
+      cy.visit("/login");
+      cy.get('input[name="email"]').type(email as string);
+      cy.get('input[name="password"]').type(password as string);
+      cy.get('button[type="submit"]').click();
+      cy.url().should("include", "/admin");
+    });
   });
 });
 
