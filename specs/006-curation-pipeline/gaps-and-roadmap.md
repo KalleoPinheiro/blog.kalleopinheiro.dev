@@ -1,0 +1,123 @@
+# Curation Pipeline — Gaps & Roadmap to the Automated Goal
+
+**Created**: 2026-06-14
+**Status**: review of the implemented pipeline against the end goal
+
+## Progress
+
+- ✅ **Phase A** — `new → queued` auto-queue (ingested items now feed ideate).
+- ✅ **Phase B** — daily scheduler (`routines-daily.yml`, cron `0 8 * * *`).
+- ✅ **Phase C** — trend detection (`selectTrending`: recurring topics + recency).
+- 🟡 **Phase D** — multi-source ingestion: source abstraction (`ItemSource`)
+  landed; **dev.to** added as the first non-RSS source. HN / Reddit / GitHub
+  Trending / X to follow behind the same interface.
+- 🔴 **Phases E–G** — actionable notifications, cost/observability, production.
+
+The end goal: **daily and automatically** discover technical IT content from
+relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,
+generate a blog-post draft, **notify the owner on mobile**, and wait for the
+owner's review/authorization before publishing.
+
+This document reviews what is built (Phases 0–6, plus partial 7–8 in `plan.md`),
+identifies the gaps that still block the end goal, and proposes a phased plan to
+close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md`
+(the Phase-0 architectural review).
+
+## What is built (and solid)
+
+- **Curation domain** — RawItem / Proposal / Draft / PushSubscription with state
+  machines and compare-and-set transitions; Postgres + in-memory adapters behind
+  async ports; idempotency (`Idempotency-Key` + content dedup on canonical URL).
+- **Routine scripts** — `ingest` (RSS), `ideate` (Claude), `enrich` (Claude) as
+  injectable, unit-tested `tsx` scripts that POST to the Bearer endpoints.
+- **Bearer endpoints** — `/api/routines/*` for ingest/list/submit, idempotent.
+- **Admin UI** — `/admin/curation` approve / reject / request-revision / publish.
+- **Web Push** — VAPID sender, `manifest.webmanifest`, `sw.js`, subscribe routes;
+  `notifyNewSubmission` fires on new proposal/draft and on publish.
+- **Auto-publish** — atomic `createPost` + draft transition; best-effort cover
+  image (OpenAI) and LinkedIn cross-post.
+- **Quality** — ~539 unit tests (≥90% coverage), E2E publish flow, runbook.
+
+## Gaps (by severity)
+
+### Critical — block the "automated daily" goal
+
+1. **No scheduler.** The routines exist only as manual `pnpm tsx` scripts; no
+   cron / GitHub Actions workflow runs them. Nothing happens automatically.
+2. **Broken pipeline link `new → queued`.** `ingest` creates RawItems as `new`;
+   `ideate` reads `?status=queued`. The repository has `queue(id)` but **nothing
+   calls it** (no triage UI, no auto-queue), so `ideate` always finds an empty
+   queue even when ingest succeeds.
+3. **No trend detection.** "Surface the biggest trends" is unmet: ingest stores
+   every RSS item and ideate takes the *first N* (`slice(0, limit)`) — no scoring
+   by recency / cross-source frequency / engagement, and no multi-day topic
+   aggregation.
+4. **Sources are RSS-only.** `sourceType` allows `twitter`/`linkedin`/`manual`,
+   but only `rss-source.ts` exists. "Twitter, etc." (X, Hacker News, Reddit,
+   dev.to, GitHub Trending) is not covered.
+
+### Important
+
+1. **Production DB not provisioned** (Supabase / Phase 7). Operational; runbook
+   documents the steps.
+2. **No structured observability** (pino / Phase 8). Routine runs log via
+   `console`; no metrics or failure alerting beyond the process exit code.
+3. **No LLM cost guardrails.** Claude/OpenAI calls have no per-run token/cost cap
+   or rate limit — a financial risk once it runs daily.
+4. **Notification is not actionable on mobile.** Push fires, but there is no
+   action button (approve/reject from the notification) and no fallback channel
+   (email / Telegram) when a push expires or fails.
+
+### Minor
+
+- Trend dedup is by URL only (no tracking of a topic trending across days).
+- A cover image is orphaned (not deleted) when a publication is rolled back.
+- No metrics/analytics dashboard.
+
+## Phased plan to close the gaps
+
+Ordered by dependency. Phase A unblocks the pipeline; without it nothing
+downstream produces output, even when run by hand.
+
+### Phase A — Close the `new → queued` link (critical, prerequisite)
+
+Auto-queue discovered items so `ideate` has input. The routine is an authorized
+triage actor (`plan.md` state-machine table). Keep human judgment at the
+proposal/draft stage, not the raw-item stage. Acceptance: an ingested item
+becomes `queued` and `ideate` produces a proposal from it.
+
+### Phase B — Daily scheduler (critical)
+
+A GitHub Actions `schedule: cron` (or external scheduler) that runs
+`ingest → ideate → enrich` in sequence with the required secrets. Exit codes
+already surface failures. Acceptance: the cycle runs unattended each day and the
+owner is notified by push.
+
+### Phase C — Trend detection (critical — the "biggest trends")
+
+A scoring/ranking step: normalize signals (recency, number of sources covering a
+topic, engagement when available), group by topic, and have `ideate` select the
+**top-N by score** rather than the first N. Persist the score on the RawItem.
+Acceptance: proposals come from real trends, not arrival order.
+
+### Phase D — Multi-source ingestion (important)
+
+Add sources behind the same injectable fetcher interface as `rss-source`: Hacker
+News (Algolia API), dev.to, Reddit, GitHub Trending, and X/Twitter (if API
+access exists). Each maps to `createRawItemSchema` with its `sourceType`.
+
+### Phase E — Actionable notifications + fallback (important)
+
+Notification action buttons (Approve / View / Reject via `notificationclick` in
+`sw.js` → admin endpoint), a mobile deep-link to the review screen, and a
+fallback channel (Telegram bot or email) when push is unavailable.
+
+### Phase F — Cost guardrails + observability (important)
+
+`pino` JSON logging on routine runs and push delivery; per-run token/cost ceiling
+and a daily item cap; alert on consecutive failures.
+
+### Phase G — Production (Supabase) + hardening (important)
+
+Provision Supabase (per the runbook), rotate keys, smoke-test, and run the full
+E2E cycle against the deployed environment.
