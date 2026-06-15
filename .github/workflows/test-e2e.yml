@@ -45,22 +45,22 @@ jobs:
     # explicit test context, so it opts into the deterministic in-memory seed
     # (no Postgres needed). Production sets DATABASE_URL instead.
     #
-    # These are non-sensitive CI fixtures for the ephemeral in-memory server.
-    # Each falls back to a default so CI runs out of the box; override any of
-    # them with a repository variable (Settings → Secrets and variables →
-    # Actions → Variables): E2E_AUTH_SECRET, E2E_ROUTINES_API_KEY,
-    # E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD. The application/test source never
-    # hardcodes these — they are read from the environment (cy.env / process.env).
+    # E2E inputs come from repository variables (non-sensitive fixtures for the
+    # ephemeral in-memory server), never committed literals. Set them under
+    # Settings → Secrets and variables → Actions → Variables:
+    #   E2E_AUTH_SECRET, E2E_ROUTINES_API_KEY, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD
+    # An unset value stays empty, so the server (AUTH_SECRET) and the specs
+    # (cy.env) fail fast with a clear message.
     env:
       USE_IN_MEMORY: "true"
       # Server side: signs the admin session JWT and seeds the admin user.
-      AUTH_SECRET: ${{ vars.E2E_AUTH_SECRET || 'e2e-auth-secret-0123456789abcdef' }}
-      ROUTINES_API_KEY: ${{ vars.E2E_ROUTINES_API_KEY || 'e2e-routines-key-0123456789abcdef' }}
-      AUTH_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || 'admin@blog.dev' }}
-      AUTH_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD || 'admin123' }}
+      AUTH_SECRET: ${{ vars.E2E_AUTH_SECRET }}
+      ROUTINES_API_KEY: ${{ vars.E2E_ROUTINES_API_KEY }}
+      AUTH_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+      AUTH_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD }}
       # Cypress side (read via cy.env): must match the server's values above.
-      E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || 'admin@blog.dev' }}
-      E2E_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD || 'admin123' }}
+      E2E_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD }}
 
     strategy:
       matrix:
