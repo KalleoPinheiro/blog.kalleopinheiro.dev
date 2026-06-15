@@ -37,7 +37,11 @@ Cypress.Commands.add("loginAsAdmin", () => {
     cy.session(["admin", email as string], () => {
       cy.visit("/login");
       cy.get('input[name="email"]').type(email as string);
-      cy.get('input[name="password"]').type(password as string);
+      // `log: false` keeps the password out of the Cypress command log,
+      // videos, and screenshots.
+      cy.get('input[name="password"]').type(password as string, {
+        log: false,
+      });
       cy.get('button[type="submit"]').click();
       cy.url().should("include", "/admin");
     });

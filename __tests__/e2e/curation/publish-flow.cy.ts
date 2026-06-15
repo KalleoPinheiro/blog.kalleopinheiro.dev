@@ -40,6 +40,71 @@ function routinePost<T>(
     .its("body.data");
 }
 
+/**
+ * Step 1–2: submit a pending proposal via the routine endpoint (rawItemId null →
+ * nothing consumed) and approve it through the admin UI. Yields the proposal id
+ * so the next step can chain the draft onto it.
+ */
+function createAndApproveProposal(apiKey: string): Cypress.Chainable<string> {
+  // 1. Ideate output: a pending proposal.
+  return routinePost<{ id: string }>(
+    "/api/routines/proposals",
+    {
+      rawItemId: null,
+      title: PROPOSAL_TITLE,
+      angle: "Um ângulo de produção",
+      targetAudience: "Engenheiros de plataforma",
+      outline: ["Contexto", "Implementação", "Lições"],
+    },
+    apiKey,
+  ).then((proposal) => {
+    // 2. Admin approves the proposal on its detail page.
+    cy.visit(`/admin/curation/proposals/${proposal.id}`);
+    cy.contains(PROPOSAL_TITLE).should("be.visible");
+    cy.contains("button", "aprovar").click();
+    cy.wait("@curationAction"); // proposal is approved server-side
+    return cy.wrap(proposal.id as string);
+  });
+}
+
+/**
+ * Step 3–4: submit a draft that consumes the approved proposal, then approve and
+ * publish it through the admin UI.
+ */
+function createApproveAndPublishDraft(apiKey: string, proposalId: string) {
+  // 3. Enrich output: a draft that consumes the approved proposal.
+  routinePost<{ id: string }>(
+    "/api/routines/drafts",
+    {
+      proposalId,
+      title: DRAFT_TITLE,
+      slug: SLUG,
+      content: `# ${DRAFT_TITLE}\n\nConteúdo do post publicado via E2E.`,
+      excerpt: "Resumo do post publicado via E2E.",
+      tags: ["e2e"],
+      category: "dev",
+      coverImagePrompt: null,
+    },
+    apiKey,
+  ).then((draft) => {
+    // 4. Admin approves the draft, then publishes it.
+    cy.visit(`/admin/curation/drafts/${draft.id}`);
+    cy.contains(DRAFT_TITLE).should("be.visible");
+    cy.contains("button", "aprovar").click();
+    cy.wait("@curationAction"); // draft is approved server-side
+    // Re-visit for a fresh render that shows the publish control.
+    cy.visit(`/admin/curation/drafts/${draft.id}`);
+    cy.contains("button", "publicar").click();
+    cy.wait("@curationAction"); // draft is published, Post created
+  });
+}
+
+/** Step 5: the published post is live on the public site. */
+function verifyPublishedPost() {
+  cy.visit(`/posts/${SLUG}`);
+  cy.contains("h1", DRAFT_TITLE).should("be.visible");
+}
+
 describe("Fluxo de curadoria → publicação", () => {
   it("aprova proposta e rascunho e publica o post no site", () => {
     cy.env(["ROUTINES_API_KEY"]).then((env) => {
@@ -57,53 +122,9 @@ describe("Fluxo de curadoria → publicação", () => {
       // server render, so the assertions are deterministic.
       cy.intercept("POST", "**/admin/curation/**").as("curationAction");
 
-      // 1. Ideate output: a pending proposal (rawItemId null → nothing consumed).
-      routinePost<{ id: string }>(
-        "/api/routines/proposals",
-        {
-          rawItemId: null,
-          title: PROPOSAL_TITLE,
-          angle: "Um ângulo de produção",
-          targetAudience: "Engenheiros de plataforma",
-          outline: ["Contexto", "Implementação", "Lições"],
-        },
-        key,
-      ).then((proposal) => {
-        // 2. Admin approves the proposal on its detail page.
-        cy.visit(`/admin/curation/proposals/${proposal.id}`);
-        cy.contains(PROPOSAL_TITLE).should("be.visible");
-        cy.contains("button", "aprovar").click();
-        cy.wait("@curationAction"); // proposal is approved server-side
-
-        // 3. Enrich output: a draft that consumes the approved proposal.
-        routinePost<{ id: string }>(
-          "/api/routines/drafts",
-          {
-            proposalId: proposal.id,
-            title: DRAFT_TITLE,
-            slug: SLUG,
-            content: `# ${DRAFT_TITLE}\n\nConteúdo do post publicado via E2E.`,
-            excerpt: "Resumo do post publicado via E2E.",
-            tags: ["e2e"],
-            category: "dev",
-            coverImagePrompt: null,
-          },
-          key,
-        ).then((draft) => {
-          // 4. Admin approves the draft, then publishes it.
-          cy.visit(`/admin/curation/drafts/${draft.id}`);
-          cy.contains(DRAFT_TITLE).should("be.visible");
-          cy.contains("button", "aprovar").click();
-          cy.wait("@curationAction"); // draft is approved server-side
-          // Re-visit for a fresh render that shows the publish control.
-          cy.visit(`/admin/curation/drafts/${draft.id}`);
-          cy.contains("button", "publicar").click();
-          cy.wait("@curationAction"); // draft is published, Post created
-
-          // 5. The published post is live on the public site.
-          cy.visit(`/posts/${SLUG}`);
-          cy.contains("h1", DRAFT_TITLE).should("be.visible");
-        });
+      createAndApproveProposal(key).then((proposalId) => {
+        createApproveAndPublishDraft(key, proposalId);
+        verifyPublishedPost();
       });
     });
   });
