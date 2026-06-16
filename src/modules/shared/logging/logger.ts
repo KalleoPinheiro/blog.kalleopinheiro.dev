@@ -1,4 +1,28 @@
-import { pino, stdSerializers } from "pino";
+import { type LevelWithSilent, pino, stdSerializers } from "pino";
+
+/** The standard pino levels (plus `silent`) accepted for `LOG_LEVEL`. */
+const VALID_LEVELS = new Set<LevelWithSilent>([
+  "fatal",
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+  "silent",
+]);
+
+/**
+ * Resolves the pino log level from a raw `LOG_LEVEL` value, falling back to
+ * `info` when it is missing or not a standard level. Without this guard a typo
+ * (e.g. `warnn`) is treated by pino as an undefined custom level and silently
+ * suppresses output instead of failing — so validate against an allowlist.
+ */
+export function resolveLogLevel(raw: string | undefined): LevelWithSilent {
+  const level = raw?.trim().toLowerCase();
+  return level && VALID_LEVELS.has(level as LevelWithSilent)
+    ? (level as LevelWithSilent)
+    : "info";
+}
 
 /**
  * Server-side structured logger (gaps-and-roadmap Phase F observability). A
@@ -12,6 +36,6 @@ import { pino, stdSerializers } from "pino";
  */
 export const logger = pino({
   name: "blog",
-  level: process.env.LOG_LEVEL?.trim() || "info",
+  level: resolveLogLevel(process.env.LOG_LEVEL),
   serializers: { err: stdSerializers.err },
 });
