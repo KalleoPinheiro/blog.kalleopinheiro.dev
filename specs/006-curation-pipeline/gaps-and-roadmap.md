@@ -12,8 +12,8 @@
   landed; **dev.to** added as the first non-RSS source. HN / Reddit / GitHub
   Trending / X to follow behind the same interface.
 - 🟡 **Phase F** — cost guardrails landed (per-run token budget + configurable
-  item caps); routine runs now emit `pino` JSON logging. Push-delivery logging
-  and consecutive-failure alerting still to follow.
+  item caps); routine runs and push delivery now emit `pino` JSON logging.
+  Consecutive-failure alerting (push to admin) still to follow.
 - 🔴 **Phases E, G** — actionable notifications, production hardening.
 
 The end goal: **daily and automatically** discover technical IT content from
@@ -63,9 +63,9 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
 
 1. **Production DB not provisioned** (Supabase / Phase 7). Operational; runbook
    documents the steps.
-2. **Partial structured observability** (pino / Phase 8). Routine runs now emit
-   `pino` JSON logging; push-delivery logging and consecutive-failure alerting
-   are still pending. No metrics dashboard yet.
+2. **Partial structured observability** (pino / Phase 8). Routine runs and push
+   delivery now emit `pino` JSON logging; consecutive-failure alerting is still
+   pending. No metrics dashboard yet.
 3. ~~**No LLM cost guardrails.**~~ Landed (Phase F): per-run token budget and a
    configurable item cap on Claude/OpenAI calls.
 4. **Notification is not actionable on mobile.** Push fires, but there is no

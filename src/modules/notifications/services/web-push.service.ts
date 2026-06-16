@@ -1,5 +1,6 @@
 import webpush, { WebPushError } from "web-push";
 import type { PushSubscription } from "@/modules/curation/domain/curation.types";
+import { logger } from "@/modules/shared/logging/logger";
 
 /** The notification body delivered to the service worker (spec §5.3). */
 export interface PushPayload {
@@ -70,6 +71,16 @@ export async function sendPush(
     ) {
       return { status: "gone" };
     }
+    // Log the transient failure for observability (Phase F). The endpoint holds
+    // a per-device secret, so we record only the push service's status code.
+    logger.warn(
+      {
+        scope: "push-delivery",
+        statusCode:
+          error instanceof WebPushError ? error.statusCode : undefined,
+      },
+      "push send failed",
+    );
     return { status: "error" };
   }
 }

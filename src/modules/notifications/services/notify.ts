@@ -1,5 +1,6 @@
 import { getUserRepository } from "@/modules/auth/data/user.repository";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
+import { logger } from "@/modules/shared/logging/logger";
 import {
   isPushConfigured,
   type PushPayload,
@@ -17,7 +18,8 @@ function adminEmail(): string {
  * the push service reports as `gone` (404/410). Skips the database lookups
  * entirely when VAPID is not configured. Never throws: a repository or push
  * failure must not fail the caller, and `allSettled` keeps one device's failure
- * from aborting delivery to the others.
+ * from aborting delivery to the others. Each fan-out logs a structured tally
+ * (Phase F observability) so delivery health is visible instead of silent.
  */
 async function pushToAdmin(payload: PushPayload): Promise<void> {
   if (!isPushConfigured()) {
@@ -30,16 +32,33 @@ async function pushToAdmin(payload: PushPayload): Promise<void> {
     }
     const repo = getPushSubscriptionRepository();
     const subscriptions = await repo.findByUserId(admin.id);
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       subscriptions.map(async (subscription) => {
         const outcome = await sendPush(subscription, payload);
         if (outcome.status === "gone") {
           await repo.removeByEndpoint(subscription.endpoint);
         }
+        return outcome.status;
       }),
     );
-  } catch {
-    // best-effort (G6): a lookup/push failure must never fail the submission
+
+    const tally = { sent: 0, gone: 0, error: 0 };
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        tally[result.value] += 1;
+      } else {
+        // A rejection here is a prune failure (removeByEndpoint), not a send.
+        tally.error += 1;
+      }
+    }
+    logger.info(
+      { scope: "push-delivery", total: subscriptions.length, ...tally },
+      "admin push fan-out complete",
+    );
+  } catch (err) {
+    // Best-effort (G6): a lookup/push failure must never fail the submission —
+    // but log it so the failure is observable rather than silently swallowed.
+    logger.error({ scope: "push-delivery", err }, "admin push fan-out failed");
   }
 }
 
