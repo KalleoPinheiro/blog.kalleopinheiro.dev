@@ -8,6 +8,7 @@ import {
   parseProposalDraft,
   proposalDraftSchema,
 } from "./lib/ideate-prompt";
+import { createRoutineLogging } from "./lib/logger";
 import { createRoutinesClient } from "./lib/routines-client";
 import {
   DEFAULT_IDEATE_LIMIT,
@@ -64,6 +65,8 @@ function envInt(name: string, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+const { logger, log } = createRoutineLogging("ideate");
+
 async function main(): Promise<void> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     throw new Error("Missing required env var: ANTHROPIC_API_KEY");
@@ -78,9 +81,9 @@ async function main(): Promise<void> {
     budget: createTokenBudget(
       envInt("ROUTINE_IDEATE_TOKEN_BUDGET", DEFAULT_IDEATE_TOKEN_BUDGET),
     ),
-    logger: console,
+    logger,
   });
-  console.log("[ideate] done", JSON.stringify(summary));
+  log.info({ summary }, "ideate run complete");
   // Surface non-conflict failures to the scheduler. 409 conflicts are counted
   // separately (summary.conflicts) and are an expected no-op, so they stay 0.
   if (summary.failed > 0) {
@@ -89,6 +92,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error("[ideate] fatal", error);
+  log.error({ err: error }, "ideate run failed");
   process.exitCode = 1;
 });

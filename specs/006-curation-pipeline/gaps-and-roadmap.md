@@ -11,7 +11,10 @@
 - 🟡 **Phase D** — multi-source ingestion: source abstraction (`ItemSource`)
   landed; **dev.to** added as the first non-RSS source. HN / Reddit / GitHub
   Trending / X to follow behind the same interface.
-- 🔴 **Phases E–G** — actionable notifications, cost/observability, production.
+- 🟡 **Phase F** — cost guardrails landed (per-run token budget + configurable
+  item caps); routine runs now emit `pino` JSON logging. Push-delivery logging
+  and consecutive-failure alerting still to follow.
+- 🔴 **Phases E, G** — actionable notifications, production hardening.
 
 The end goal: **daily and automatically** discover technical IT content from
 relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,

@@ -1,6 +1,7 @@
 import { loadRoutinesConfig } from "./lib/config";
 import { devtoSource } from "./lib/devto-source";
 import { parseRssFeeds } from "./lib/feeds";
+import { createRoutineLogging } from "./lib/logger";
 import { createRoutinesClient } from "./lib/routines-client";
 import { rssSources } from "./lib/rss-source";
 import { runIngest } from "./lib/run-ingest";
@@ -79,19 +80,21 @@ function buildSources(): ItemSource[] {
   ];
 }
 
+const { logger, log } = createRoutineLogging("ingest");
+
 async function main(): Promise<void> {
   const config = loadRoutinesConfig();
   const sources = buildSources();
   if (sources.length === 0) {
-    console.warn(
-      "[ingest] no sources configured (set ROUTINE_RSS_FEEDS and/or ROUTINE_DEVTO_TAGS)",
+    log.warn(
+      "no sources configured (set ROUTINE_RSS_FEEDS and/or ROUTINE_DEVTO_TAGS)",
     );
     return;
   }
 
   const client = createRoutinesClient(config);
-  const summary = await runIngest({ client, sources, logger: console });
-  console.log("[ingest] done", JSON.stringify(summary));
+  const summary = await runIngest({ client, sources, logger });
+  log.info({ summary }, "ingest run complete");
   // Surface failures (failed sources or item submissions) to the scheduler.
   if (summary.failed > 0) {
     process.exitCode = 1;
@@ -99,6 +102,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error("[ingest] fatal", error);
+  log.error({ err: error }, "ingest run failed");
   process.exitCode = 1;
 });
