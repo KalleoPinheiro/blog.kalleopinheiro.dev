@@ -15,6 +15,8 @@
   item caps); routine runs and push delivery now emit `pino` JSON logging.
   Consecutive-failure alerting (push to admin) still to follow.
 - 🔴 **Phases E, G** — actionable notifications, production hardening.
+- 🔴 **Phase H** — conformity & standardization: audit the tree against
+  `plan.md` and keep documentation in lockstep with the code as it evolves.
 
 The end goal: **daily and automatically** discover technical IT content from
 relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,
@@ -71,6 +73,11 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
 4. **Notification is not actionable on mobile.** Push fires, but there is no
    action button (approve/reject from the notification) and no fallback channel
    (email / Telegram) when a push expires or fails.
+5. **Documentation drifts from the code.** `AGENTS.md` only carries the Next.js
+   note; the real folder/module layout is undocumented, and `spec.md` / `plan.md`
+   / this roadmap are updated reactively rather than per feature. Deliberate
+   structural choices (e.g. top-level `routines/`) are recorded in `plan.md` but
+   not surfaced where contributors look first.
 
 ### Minor
 
@@ -125,3 +132,25 @@ and a daily item cap; alert on consecutive failures.
 
 Provision Supabase (per the runbook), rotate keys, smoke-test, and run the full
 E2E cycle against the deployed environment.
+
+### Phase H — Conformity & standardization (important)
+
+Keep the codebase and its documentation in lockstep as the project evolves — the
+gaps that have crept in are organizational, not functional.
+
+- **Structure audit.** Reconcile the actual tree against `plan.md`: confirm and
+  document the deliberate choices (top-level `routines/` is intentional —
+  standalone `tsx` scripts, per `plan.md` Phase 6 and the 2026-06-07 decision)
+  and relocate anything that genuinely drifted. Clarify the `src/lib` vs
+  `src/modules` boundary so new code has one obvious home.
+- **Living documentation.** Document the real module/folder layout and the
+  package-manager / testing conventions in `AGENTS.md`, and update `spec.md`,
+  `plan.md`, and this roadmap as part of each feature instead of retroactively.
+- **Definition of Done.** Add "docs updated (structure, roadmap, decisions log)"
+  to the merge checklist so documentation drift is caught in review, not later.
+- **Optional guardrail.** A lightweight CI/lint step or PR-template item that
+  flags structural or documentation divergence.
+
+Acceptance: `AGENTS.md` describes the real structure, the tree matches a
+documented layout (deviations justified), and the doc-update step is part of the
+DoD.
