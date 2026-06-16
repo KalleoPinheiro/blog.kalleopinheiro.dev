@@ -1,3 +1,4 @@
+import type { TokenBudget } from "./budget";
 import { type GenerateDraft, toDraftPayload } from "./enrich-prompt";
 import type { RoutinesClient } from "./routines-client";
 import type { RoutineLogger } from "./run-ingest";
@@ -5,12 +6,17 @@ import type { RoutineLogger } from "./run-ingest";
 /** Default cap on how many approved proposals one enrich run consumes. */
 export const DEFAULT_ENRICH_LIMIT = 5;
 
+/** Default per-run token ceiling for an enrich run (Phase F guardrail). */
+export const DEFAULT_ENRICH_TOKEN_BUDGET = 200_000;
+
 /** Injected collaborators for {@link runEnrich}. */
 export interface EnrichDeps {
   readonly client: RoutinesClient;
   readonly generate: GenerateDraft;
   /** Max approved proposals to process this run (defaults to {@link DEFAULT_ENRICH_LIMIT}). */
   readonly limit?: number;
+  /** Optional per-run token budget; the run stops once it is exhausted. */
+  readonly budget?: TokenBudget;
   readonly logger?: RoutineLogger;
 }
 
@@ -26,6 +32,12 @@ export interface EnrichSummary {
   readonly conflicts: number;
   /** Proposals that errored during writing or submission. */
   readonly failed: number;
+  /** Input tokens consumed by the model this run. */
+  readonly inputTokens: number;
+  /** Output tokens consumed by the model this run. */
+  readonly outputTokens: number;
+  /** True when the run stopped early because the token budget was exhausted. */
+  readonly budgetExhausted: boolean;
 }
 
 const noopLogger: RoutineLogger = {
@@ -40,7 +52,8 @@ const noopLogger: RoutineLogger = {
  * Enrich-and-Write). Resilient by design: a write or submission that throws is
  * logged and skipped, and a `409` (parent no longer approved, G2) is counted as
  * a conflict rather than a failure, so one bad proposal never aborts the batch.
- * Returns an {@link EnrichSummary}.
+ * A per-run token `budget` (Phase F) stops the loop early once exhausted,
+ * capping cost. Returns an {@link EnrichSummary}.
  */
 export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   const logger = deps.logger ?? noopLogger;
@@ -49,13 +62,26 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   const approved = await deps.client.listProposals("approved");
   const batch = approved.slice(0, limit);
 
+  let processed = 0;
   let created = 0;
   let conflicts = 0;
   let failed = 0;
+  let budgetExhausted = false;
 
   for (const proposal of batch) {
+    // Stop before spending on a call we can't afford — covers a budget that was
+    // already exhausted on entry as well as one exhausted by a prior iteration.
+    if (deps.budget?.isExhausted()) {
+      budgetExhausted = true;
+      logger.warn(
+        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
+      );
+      break;
+    }
+    processed += 1;
     try {
-      const write = await deps.generate(proposal);
+      const { value: write, usage } = await deps.generate(proposal);
+      deps.budget?.add(usage);
       const result = await deps.client.submitDraft(
         toDraftPayload(proposal, write),
       );
@@ -68,13 +94,25 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
       failed += 1;
       logger.error(`[enrich] proposal failed: ${proposal.id}`, error);
     }
+
+    if (deps.budget?.isExhausted()) {
+      budgetExhausted = true;
+      logger.warn(
+        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
+      );
+      break;
+    }
   }
 
+  const usage = deps.budget?.usage() ?? { inputTokens: 0, outputTokens: 0 };
   return {
     approved: approved.length,
-    processed: batch.length,
+    processed,
     created,
     conflicts,
     failed,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    budgetExhausted,
   };
 }
