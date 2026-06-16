@@ -72,6 +72,15 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   let budgetExhausted = false;
 
   for (const item of batch) {
+    // Stop before spending on a call we can't afford — covers a budget that was
+    // already exhausted on entry as well as one exhausted by a prior iteration.
+    if (deps.budget?.isExhausted()) {
+      budgetExhausted = true;
+      logger.warn(
+        `[ideate] token budget exhausted after ${processed} item(s); stopping`,
+      );
+      break;
+    }
     processed += 1;
     try {
       const { value: draft, usage } = await deps.generate(item);

@@ -203,6 +203,30 @@ describe("Dada a orquestração do Ideate", () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
+  it("Deve não chamar o modelo quando o orçamento já está esgotado na entrada", async () => {
+    // Arrange: a budget exhausted before the run even starts.
+    const budget = createTokenBudget(100);
+    budget.add({ inputTokens: 200, outputTokens: 0 });
+    const submitProposal = vi.fn<RoutinesClient["submitProposal"]>();
+    const generate = vi.fn();
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue([rawItem("a")]),
+        submitProposal,
+      ),
+      generate,
+      budget,
+      logger: silentLogger,
+    });
+
+    // Assert: no paid call was made.
+    expect(generate).not.toHaveBeenCalled();
+    expect(submitProposal).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ processed: 0, budgetExhausted: true });
+  });
+
   it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
     const client = clientWith(

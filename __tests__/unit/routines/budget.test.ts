@@ -28,7 +28,7 @@ describe("Dado o orçamento de tokens por run", () => {
     expect(budget.isExhausted()).toBe(true);
   });
 
-  it("Deve tratar teto <= 0 como ilimitado, sem nunca esgotar", () => {
+  it("Deve nunca esgotar quando o teto é <= 0 (ilimitado)", () => {
     // Arrange
     const budget = createTokenBudget(0);
 

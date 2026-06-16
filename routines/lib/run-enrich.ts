@@ -69,6 +69,15 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   let budgetExhausted = false;
 
   for (const proposal of batch) {
+    // Stop before spending on a call we can't afford — covers a budget that was
+    // already exhausted on entry as well as one exhausted by a prior iteration.
+    if (deps.budget?.isExhausted()) {
+      budgetExhausted = true;
+      logger.warn(
+        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
+      );
+      break;
+    }
     processed += 1;
     try {
       const { value: write, usage } = await deps.generate(proposal);

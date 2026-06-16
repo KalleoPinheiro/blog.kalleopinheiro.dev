@@ -206,6 +206,30 @@ describe("Dada a orquestração do Enrich", () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
+  it("Deve não chamar o modelo quando o orçamento já está esgotado na entrada", async () => {
+    // Arrange: a budget exhausted before the run even starts.
+    const budget = createTokenBudget(10000);
+    budget.add({ inputTokens: 20000, outputTokens: 0 });
+    const submitDraft = vi.fn<RoutinesClient["submitDraft"]>();
+    const generate = vi.fn();
+
+    // Act
+    const summary = await runEnrich({
+      client: clientWith(
+        vi.fn().mockResolvedValue([proposal("a")]),
+        submitDraft,
+      ),
+      generate,
+      budget,
+      logger: silentLogger,
+    });
+
+    // Assert: no paid call was made.
+    expect(generate).not.toHaveBeenCalled();
+    expect(submitDraft).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ processed: 0, budgetExhausted: true });
+  });
+
   it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
     const client = clientWith(

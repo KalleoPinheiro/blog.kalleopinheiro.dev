@@ -51,10 +51,17 @@ function buildGenerator(): GenerateProposal {
   };
 }
 
-/** Reads a positive integer env var, falling back to `fallback` when unset/invalid. */
+/**
+ * Reads a non-negative integer env var, falling back to `fallback` when
+ * unset/blank/invalid. `0` is allowed (e.g. a token budget of 0 disables the
+ * ceiling); a blank value — as an unset GitHub Actions `vars.*` expands to —
+ * must still fall back, so it is rejected before the numeric parse.
+ */
 function envInt(name: string, fallback: number): number {
-  const parsed = Number(process.env[name]?.trim());
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 async function main(): Promise<void> {
