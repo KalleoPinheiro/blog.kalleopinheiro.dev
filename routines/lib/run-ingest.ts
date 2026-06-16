@@ -1,9 +1,5 @@
 import type { RoutinesClient } from "./routines-client";
-import {
-  type FeedTextFetcher,
-  fetchRssItems,
-  type RssFeed,
-} from "./rss-source";
+import type { ItemSource } from "./source";
 
 /** Logger surface the routine needs; satisfied by `console`. */
 export type RoutineLogger = Pick<Console, "log" | "warn" | "error">;
@@ -11,14 +7,14 @@ export type RoutineLogger = Pick<Console, "log" | "warn" | "error">;
 /** Injected collaborators for {@link runIngest}. */
 export interface IngestDeps {
   readonly client: RoutinesClient;
-  readonly feeds: readonly RssFeed[];
-  readonly fetchText: FeedTextFetcher;
+  /** Discovery sources (RSS feeds, dev.to, …) — see {@link ItemSource}. */
+  readonly sources: readonly ItemSource[];
   readonly logger?: RoutineLogger;
 }
 
 /** Tally of one ingest run, returned for logging and exit-code decisions. */
 export interface IngestSummary {
-  readonly feeds: number;
+  readonly sources: number;
   readonly discovered: number;
   readonly created: number;
   readonly deduplicated: number;
@@ -32,10 +28,11 @@ const noopLogger: RoutineLogger = {
 };
 
 /**
- * Discovers items from every configured feed and submits each to the ingest
- * endpoint. Resilient by design (G4 discipline): a single feed fetch or a single
- * item submission that throws is logged and skipped, never aborting the run, so
- * one bad feed can't starve the others. Returns a {@link IngestSummary} tally.
+ * Discovers items from every configured source and submits each to the ingest
+ * endpoint (Phase D — multi-source). Resilient by design (G4 discipline): a
+ * single source's discover or a single item submission that throws is logged
+ * and skipped, never aborting the run, so one bad source can't starve the
+ * others. Returns a {@link IngestSummary} tally.
  */
 export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   const logger = deps.logger ?? noopLogger;
@@ -44,13 +41,13 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   let deduplicated = 0;
   let failed = 0;
 
-  for (const feed of deps.feeds) {
-    let items: Awaited<ReturnType<typeof fetchRssItems>>;
+  for (const source of deps.sources) {
+    let items: Awaited<ReturnType<ItemSource["discover"]>>;
     try {
-      items = await fetchRssItems(feed, deps.fetchText);
+      items = await source.discover();
     } catch (error) {
       failed += 1;
-      logger.warn(`[ingest] feed failed: ${feed.url}`, error);
+      logger.warn(`[ingest] source failed: ${source.label}`, error);
       continue;
     }
 
@@ -71,7 +68,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   }
 
   return {
-    feeds: deps.feeds.length,
+    sources: deps.sources.length,
     discovered,
     created,
     deduplicated,

@@ -12,6 +12,7 @@
 #   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest
 # Optional repo variables (vars):
 #   ROUTINE_IDEATE_MODEL / ROUTINE_ENRICH_MODEL  override the default model
+#   ROUTINE_DEVTO_TAGS  comma-separated dev.to tags to ingest (Phase D)
 
 name: Daily Curation Routines
 
@@ -35,6 +36,7 @@ jobs:
       ROUTINES_API_KEY: ${{ secrets.ROUTINES_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ROUTINE_RSS_FEEDS: ${{ secrets.ROUTINE_RSS_FEEDS }}
+      ROUTINE_DEVTO_TAGS: ${{ vars.ROUTINE_DEVTO_TAGS }}
       ROUTINE_IDEATE_MODEL: ${{ vars.ROUTINE_IDEATE_MODEL }}
       ROUTINE_ENRICH_MODEL: ${{ vars.ROUTINE_ENRICH_MODEL }}
 

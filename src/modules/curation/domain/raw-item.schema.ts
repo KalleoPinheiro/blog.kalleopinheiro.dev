@@ -6,6 +6,7 @@ export const RAW_ITEM_SOURCE_TYPES = [
   "twitter",
   "linkedin",
   "manual",
+  "devto",
 ] as const;
 export const rawItemSourceTypeSchema = z.enum(RAW_ITEM_SOURCE_TYPES);
 

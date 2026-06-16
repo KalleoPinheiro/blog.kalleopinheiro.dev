@@ -1,20 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
   IngestRawItemResult,
+  RawItemPayload,
   RoutinesClient,
 } from "../../../routines/lib/routines-client";
-import type { RssFeed } from "../../../routines/lib/rss-source";
 import { runIngest } from "../../../routines/lib/run-ingest";
-
-/** Builds an RSS document with one `<item>` per provided link. */
-function rssWith(links: string[]): string {
-  const items = links
-    .map((link) => `<item><title>${link}</title><link>${link}</link></item>`)
-    .join("");
-  return `<?xml version="1.0"?><rss version="2.0"><channel>${items}</channel></rss>`;
-}
+import type { ItemSource } from "../../../routines/lib/source";
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+/** A raw-item payload with a unique URL; only the fields the run touches matter. */
+function payload(url: string): RawItemPayload {
+  return {
+    sourceType: "rss",
+    sourceUrl: url,
+    title: url,
+    summary: null,
+    publishedAt: null,
+    tags: [],
+  };
+}
+
+/** A source that yields the given payloads (or throws on discover). */
+function sourceOf(label: string, items: RawItemPayload[] | Error): ItemSource {
+  return {
+    label,
+    discover: vi.fn(async () => {
+      if (items instanceof Error) {
+        throw items;
+      }
+      return items;
+    }),
+  };
+}
 
 /** Wraps an ingest impl into a full client; the read methods are unused here. */
 function clientWith(
@@ -40,17 +58,12 @@ function result(overrides: Partial<IngestRawItemResult>): IngestRawItemResult {
 }
 
 describe("Dada a orquestração do Ingest", () => {
-  it("Deve agregar created e deduplicated em todos os feeds", async () => {
+  it("Deve agregar created e deduplicated quando várias fontes retornam itens", async () => {
     // Arrange
-    const feeds: RssFeed[] = [
-      { url: "https://a.dev/feed" },
-      { url: "https://b.dev/feed" },
+    const sources = [
+      sourceOf("a", [payload("https://a.dev/1"), payload("https://a.dev/2")]),
+      sourceOf("b", [payload("https://b.dev/1")]),
     ];
-    const fetchText = vi.fn(async (url: string) =>
-      url.startsWith("https://a")
-        ? rssWith(["https://a.dev/1", "https://a.dev/2"])
-        : rssWith(["https://b.dev/1"]),
-    );
     const ingestRawItem = vi
       .fn<RoutinesClient["ingestRawItem"]>()
       .mockResolvedValueOnce(result({ created: true }))
@@ -61,14 +74,13 @@ describe("Dada a orquestração do Ingest", () => {
     // Act
     const summary = await runIngest({
       client,
-      feeds,
-      fetchText,
+      sources,
       logger: silentLogger,
     });
 
     // Assert
     expect(summary).toEqual({
-      feeds: 2,
+      sources: 2,
       discovered: 3,
       created: 2,
       deduplicated: 1,
@@ -76,18 +88,12 @@ describe("Dada a orquestração do Ingest", () => {
     });
   });
 
-  it("Deve continuar e contar falha quando o fetch de um feed lança", async () => {
+  it("Deve continuar e contar falha quando o discover de uma fonte lança", async () => {
     // Arrange
-    const feeds: RssFeed[] = [
-      { url: "https://broken.dev/feed" },
-      { url: "https://ok.dev/feed" },
+    const sources = [
+      sourceOf("broken", new Error("network down")),
+      sourceOf("ok", [payload("https://ok.dev/1")]),
     ];
-    const fetchText = vi.fn(async (url: string) => {
-      if (url.includes("broken")) {
-        throw new Error("network down");
-      }
-      return rssWith(["https://ok.dev/1"]);
-    });
     const ingestRawItem = vi
       .fn<RoutinesClient["ingestRawItem"]>()
       .mockResolvedValue(result({ created: true }));
@@ -96,8 +102,7 @@ describe("Dada a orquestração do Ingest", () => {
     // Act
     const summary = await runIngest({
       client,
-      feeds,
-      fetchText,
+      sources,
       logger: silentLogger,
     });
 
@@ -109,10 +114,9 @@ describe("Dada a orquestração do Ingest", () => {
 
   it("Deve contar falha quando o envio de um item lança, sem abortar", async () => {
     // Arrange
-    const feeds: RssFeed[] = [{ url: "https://a.dev/feed" }];
-    const fetchText = vi.fn(async () =>
-      rssWith(["https://a.dev/1", "https://a.dev/2"]),
-    );
+    const sources = [
+      sourceOf("a", [payload("https://a.dev/1"), payload("https://a.dev/2")]),
+    ];
     const ingestRawItem = vi
       .fn<RoutinesClient["ingestRawItem"]>()
       .mockRejectedValueOnce(new Error("500"))
@@ -122,8 +126,7 @@ describe("Dada a orquestração do Ingest", () => {
     // Act
     const summary = await runIngest({
       client,
-      feeds,
-      fetchText,
+      sources,
       logger: silentLogger,
     });
 
@@ -131,16 +134,15 @@ describe("Dada a orquestração do Ingest", () => {
     expect(summary).toMatchObject({ created: 1, failed: 1, discovered: 2 });
   });
 
-  it("Deve funcionar sem logger injetado (usa o noop)", async () => {
+  it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
-    const feeds: RssFeed[] = [{ url: "https://a.dev/feed" }];
-    const fetchText = vi.fn(async () => rssWith(["https://a.dev/1"]));
+    const sources = [sourceOf("a", [payload("https://a.dev/1")])];
     const client = clientWith(
       vi.fn().mockResolvedValue(result({ created: true })),
     );
 
     // Act
-    const summary = await runIngest({ client, feeds, fetchText });
+    const summary = await runIngest({ client, sources });
 
     // Assert
     expect(summary.created).toBe(1);

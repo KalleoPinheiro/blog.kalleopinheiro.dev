@@ -1,6 +1,7 @@
 import Parser from "rss-parser";
 import { createRawItemSchema } from "@/modules/curation/domain/raw-item.schema";
 import type { RawItemPayload } from "./routines-client";
+import type { ItemSource } from "./source";
 
 /** Fetches the raw feed document (XML) for a URL; injectable for tests. */
 export type FeedTextFetcher = (url: string) => Promise<string>;
@@ -66,4 +67,16 @@ export async function fetchRssItems(
     }
   }
   return items;
+}
+
+/** Wraps each configured feed as an {@link ItemSource} for `runIngest`. */
+export function rssSources(
+  feeds: readonly RssFeed[],
+  fetchText: FeedTextFetcher,
+  parser: Parser = new Parser(),
+): ItemSource[] {
+  return feeds.map((feed) => ({
+    label: feed.url,
+    discover: () => fetchRssItems(feed, fetchText, parser),
+  }));
 }
