@@ -19,6 +19,7 @@ import {
   isPushConfigured,
   sendPush,
 } from "@/modules/notifications/services/web-push.service";
+import { logger } from "@/modules/shared/logging/logger";
 
 const subscription = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -157,5 +158,24 @@ describe("Dado o sendPush", () => {
 
     // Assert
     expect(result).toEqual({ status: "error" });
+  });
+
+  it("Deve logar warn com o status code quando o envio falha (sem vazar o endpoint)", async () => {
+    // Arrange
+    stubVapidEnv();
+    vi.mocked(webpush.sendNotification).mockRejectedValue(webPushError(500));
+    const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    // Act
+    await sendPush(subscription, payload);
+
+    // Assert: only the status code is recorded, never the secret endpoint.
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "push-delivery", statusCode: 500 }),
+      "push send failed",
+    );
+    const [fields] = warnSpy.mock.calls[0];
+    expect(JSON.stringify(fields)).not.toContain(subscription.endpoint);
+    warnSpy.mockRestore();
   });
 });

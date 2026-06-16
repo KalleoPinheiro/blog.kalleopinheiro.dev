@@ -16,6 +16,7 @@ import {
   sendPush,
 } from "@/modules/notifications/services/web-push.service";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logger } from "@/modules/shared/logging/logger";
 
 const { getUserRepository } = userRepoModule;
 const { getPushSubscriptionRepository } = pushRepoModule;
@@ -102,12 +103,65 @@ describe("Dado o notifyNewSubmission", () => {
         findByUserId: vi.fn().mockRejectedValue(new Error("db down")),
         removeByEndpoint: vi.fn(),
       } as never);
+    const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => {});
 
     // Act + Assert: the failure is swallowed, the caller is never rejected
     await expect(
       notifyNewSubmission({ kind: "proposal", id: "x", title: "T" }),
     ).resolves.toBeUndefined();
+    // …but it is logged for observability instead of silently dropped.
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "push-delivery" }),
+      "admin push fan-out failed",
+    );
+    errorSpy.mockRestore();
     repoSpy.mockRestore();
+  });
+
+  it("Deve contar como error (sem lançar) quando a remoção de uma inscrição 'gone' falha", async () => {
+    // Arrange: send reports 'gone', but pruning the subscription rejects.
+    sendPushMock.mockResolvedValue({ status: "gone" });
+    const repoSpy = vi
+      .spyOn(pushRepoModule, "getPushSubscriptionRepository")
+      .mockReturnValue({
+        register: vi.fn(),
+        findByUserId: vi.fn().mockResolvedValue([{ endpoint: ENDPOINT }]),
+        removeByEndpoint: vi.fn().mockRejectedValue(new Error("prune failed")),
+      } as never);
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+
+    // Act + Assert: a prune rejection is tallied as an error, never rethrown.
+    await expect(
+      notifyNewSubmission({ kind: "proposal", id: "x", title: "T" }),
+    ).resolves.toBeUndefined();
+    expect(infoSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "push-delivery", total: 1, error: 1 }),
+      "admin push fan-out complete",
+    );
+    infoSpy.mockRestore();
+    repoSpy.mockRestore();
+  });
+
+  it("Deve logar o tally do fan-out quando a entrega completa", async () => {
+    // Arrange
+    await registerAdminSubscription();
+    const infoSpy = vi.spyOn(logger, "info").mockImplementation(() => {});
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert
+    expect(infoSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: "push-delivery",
+        total: 1,
+        sent: 1,
+        gone: 0,
+        error: 0,
+      }),
+      "admin push fan-out complete",
+    );
+    infoSpy.mockRestore();
   });
 
   it("Deve remover a inscrição quando o envio retorna 'gone'", async () => {
