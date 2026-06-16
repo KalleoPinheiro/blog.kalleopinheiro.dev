@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { createTokenBudget } from "./lib/budget";
 import { loadRoutinesConfig } from "./lib/config";
 import {
   buildDraftPrompt,
@@ -8,7 +9,11 @@ import {
   parseDraftWrite,
 } from "./lib/enrich-prompt";
 import { createRoutinesClient } from "./lib/routines-client";
-import { runEnrich } from "./lib/run-enrich";
+import {
+  DEFAULT_ENRICH_LIMIT,
+  DEFAULT_ENRICH_TOKEN_BUDGET,
+  runEnrich,
+} from "./lib/run-enrich";
 
 /**
  * Enrich-and-Write routine entrypoint (spec §5, Phase 5):
@@ -37,9 +42,21 @@ function buildGenerator(): GenerateDraft {
       messages: [{ role: "user", content: user }],
       output_config: { format: zodOutputFormat(draftWriteSchema) },
     });
-    // Re-validate locally so a malformed write fails here, not at the endpoint.
-    return parseDraftWrite(message.parsed_output);
+    return {
+      // Re-validate locally so a malformed write fails here, not at the endpoint.
+      value: parseDraftWrite(message.parsed_output),
+      usage: {
+        inputTokens: message.usage?.input_tokens ?? 0,
+        outputTokens: message.usage?.output_tokens ?? 0,
+      },
+    };
   };
+}
+
+/** Reads a positive integer env var, falling back to `fallback` when unset/invalid. */
+function envInt(name: string, fallback: number): number {
+  const parsed = Number(process.env[name]?.trim());
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 async function main(): Promise<void> {
@@ -52,6 +69,10 @@ async function main(): Promise<void> {
   const summary = await runEnrich({
     client,
     generate: buildGenerator(),
+    limit: envInt("ROUTINE_ENRICH_LIMIT", DEFAULT_ENRICH_LIMIT),
+    budget: createTokenBudget(
+      envInt("ROUTINE_ENRICH_TOKEN_BUDGET", DEFAULT_ENRICH_TOKEN_BUDGET),
+    ),
     logger: console,
   });
   console.log("[enrich] done", JSON.stringify(summary));

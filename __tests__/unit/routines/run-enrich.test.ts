@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  createTokenBudget,
+  type TokenUsage,
+} from "../../../routines/lib/budget";
 import type { DraftWrite } from "../../../routines/lib/enrich-prompt";
 import type {
   Proposal,
@@ -20,6 +24,13 @@ const WRITE: DraftWrite = {
   category: "Engenharia",
   coverImagePrompt: null,
 };
+
+const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+
+/** Wraps the write + reported token usage the generator now returns. */
+function generated(usage: TokenUsage = NO_USAGE) {
+  return { value: WRITE, usage };
+}
 
 function proposal(id: string): Proposal {
   return {
@@ -62,7 +73,7 @@ function clientWith(
 }
 
 describe("Dada a orquestração do Enrich", () => {
-  it("Deve escrever e submeter um draft por proposta aprovada", async () => {
+  it("Deve escrever e submeter um draft por proposta quando há aprovadas", async () => {
     // Arrange
     const listProposals = vi
       .fn<RoutinesClient["listProposals"]>()
@@ -70,7 +81,7 @@ describe("Dada a orquestração do Enrich", () => {
     const submitDraft = vi
       .fn<RoutinesClient["submitDraft"]>()
       .mockResolvedValue(draftResult({ created: true }));
-    const generate = vi.fn().mockResolvedValue(WRITE);
+    const generate = vi.fn().mockResolvedValue(generated());
 
     // Act
     const summary = await runEnrich({
@@ -90,6 +101,9 @@ describe("Dada a orquestração do Enrich", () => {
       created: 2,
       conflicts: 0,
       failed: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      budgetExhausted: false,
     });
   });
 
@@ -105,7 +119,7 @@ describe("Dada a orquestração do Enrich", () => {
     // Act
     const summary = await runEnrich({
       client: clientWith(listProposals, submitDraft),
-      generate: vi.fn().mockResolvedValue(WRITE),
+      generate: vi.fn().mockResolvedValue(generated()),
       logger: silentLogger,
     });
 
@@ -124,7 +138,7 @@ describe("Dada a orquestração do Enrich", () => {
     const generate = vi
       .fn()
       .mockRejectedValueOnce(new Error("model down"))
-      .mockResolvedValueOnce(WRITE);
+      .mockResolvedValueOnce(generated());
 
     // Act
     const summary = await runEnrich({
@@ -151,7 +165,7 @@ describe("Dada a orquestração do Enrich", () => {
     // Act
     const summary = await runEnrich({
       client: clientWith(listProposals, submitDraft),
-      generate: vi.fn().mockResolvedValue(WRITE),
+      generate: vi.fn().mockResolvedValue(generated()),
       limit: 2,
       logger: silentLogger,
     });
@@ -160,7 +174,39 @@ describe("Dada a orquestração do Enrich", () => {
     expect(summary).toMatchObject({ approved: 4, processed: 2, created: 2 });
   });
 
-  it("Deve funcionar sem logger injetado (usa o noop)", async () => {
+  it("Deve parar e somar tokens quando o orçamento se esgota", async () => {
+    // Arrange: 3 proposals, but the first write already spends the budget.
+    const approved = [proposal("a"), proposal("b"), proposal("c")];
+    const listProposals = vi
+      .fn<RoutinesClient["listProposals"]>()
+      .mockResolvedValue(approved);
+    const submitDraft = vi
+      .fn<RoutinesClient["submitDraft"]>()
+      .mockResolvedValue(draftResult({ created: true }));
+    const generate = vi
+      .fn()
+      .mockResolvedValue(generated({ inputTokens: 5000, outputTokens: 6000 }));
+
+    // Act
+    const summary = await runEnrich({
+      client: clientWith(listProposals, submitDraft),
+      generate,
+      budget: createTokenBudget(10000),
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({
+      processed: 1,
+      created: 1,
+      budgetExhausted: true,
+      inputTokens: 5000,
+      outputTokens: 6000,
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
     const client = clientWith(
       vi.fn().mockResolvedValue([proposal("a")]),
@@ -170,7 +216,7 @@ describe("Dada a orquestração do Enrich", () => {
     // Act
     const summary = await runEnrich({
       client,
-      generate: vi.fn().mockResolvedValue(WRITE),
+      generate: vi.fn().mockResolvedValue(generated()),
     });
 
     // Assert: the failure is swallowed by the noop logger, not rethrown

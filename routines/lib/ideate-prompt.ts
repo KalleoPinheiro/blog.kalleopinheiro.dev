@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Generated } from "./budget";
 import type { RawItem } from "./routines-client";
 
 /**
@@ -17,8 +18,11 @@ export const proposalDraftSchema = z.object({
 /** A model-generated proposal draft (no `rawItemId`). */
 export type ProposalDraft = z.infer<typeof proposalDraftSchema>;
 
-/** Generates a {@link ProposalDraft} from a queued raw item. Injectable. */
-export type GenerateProposal = (item: RawItem) => Promise<ProposalDraft>;
+/** Generates a {@link ProposalDraft} from a queued raw item, reporting the
+ * tokens the model call consumed (Phase F budget). Injectable. */
+export type GenerateProposal = (
+  item: RawItem,
+) => Promise<Generated<ProposalDraft>>;
 
 /** A Bearer/`messages` system + user prompt pair. */
 export interface ProposalPrompt {

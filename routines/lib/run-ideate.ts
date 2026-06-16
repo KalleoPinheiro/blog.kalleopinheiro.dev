@@ -1,3 +1,4 @@
+import type { TokenBudget } from "./budget";
 import type { GenerateProposal } from "./ideate-prompt";
 import type { RoutinesClient } from "./routines-client";
 import type { RoutineLogger } from "./run-ingest";
@@ -6,12 +7,17 @@ import { selectTrending } from "./trends";
 /** Default cap on how many queued items one ideate run consumes. */
 export const DEFAULT_IDEATE_LIMIT = 10;
 
+/** Default per-run token ceiling for an ideate run (Phase F guardrail). */
+export const DEFAULT_IDEATE_TOKEN_BUDGET = 200_000;
+
 /** Injected collaborators for {@link runIdeate}. */
 export interface IdeateDeps {
   readonly client: RoutinesClient;
   readonly generate: GenerateProposal;
   /** Max queued items to process this run (defaults to {@link DEFAULT_IDEATE_LIMIT}). */
   readonly limit?: number;
+  /** Optional per-run token budget; the run stops once it is exhausted. */
+  readonly budget?: TokenBudget;
   readonly logger?: RoutineLogger;
 }
 
@@ -27,6 +33,12 @@ export interface IdeateSummary {
   readonly conflicts: number;
   /** Items that errored during generation or submission. */
   readonly failed: number;
+  /** Input tokens consumed by the model this run. */
+  readonly inputTokens: number;
+  /** Output tokens consumed by the model this run. */
+  readonly outputTokens: number;
+  /** True when the run stopped early because the token budget was exhausted. */
+  readonly budgetExhausted: boolean;
 }
 
 const noopLogger: RoutineLogger = {
@@ -40,7 +52,9 @@ const noopLogger: RoutineLogger = {
  * submits each to the proposals endpoint (spec §5, Phase 5 — Ideate). Resilient
  * by design: a generation or submission that throws is logged and skipped, and
  * a `409` (item already consumed, G2) is counted as a conflict rather than a
- * failure, so one bad item never aborts the batch. Returns an {@link IdeateSummary}.
+ * failure, so one bad item never aborts the batch. A per-run token `budget`
+ * (Phase F) stops the loop early once exhausted, capping cost. Returns an
+ * {@link IdeateSummary}.
  */
 export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   const logger = deps.logger ?? noopLogger;
@@ -51,13 +65,17 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   // first N by ingestion order.
   const batch = selectTrending(queued, limit);
 
+  let processed = 0;
   let created = 0;
   let conflicts = 0;
   let failed = 0;
+  let budgetExhausted = false;
 
   for (const item of batch) {
+    processed += 1;
     try {
-      const draft = await deps.generate(item);
+      const { value: draft, usage } = await deps.generate(item);
+      deps.budget?.add(usage);
       const result = await deps.client.submitProposal({
         rawItemId: item.id,
         ...draft,
@@ -71,13 +89,25 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
       failed += 1;
       logger.error(`[ideate] item failed: ${item.id}`, error);
     }
+
+    if (deps.budget?.isExhausted()) {
+      budgetExhausted = true;
+      logger.warn(
+        `[ideate] token budget exhausted after ${processed} item(s); stopping`,
+      );
+      break;
+    }
   }
 
+  const usage = deps.budget?.usage() ?? { inputTokens: 0, outputTokens: 0 };
   return {
     queued: queued.length,
-    processed: batch.length,
+    processed,
     created,
     conflicts,
     failed,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    budgetExhausted,
   };
 }

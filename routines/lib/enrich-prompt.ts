@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Generated } from "./budget";
 import type { DraftPayload, Proposal } from "./routines-client";
 
 /**
@@ -18,8 +19,11 @@ export const draftWriteSchema = z.object({
 /** A model-written draft (no `proposalId`/`slug`). */
 export type DraftWrite = z.infer<typeof draftWriteSchema>;
 
-/** Writes a {@link DraftWrite} from an approved proposal. Injectable. */
-export type GenerateDraft = (proposal: Proposal) => Promise<DraftWrite>;
+/** Writes a {@link DraftWrite} from an approved proposal, reporting the tokens
+ * the model call consumed (Phase F budget). Injectable. */
+export type GenerateDraft = (
+  proposal: Proposal,
+) => Promise<Generated<DraftWrite>>;
 
 /** A Bearer/`messages` system + user prompt pair. */
 export interface DraftPrompt {

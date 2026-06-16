@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { createTokenBudget } from "./lib/budget";
 import { loadRoutinesConfig } from "./lib/config";
 import {
   buildProposalPrompt,
@@ -8,7 +9,11 @@ import {
   proposalDraftSchema,
 } from "./lib/ideate-prompt";
 import { createRoutinesClient } from "./lib/routines-client";
-import { runIdeate } from "./lib/run-ideate";
+import {
+  DEFAULT_IDEATE_LIMIT,
+  DEFAULT_IDEATE_TOKEN_BUDGET,
+  runIdeate,
+} from "./lib/run-ideate";
 
 /**
  * Ideate routine entrypoint (spec §5, Phase 5): `pnpm tsx routines/ideate.ts`.
@@ -35,9 +40,21 @@ function buildGenerator(): GenerateProposal {
       messages: [{ role: "user", content: user }],
       output_config: { format: zodOutputFormat(proposalDraftSchema) },
     });
-    // Re-validate locally so a malformed draft fails here, not at the endpoint.
-    return parseProposalDraft(message.parsed_output);
+    return {
+      // Re-validate locally so a malformed draft fails here, not at the endpoint.
+      value: parseProposalDraft(message.parsed_output),
+      usage: {
+        inputTokens: message.usage?.input_tokens ?? 0,
+        outputTokens: message.usage?.output_tokens ?? 0,
+      },
+    };
   };
+}
+
+/** Reads a positive integer env var, falling back to `fallback` when unset/invalid. */
+function envInt(name: string, fallback: number): number {
+  const parsed = Number(process.env[name]?.trim());
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 async function main(): Promise<void> {
@@ -50,6 +67,10 @@ async function main(): Promise<void> {
   const summary = await runIdeate({
     client,
     generate: buildGenerator(),
+    limit: envInt("ROUTINE_IDEATE_LIMIT", DEFAULT_IDEATE_LIMIT),
+    budget: createTokenBudget(
+      envInt("ROUTINE_IDEATE_TOKEN_BUDGET", DEFAULT_IDEATE_TOKEN_BUDGET),
+    ),
     logger: console,
   });
   console.log("[ideate] done", JSON.stringify(summary));

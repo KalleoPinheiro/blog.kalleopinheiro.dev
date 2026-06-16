@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  createTokenBudget,
+  type TokenUsage,
+} from "../../../routines/lib/budget";
 import type { ProposalDraft } from "../../../routines/lib/ideate-prompt";
 import type {
   RawItem,
@@ -18,6 +22,13 @@ const DRAFT: ProposalDraft = {
   targetAudience: "Audiência",
   outline: ["A", "B"],
 };
+
+const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+
+/** Wraps the draft + reported token usage the generator now returns. */
+function generated(usage: TokenUsage = NO_USAGE) {
+  return { value: DRAFT, usage };
+}
 
 function rawItem(id: string): RawItem {
   return {
@@ -61,7 +72,7 @@ function clientWith(
 }
 
 describe("Dada a orquestração do Ideate", () => {
-  it("Deve gerar e submeter uma proposta por item da fila", async () => {
+  it("Deve gerar e submeter uma proposta por item quando há fila", async () => {
     // Arrange
     const listRawItems = vi
       .fn<RoutinesClient["listRawItems"]>()
@@ -69,7 +80,7 @@ describe("Dada a orquestração do Ideate", () => {
     const submitProposal = vi
       .fn<RoutinesClient["submitProposal"]>()
       .mockResolvedValue(submitResult({ created: true }));
-    const generate = vi.fn().mockResolvedValue(DRAFT);
+    const generate = vi.fn().mockResolvedValue(generated());
 
     // Act
     const summary = await runIdeate({
@@ -87,6 +98,9 @@ describe("Dada a orquestração do Ideate", () => {
       created: 2,
       conflicts: 0,
       failed: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      budgetExhausted: false,
     });
   });
 
@@ -102,7 +116,7 @@ describe("Dada a orquestração do Ideate", () => {
     // Act
     const summary = await runIdeate({
       client: clientWith(listRawItems, submitProposal),
-      generate: vi.fn().mockResolvedValue(DRAFT),
+      generate: vi.fn().mockResolvedValue(generated()),
       logger: silentLogger,
     });
 
@@ -121,7 +135,7 @@ describe("Dada a orquestração do Ideate", () => {
     const generate = vi
       .fn()
       .mockRejectedValueOnce(new Error("model down"))
-      .mockResolvedValueOnce(DRAFT);
+      .mockResolvedValueOnce(generated());
 
     // Act
     const summary = await runIdeate({
@@ -148,7 +162,7 @@ describe("Dada a orquestração do Ideate", () => {
     // Act
     const summary = await runIdeate({
       client: clientWith(listRawItems, submitProposal),
-      generate: vi.fn().mockResolvedValue(DRAFT),
+      generate: vi.fn().mockResolvedValue(generated()),
       limit: 2,
       logger: silentLogger,
     });
@@ -157,7 +171,39 @@ describe("Dada a orquestração do Ideate", () => {
     expect(summary).toMatchObject({ queued: 5, processed: 2, created: 2 });
   });
 
-  it("Deve funcionar sem logger injetado (usa o noop)", async () => {
+  it("Deve parar e somar tokens quando o orçamento se esgota", async () => {
+    // Arrange: 3 items, but the first call already spends the whole budget.
+    const queued = [rawItem("a"), rawItem("b"), rawItem("c")];
+    const listRawItems = vi
+      .fn<RoutinesClient["listRawItems"]>()
+      .mockResolvedValue(queued);
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+    const generate = vi
+      .fn()
+      .mockResolvedValue(generated({ inputTokens: 60, outputTokens: 60 }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(listRawItems, submitProposal),
+      generate,
+      budget: createTokenBudget(100),
+      logger: silentLogger,
+    });
+
+    // Assert: stopped after the first item, with usage tallied.
+    expect(summary).toMatchObject({
+      processed: 1,
+      created: 1,
+      budgetExhausted: true,
+      inputTokens: 60,
+      outputTokens: 60,
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("Deve funcionar quando nenhum logger é injetado (usa o noop)", async () => {
     // Arrange
     const client = clientWith(
       vi.fn().mockResolvedValue([rawItem("a")]),
@@ -167,7 +213,7 @@ describe("Dada a orquestração do Ideate", () => {
     // Act
     const summary = await runIdeate({
       client,
-      generate: vi.fn().mockResolvedValue(DRAFT),
+      generate: vi.fn().mockResolvedValue(generated()),
     });
 
     // Assert: the failure is swallowed by the noop logger, not rethrown
