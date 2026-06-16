@@ -8,6 +8,7 @@ import {
   type GenerateDraft,
   parseDraftWrite,
 } from "./lib/enrich-prompt";
+import { createRoutineLogging } from "./lib/logger";
 import { createRoutinesClient } from "./lib/routines-client";
 import {
   DEFAULT_ENRICH_LIMIT,
@@ -66,6 +67,8 @@ function envInt(name: string, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+const { logger, log } = createRoutineLogging("enrich");
+
 async function main(): Promise<void> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     throw new Error("Missing required env var: ANTHROPIC_API_KEY");
@@ -80,9 +83,9 @@ async function main(): Promise<void> {
     budget: createTokenBudget(
       envInt("ROUTINE_ENRICH_TOKEN_BUDGET", DEFAULT_ENRICH_TOKEN_BUDGET),
     ),
-    logger: console,
+    logger,
   });
-  console.log("[enrich] done", JSON.stringify(summary));
+  log.info({ summary }, "enrich run complete");
   // Surface non-conflict failures to the scheduler. 409 conflicts are counted
   // separately (summary.conflicts) and are an expected no-op, so they stay 0.
   if (summary.failed > 0) {
@@ -91,6 +94,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error("[enrich] fatal", error);
+  log.error({ err: error }, "enrich run failed");
   process.exitCode = 1;
 });
