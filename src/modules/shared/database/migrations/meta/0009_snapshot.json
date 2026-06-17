@@ -116,12 +116,8 @@
           "name": "drafts_proposal_id_proposals_id_fk",
           "tableFrom": "drafts",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "proposal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["proposal_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -129,12 +125,8 @@
           "name": "drafts_published_post_id_posts_id_fk",
           "tableFrom": "drafts",
           "tableTo": "posts",
-          "columnsFrom": [
-            "published_post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["published_post_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -284,9 +276,7 @@
         "posts_slug_unique": {
           "name": "posts_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -375,12 +365,8 @@
           "name": "proposals_raw_item_id_raw_items_id_fk",
           "tableFrom": "proposals",
           "tableTo": "raw_items",
-          "columnsFrom": [
-            "raw_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["raw_item_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -453,12 +439,8 @@
           "name": "push_subscriptions_user_id_users_id_fk",
           "tableFrom": "push_subscriptions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -468,9 +450,7 @@
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "endpoint"
-          ]
+          "columns": ["endpoint"]
         }
       },
       "policies": {},
@@ -555,9 +535,7 @@
         "raw_items_source_url_unique": {
           "name": "raw_items_source_url_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "source_url"
-          ]
+          "columns": ["source_url"]
         }
       },
       "policies": {},
@@ -657,9 +635,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -671,23 +647,12 @@
     "public.draft_status": {
       "name": "draft_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "edit_requested",
-        "approved",
-        "published"
-      ]
+      "values": ["pending", "edit_requested", "approved", "published"]
     },
     "public.post_category": {
       "name": "post_category",
       "schema": "public",
-      "values": [
-        "ia",
-        "prompt",
-        "dev",
-        "arch",
-        "ts"
-      ]
+      "values": ["ia", "prompt", "dev", "arch", "ts"]
     },
     "public.proposal_status": {
       "name": "proposal_status",
@@ -703,31 +668,17 @@
     "public.raw_item_source_type": {
       "name": "raw_item_source_type",
       "schema": "public",
-      "values": [
-        "rss",
-        "twitter",
-        "linkedin",
-        "manual",
-        "devto",
-        "hackernews"
-      ]
+      "values": ["rss", "twitter", "linkedin", "manual", "devto", "hackernews"]
     },
     "public.raw_item_status": {
       "name": "raw_item_status",
       "schema": "public",
-      "values": [
-        "new",
-        "queued",
-        "ideated",
-        "discarded"
-      ]
+      "values": ["new", "queued", "ideated", "discarded"]
     },
     "public.user_role": {
       "name": "user_role",
       "schema": "public",
-      "values": [
-        "admin"
-      ]
+      "values": ["admin"]
     }
   },
   "schemas": {},
