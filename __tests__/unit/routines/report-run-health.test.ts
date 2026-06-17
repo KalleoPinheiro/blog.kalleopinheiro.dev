@@ -16,11 +16,14 @@ describe("Dado o reportRunHealth", () => {
   });
 
   it("Deve reportar 'failed' quando o run falhou", async () => {
+    // Arrange
     const client = { reportRun: vi.fn().mockResolvedValue(undefined) };
     const log = { warn: vi.fn() };
 
+    // Act
     await reportRunHealth(client, "enrich", true, log);
 
+    // Assert
     expect(client.reportRun).toHaveBeenCalledWith("enrich", "failed");
   });
 

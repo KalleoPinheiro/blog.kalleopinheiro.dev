@@ -86,7 +86,10 @@ describe("Dado o POST /api/routines/runs", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(json.data).toEqual({ consecutiveFailures: 0, alerted: false });
-    expect(getDatabase().routineHealth.get("ideate")).toBe(0);
+    expect(getDatabase().routineHealth.get("ideate")).toEqual({
+      consecutiveFailures: 0,
+      alerted: false,
+    });
   });
 
   it("Deve incrementar e alertar exatamente ao cruzar o limite", async () => {
@@ -102,5 +105,28 @@ describe("Dado o POST /api/routines/runs", () => {
     // Assert
     expect(first.data).toEqual({ consecutiveFailures: 1, alerted: false });
     expect(second.data).toEqual({ consecutiveFailures: 2, alerted: true });
+  });
+
+  it("Deve não incrementar de novo quando a mesma Idempotency-Key reentrega", async () => {
+    // Arrange: a mesma chave para os dois POSTs
+    const idempotencyKey = "00000000-0000-4000-8000-0000000000aa";
+    const make = () =>
+      makeRequest({
+        auth: `Bearer ${KEY}`,
+        idempotencyKey,
+        body: { routine: "ingest", status: "failed" },
+      });
+
+    // Act
+    const first = await (await POST(make())).json();
+    const replay = await (await POST(make())).json();
+
+    // Assert: o efeito colateral roda uma vez; o replay repete a resposta
+    expect(first.data).toEqual({ consecutiveFailures: 1, alerted: false });
+    expect(replay.data).toEqual({ consecutiveFailures: 1, alerted: false });
+    expect(getDatabase().routineHealth.get("ingest")).toEqual({
+      consecutiveFailures: 1,
+      alerted: false,
+    });
   });
 });

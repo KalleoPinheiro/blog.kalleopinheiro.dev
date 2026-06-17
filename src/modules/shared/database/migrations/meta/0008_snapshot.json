@@ -1,5 +1,5 @@
 {
-  "id": "b512b158-05cf-4203-b746-622a60949abd",
+  "id": "cb4db0f3-3338-491a-9c98-ad673575b066",
   "prevId": "e531741a-b264-4074-a16e-ec2289837c1e",
   "version": "7",
   "dialect": "postgresql",
@@ -559,6 +559,13 @@
           "notNull": true,
           "default": 0
         },
+        "alerted": {
+          "name": "alerted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -572,7 +579,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "routine_health_routine_check": {
+          "name": "routine_health_routine_check",
+          "value": "\"routine_health\".\"routine\" in ('ingest', 'ideate', 'enrich')"
+        },
+        "routine_health_consecutive_failures_check": {
+          "name": "routine_health_consecutive_failures_check",
+          "value": "\"routine_health\".\"consecutive_failures\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.users": {

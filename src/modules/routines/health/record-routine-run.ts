@@ -41,10 +41,18 @@ export async function recordRoutineRun(
     return { consecutiveFailures: 0, alerted: false };
   }
 
-  const consecutiveFailures = await repo.increment(input.routine);
-  if (consecutiveFailures === threshold) {
-    await notify({ routine: input.routine, consecutiveFailures });
-    return { consecutiveFailures, alerted: true };
+  const state = await repo.recordFailure(input.routine);
+  // Alert once the streak reaches the threshold and no alert has been delivered
+  // for it yet. `markAlerted` runs only after a successful `notify`, so a failed
+  // delivery is retried on the next failure instead of being lost — and the
+  // `alerted` flag keeps a sustained outage from re-alerting on every run.
+  if (state.consecutiveFailures >= threshold && !state.alerted) {
+    await notify({
+      routine: input.routine,
+      consecutiveFailures: state.consecutiveFailures,
+    });
+    await repo.markAlerted(input.routine);
+    return { consecutiveFailures: state.consecutiveFailures, alerted: true };
   }
-  return { consecutiveFailures, alerted: false };
+  return { consecutiveFailures: state.consecutiveFailures, alerted: false };
 }

@@ -431,7 +431,7 @@ describe("Dado o submitDraft do cliente", () => {
 });
 
 describe("Dado o reportRun do cliente", () => {
-  it("Deve enviar Bearer, Idempotency-Key e o payload {routine,status}", async () => {
+  it("Deve enviar Bearer, Idempotency-Key e o payload {routine,status} quando reporta uma execução", async () => {
     // Arrange
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, {

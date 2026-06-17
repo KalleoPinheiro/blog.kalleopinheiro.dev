@@ -22,8 +22,8 @@ export interface InMemoryDatabase {
   drafts: Map<string, Draft>;
   pushSubscriptions: Map<string, PushSubscription>;
   idempotencyKeys: Map<string, IdempotencyRecord>;
-  /** Per-routine consecutive-failure streak, keyed by routine name (Phase F). */
-  routineHealth: Map<string, number>;
+  /** Per-routine failure streak + alert state, keyed by routine name (Phase F). */
+  routineHealth: Map<string, { consecutiveFailures: number; alerted: boolean }>;
 }
 
 /**

@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryRoutineHealthRepository } from "@/modules/routines/data/routine-health.repository";
+import {
+  InMemoryRoutineHealthRepository,
+  type RoutineHealthState,
+} from "@/modules/routines/data/routine-health.repository";
 
 describe("Dado o InMemoryRoutineHealthRepository", () => {
-  let store: Map<string, number>;
+  let store: Map<string, RoutineHealthState>;
   let repo: InMemoryRoutineHealthRepository;
 
   beforeEach(() => {
@@ -10,24 +13,59 @@ describe("Dado o InMemoryRoutineHealthRepository", () => {
     repo = new InMemoryRoutineHealthRepository(store);
   });
 
-  it("Deve começar em 0 para uma rotina sem registro", async () => {
-    expect(await repo.get("ingest")).toBe(0);
+  it("Deve começar zerado para uma rotina sem registro", async () => {
+    expect(await repo.get("ingest")).toEqual({
+      consecutiveFailures: 0,
+      alerted: false,
+    });
   });
 
-  it("Deve incrementar e retornar a nova streak", async () => {
-    expect(await repo.increment("ingest")).toBe(1);
-    expect(await repo.increment("ingest")).toBe(2);
-    expect(await repo.get("ingest")).toBe(2);
+  it("Deve incrementar a streak e retornar o novo estado", async () => {
+    expect(await repo.recordFailure("ingest")).toEqual({
+      consecutiveFailures: 1,
+      alerted: false,
+    });
+    expect(await repo.recordFailure("ingest")).toEqual({
+      consecutiveFailures: 2,
+      alerted: false,
+    });
   });
 
-  it("Deve zerar a streak com reset", async () => {
-    await repo.increment("ideate");
+  it("Deve preservar a streak ao marcar como alertada", async () => {
+    // Arrange
+    await repo.recordFailure("ideate");
+    await repo.recordFailure("ideate");
+
+    // Act
+    await repo.markAlerted("ideate");
+
+    // Assert
+    expect(await repo.get("ideate")).toEqual({
+      consecutiveFailures: 2,
+      alerted: true,
+    });
+  });
+
+  it("Deve zerar streak e alerted com reset", async () => {
+    // Arrange
+    await repo.recordFailure("ideate");
+    await repo.markAlerted("ideate");
+
+    // Act
     await repo.reset("ideate");
-    expect(await repo.get("ideate")).toBe(0);
+
+    // Assert
+    expect(await repo.get("ideate")).toEqual({
+      consecutiveFailures: 0,
+      alerted: false,
+    });
   });
 
-  it("Deve isolar as streaks por rotina", async () => {
-    await repo.increment("ingest");
-    expect(await repo.get("enrich")).toBe(0);
+  it("Deve isolar o estado por rotina", async () => {
+    await repo.recordFailure("ingest");
+    expect(await repo.get("enrich")).toEqual({
+      consecutiveFailures: 0,
+      alerted: false,
+    });
   });
 });
