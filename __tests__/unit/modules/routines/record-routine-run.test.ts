@@ -40,7 +40,7 @@ describe("Dado o recordRoutineRun", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("Deve incrementar sem alertar abaixo do limite", async () => {
+  it("Deve incrementar sem alertar quando ainda está abaixo do limite", async () => {
     // Arrange / Act
     const outcome = await recordRoutineRun(
       repo,
@@ -54,7 +54,7 @@ describe("Dado o recordRoutineRun", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("Deve alertar e marcar 'alerted' ao cruzar o limite", async () => {
+  it("Deve alertar e marcar 'alerted' quando cruza o limite", async () => {
     // Arrange: já com 2 falhas; a próxima cruza o limite (3)
     store.set("enrich", { consecutiveFailures: 2, alerted: false });
 

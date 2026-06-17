@@ -13,25 +13,25 @@ describe("Dado o InMemoryRoutineHealthRepository", () => {
     repo = new InMemoryRoutineHealthRepository(store);
   });
 
-  it("Deve começar zerado para uma rotina sem registro", async () => {
-    expect(await repo.get("ingest")).toEqual({
-      consecutiveFailures: 0,
-      alerted: false,
-    });
+  it("Deve retornar estado zerado quando a rotina não tem registro", async () => {
+    // Arrange / Act
+    const state = await repo.get("ingest");
+
+    // Assert
+    expect(state).toEqual({ consecutiveFailures: 0, alerted: false });
   });
 
-  it("Deve incrementar a streak e retornar o novo estado", async () => {
-    expect(await repo.recordFailure("ingest")).toEqual({
-      consecutiveFailures: 1,
-      alerted: false,
-    });
-    expect(await repo.recordFailure("ingest")).toEqual({
-      consecutiveFailures: 2,
-      alerted: false,
-    });
+  it("Deve incrementar e retornar o novo estado quando registra uma falha", async () => {
+    // Arrange / Act
+    const first = await repo.recordFailure("ingest");
+    const second = await repo.recordFailure("ingest");
+
+    // Assert
+    expect(first).toEqual({ consecutiveFailures: 1, alerted: false });
+    expect(second).toEqual({ consecutiveFailures: 2, alerted: false });
   });
 
-  it("Deve preservar a streak ao marcar como alertada", async () => {
+  it("Deve preservar a streak quando marca como alertada", async () => {
     // Arrange
     await repo.recordFailure("ideate");
     await repo.recordFailure("ideate");
@@ -46,7 +46,7 @@ describe("Dado o InMemoryRoutineHealthRepository", () => {
     });
   });
 
-  it("Deve zerar streak e alerted com reset", async () => {
+  it("Deve zerar streak e alerted quando faz reset", async () => {
     // Arrange
     await repo.recordFailure("ideate");
     await repo.markAlerted("ideate");
@@ -61,8 +61,11 @@ describe("Dado o InMemoryRoutineHealthRepository", () => {
     });
   });
 
-  it("Deve isolar o estado por rotina", async () => {
+  it("Deve isolar o estado quando há falhas em rotinas diferentes", async () => {
+    // Arrange / Act
     await repo.recordFailure("ingest");
+
+    // Assert
     expect(await repo.get("enrich")).toEqual({
       consecutiveFailures: 0,
       alerted: false,
