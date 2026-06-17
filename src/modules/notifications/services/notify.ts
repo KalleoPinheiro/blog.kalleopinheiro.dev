@@ -84,6 +84,27 @@ export async function notifyNewSubmission(
   });
 }
 
+/** What a routine-failing alert carries to the admin (Phase F). */
+export interface RoutineFailingSummary {
+  readonly routine: string;
+  readonly consecutiveFailures: number;
+}
+
+/**
+ * Best-effort alert when a scheduled routine has failed N times in a row
+ * (Phase F). Pushes to the admin so a silently broken pipeline surfaces;
+ * fire-and-forget — a delivery failure never affects the routine.
+ */
+export async function notifyRoutineFailing(
+  summary: RoutineFailingSummary,
+): Promise<void> {
+  await pushToAdmin({
+    title: "Rotina falhando",
+    body: `A rotina "${summary.routine}" falhou ${summary.consecutiveFailures}x seguidas.`,
+    url: "/admin/curation",
+  });
+}
+
 /** What a draft-published notification carries. */
 export interface DraftPublishedSummary {
   readonly postId: string;

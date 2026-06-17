@@ -2,6 +2,7 @@ import { loadRoutinesConfig } from "./lib/config";
 import { devtoSource } from "./lib/devto-source";
 import { parseRssFeeds } from "./lib/feeds";
 import { createRoutineLogging } from "./lib/logger";
+import { reportRunHealth } from "./lib/report-run-health";
 import { createRoutinesClient } from "./lib/routines-client";
 import { rssSources } from "./lib/rss-source";
 import { runIngest } from "./lib/run-ingest";
@@ -93,11 +94,19 @@ async function main(): Promise<void> {
   }
 
   const client = createRoutinesClient(config);
-  const summary = await runIngest({ client, sources, logger });
-  log.info({ summary }, "ingest run complete");
-  // Surface failures (failed sources or item submissions) to the scheduler.
-  if (summary.failed > 0) {
-    process.exitCode = 1;
+  try {
+    const summary = await runIngest({ client, sources, logger });
+    log.info({ summary }, "ingest run complete");
+    // Surface failures (failed sources or item submissions) to the scheduler.
+    const failed = summary.failed > 0;
+    await reportRunHealth(client, "ingest", failed, log);
+    if (failed) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    // A hard failure still counts toward the consecutive-failure alert.
+    await reportRunHealth(client, "ingest", true, log);
+    throw error;
   }
 }
 

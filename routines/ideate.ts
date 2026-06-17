@@ -9,6 +9,7 @@ import {
   proposalDraftSchema,
 } from "./lib/ideate-prompt";
 import { createRoutineLogging } from "./lib/logger";
+import { reportRunHealth } from "./lib/report-run-health";
 import { createRoutinesClient } from "./lib/routines-client";
 import {
   DEFAULT_IDEATE_LIMIT,
@@ -74,20 +75,28 @@ async function main(): Promise<void> {
 
   const config = loadRoutinesConfig();
   const client = createRoutinesClient(config);
-  const summary = await runIdeate({
-    client,
-    generate: buildGenerator(),
-    limit: envInt("ROUTINE_IDEATE_LIMIT", DEFAULT_IDEATE_LIMIT),
-    budget: createTokenBudget(
-      envInt("ROUTINE_IDEATE_TOKEN_BUDGET", DEFAULT_IDEATE_TOKEN_BUDGET),
-    ),
-    logger,
-  });
-  log.info({ summary }, "ideate run complete");
-  // Surface non-conflict failures to the scheduler. 409 conflicts are counted
-  // separately (summary.conflicts) and are an expected no-op, so they stay 0.
-  if (summary.failed > 0) {
-    process.exitCode = 1;
+  try {
+    const summary = await runIdeate({
+      client,
+      generate: buildGenerator(),
+      limit: envInt("ROUTINE_IDEATE_LIMIT", DEFAULT_IDEATE_LIMIT),
+      budget: createTokenBudget(
+        envInt("ROUTINE_IDEATE_TOKEN_BUDGET", DEFAULT_IDEATE_TOKEN_BUDGET),
+      ),
+      logger,
+    });
+    log.info({ summary }, "ideate run complete");
+    // Surface non-conflict failures to the scheduler. 409 conflicts are counted
+    // separately (summary.conflicts) and are an expected no-op, so they stay 0.
+    const failed = summary.failed > 0;
+    await reportRunHealth(client, "ideate", failed, log);
+    if (failed) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    // A hard failure still counts toward the consecutive-failure alert.
+    await reportRunHealth(client, "ideate", true, log);
+    throw error;
   }
 }
 

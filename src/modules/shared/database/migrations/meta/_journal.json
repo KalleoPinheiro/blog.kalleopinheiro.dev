@@ -57,6 +57,13 @@
       "when": 1781562951846,
       "tag": "0007_furry_purifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1781654079821,
+      "tag": "0008_calm_anita_blake",
+      "breakpoints": true
     }
   ]
 }
