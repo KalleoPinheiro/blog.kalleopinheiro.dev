@@ -14,6 +14,11 @@ import {
   type rawItemSchema,
   type rawItemStatusSchema,
 } from "@/modules/curation/domain/raw-item.schema";
+import {
+  type RoutineName,
+  type RoutineRunStatus,
+  reportRoutineRunSchema,
+} from "@/modules/routines/health/routine-run.schema";
 
 /** Payload accepted by `POST /api/routines/raw-items` (reused server schema). */
 export type RawItemPayload = z.infer<typeof createRawItemSchema>;
@@ -38,6 +43,9 @@ export type DraftPayload = z.infer<typeof createDraftSchema>;
 
 /** Draft lifecycle status (reused server schema). */
 export type DraftStatus = z.infer<typeof draftStatusSchema>;
+
+/** A routine name reported to `POST /api/routines/runs` (reused server schema). */
+export type { RoutineName, RoutineRunStatus };
 
 /** Minimal `fetch` surface, injectable so tests never touch the network. */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -114,6 +122,8 @@ export interface RoutinesClient {
   listProposals(status?: ProposalStatus): Promise<Proposal[]>;
   /** Submits an enriched draft to `POST /api/routines/drafts`. */
   submitDraft(payload: DraftPayload): Promise<SubmitDraftResult>;
+  /** Reports a run outcome to `POST /api/routines/runs` (health/alerting). */
+  reportRun(routine: RoutineName, status: RoutineRunStatus): Promise<void>;
 }
 
 interface Envelope {
@@ -273,6 +283,16 @@ export function createRoutinesClient(
     async submitDraft(payload) {
       const parsed = createDraftSchema.parse(payload);
       return consumePost("/api/routines/drafts", parsed);
+    },
+
+    async reportRun(routine, status) {
+      const parsed = reportRoutineRunSchema.parse({ routine, status });
+      const route = "/api/routines/runs";
+      const response = await post(route, parsed);
+      if (!response.ok) {
+        const envelope = await readEnvelope(response);
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
     },
   };
 }

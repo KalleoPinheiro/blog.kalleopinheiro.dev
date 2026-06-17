@@ -9,6 +9,7 @@ import {
   parseDraftWrite,
 } from "./lib/enrich-prompt";
 import { createRoutineLogging } from "./lib/logger";
+import { reportRunHealth } from "./lib/report-run-health";
 import { createRoutinesClient } from "./lib/routines-client";
 import {
   DEFAULT_ENRICH_LIMIT,
@@ -76,20 +77,28 @@ async function main(): Promise<void> {
 
   const config = loadRoutinesConfig();
   const client = createRoutinesClient(config);
-  const summary = await runEnrich({
-    client,
-    generate: buildGenerator(),
-    limit: envInt("ROUTINE_ENRICH_LIMIT", DEFAULT_ENRICH_LIMIT),
-    budget: createTokenBudget(
-      envInt("ROUTINE_ENRICH_TOKEN_BUDGET", DEFAULT_ENRICH_TOKEN_BUDGET),
-    ),
-    logger,
-  });
-  log.info({ summary }, "enrich run complete");
-  // Surface non-conflict failures to the scheduler. 409 conflicts are counted
-  // separately (summary.conflicts) and are an expected no-op, so they stay 0.
-  if (summary.failed > 0) {
-    process.exitCode = 1;
+  try {
+    const summary = await runEnrich({
+      client,
+      generate: buildGenerator(),
+      limit: envInt("ROUTINE_ENRICH_LIMIT", DEFAULT_ENRICH_LIMIT),
+      budget: createTokenBudget(
+        envInt("ROUTINE_ENRICH_TOKEN_BUDGET", DEFAULT_ENRICH_TOKEN_BUDGET),
+      ),
+      logger,
+    });
+    log.info({ summary }, "enrich run complete");
+    // Surface non-conflict failures to the scheduler. 409 conflicts are counted
+    // separately (summary.conflicts) and are an expected no-op, so they stay 0.
+    const failed = summary.failed > 0;
+    await reportRunHealth(client, "enrich", failed, log);
+    if (failed) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    // A hard failure still counts toward the consecutive-failure alert.
+    await reportRunHealth(client, "enrich", true, log);
+    throw error;
   }
 }
 

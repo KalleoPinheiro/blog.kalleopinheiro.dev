@@ -6,7 +6,7 @@ export type RoutineLogger = Pick<Console, "log" | "warn" | "error">;
 
 /** Injected collaborators for {@link runIngest}. */
 export interface IngestDeps {
-  readonly client: RoutinesClient;
+  readonly client: Pick<RoutinesClient, "ingestRawItem">;
   /** Discovery sources (RSS feeds, dev.to, …) — see {@link ItemSource}. */
   readonly sources: readonly ItemSource[];
   readonly logger?: RoutineLogger;

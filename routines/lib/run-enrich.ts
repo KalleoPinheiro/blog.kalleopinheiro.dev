@@ -11,7 +11,7 @@ export const DEFAULT_ENRICH_TOKEN_BUDGET = 200_000;
 
 /** Injected collaborators for {@link runEnrich}. */
 export interface EnrichDeps {
-  readonly client: RoutinesClient;
+  readonly client: Pick<RoutinesClient, "listProposals" | "submitDraft">;
   readonly generate: GenerateDraft;
   /** Max approved proposals to process this run (defaults to {@link DEFAULT_ENRICH_LIMIT}). */
   readonly limit?: number;

@@ -429,3 +429,54 @@ describe("Dado o submitDraft do cliente", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Dado o reportRun do cliente", () => {
+  it("Deve enviar Bearer, Idempotency-Key e o payload {routine,status} quando reporta uma execução", async () => {
+    // Arrange
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, {
+        success: true,
+        data: { consecutiveFailures: 1, alerted: false },
+      }),
+    );
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+      idempotencyKey: () => "fixed-key",
+    });
+
+    // Act
+    await client.reportRun("ingest", "failed");
+
+    // Assert
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://blog.dev/api/routines/runs");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toMatchObject({
+      authorization: "Bearer secret-key",
+      "idempotency-key": "fixed-key",
+    });
+    expect(JSON.parse(init.body as string)).toEqual({
+      routine: "ingest",
+      status: "failed",
+    });
+  });
+
+  it("Deve lançar RoutinesApiError quando o report falha", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(500, { success: false }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.reportRun("ideate", "ok")).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
+  });
+});

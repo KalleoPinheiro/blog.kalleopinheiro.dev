@@ -44,6 +44,7 @@ function clientWith(
     submitProposal: vi.fn(),
     listProposals: vi.fn(),
     submitDraft: vi.fn(),
+    reportRun: vi.fn(),
   };
 }
 

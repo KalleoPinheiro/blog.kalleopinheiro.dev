@@ -12,7 +12,7 @@ export const DEFAULT_IDEATE_TOKEN_BUDGET = 200_000;
 
 /** Injected collaborators for {@link runIdeate}. */
 export interface IdeateDeps {
-  readonly client: RoutinesClient;
+  readonly client: Pick<RoutinesClient, "listRawItems" | "submitProposal">;
   readonly generate: GenerateProposal;
   /** Max queued items to process this run (defaults to {@link DEFAULT_IDEATE_LIMIT}). */
   readonly limit?: number;

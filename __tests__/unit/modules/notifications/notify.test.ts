@@ -10,6 +10,7 @@ import * as pushRepoModule from "@/modules/curation/data/push-subscription.repos
 import {
   notifyDraftPublished,
   notifyNewSubmission,
+  notifyRoutineFailing,
 } from "@/modules/notifications/services/notify";
 import {
   isPushConfigured,
@@ -186,6 +187,28 @@ describe("Dado o notifyNewSubmission", () => {
   it("Deve ser no-op quando o admin não tem inscrições", async () => {
     await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
     expect(sendPushMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("Dado o notifyRoutineFailing", () => {
+  it("Deve enviar push de alerta ao admin com a contagem de falhas", async () => {
+    // Arrange
+    await registerAdminSubscription();
+
+    // Act
+    await notifyRoutineFailing({ routine: "ingest", consecutiveFailures: 3 });
+
+    // Assert
+    expect(sendPushMock).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: ENDPOINT }),
+      expect.objectContaining({
+        title: "Rotina falhando",
+        url: "/admin/curation",
+      }),
+    );
+    const [, payload] = sendPushMock.mock.calls[0];
+    expect(payload.body).toContain("ingest");
+    expect(payload.body).toContain("3");
   });
 });
 

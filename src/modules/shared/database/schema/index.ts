@@ -10,4 +10,5 @@ export * from "./posts";
 export * from "./proposals";
 export * from "./push-subscriptions";
 export * from "./raw-items";
+export * from "./routine-health";
 export * from "./users";
