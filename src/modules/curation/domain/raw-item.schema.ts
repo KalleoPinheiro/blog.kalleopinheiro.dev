@@ -7,6 +7,7 @@ export const RAW_ITEM_SOURCE_TYPES = [
   "linkedin",
   "manual",
   "devto",
+  "hackernews",
 ] as const;
 export const rawItemSourceTypeSchema = z.enum(RAW_ITEM_SOURCE_TYPES);
 

@@ -13,6 +13,8 @@
 # Optional repo variables (vars):
 #   ROUTINE_IDEATE_MODEL / ROUTINE_ENRICH_MODEL  override the default model
 #   ROUTINE_DEVTO_TAGS  comma-separated dev.to tags to ingest (Phase D)
+#   ROUTINE_HN_FRONT_PAGE  "true" to ingest the Hacker News front page (Phase D)
+#   ROUTINE_HN_QUERIES  comma-separated Hacker News topic searches (Phase D)
 #   ROUTINE_IDEATE_LIMIT / ROUTINE_ENRICH_LIMIT        per-run item caps (Phase F)
 #   ROUTINE_IDEATE_TOKEN_BUDGET / ROUTINE_ENRICH_TOKEN_BUDGET  per-run token ceilings
 
@@ -42,6 +44,10 @@ jobs:
       # lean frontend (React/Next) while covering architecture, patterns/best
       # practices, and AI. Override per-repo with the ROUTINE_DEVTO_TAGS variable.
       ROUTINE_DEVTO_TAGS: ${{ vars.ROUTINE_DEVTO_TAGS || 'react,nextjs,typescript,javascript,webdev,frontend,css,architecture,designpatterns,cleancode,ai,machinelearning' }}
+      # Hacker News (Phase D, Algolia API, no auth). Front page is on by default;
+      # ROUTINE_HN_QUERIES optionally adds topic searches (comma-separated).
+      ROUTINE_HN_FRONT_PAGE: ${{ vars.ROUTINE_HN_FRONT_PAGE || 'true' }}
+      ROUTINE_HN_QUERIES: ${{ vars.ROUTINE_HN_QUERIES }}
       ROUTINE_IDEATE_MODEL: ${{ vars.ROUTINE_IDEATE_MODEL }}
       ROUTINE_ENRICH_MODEL: ${{ vars.ROUTINE_ENRICH_MODEL }}
       # Cost guardrails (Phase F): per-run item caps + cumulative token ceilings.

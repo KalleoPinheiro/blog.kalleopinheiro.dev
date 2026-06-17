@@ -1,6 +1,7 @@
 import { loadRoutinesConfig } from "./lib/config";
 import { devtoSource } from "./lib/devto-source";
 import { parseRssFeeds } from "./lib/feeds";
+import { hackerNewsSource } from "./lib/hn-source";
 import { createRoutineLogging } from "./lib/logger";
 import { reportRunHealth } from "./lib/report-run-health";
 import { createRoutinesClient } from "./lib/routines-client";
@@ -59,25 +60,38 @@ async function fetchJson(url: string): Promise<unknown> {
   return response.json();
 }
 
-/** Parses the comma-separated `ROUTINE_DEVTO_TAGS` env into trimmed tags. */
-function parseDevtoTags(raw: string | undefined): string[] {
+/** Splits a comma-separated env list into trimmed, de-duplicated values. */
+function parseCsv(raw: string | undefined): string[] {
   if (!raw) {
     return [];
   }
-  const tags = raw
+  const values = raw
     .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0);
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
   // Dedupe so `ai,ai` doesn't build two identical sources (redundant calls).
-  return [...new Set(tags)];
+  return [...new Set(values)];
+}
+
+/** Builds the Hacker News sources: an optional front page + one per query. */
+function hackerNewsSources(): ItemSource[] {
+  const sources: ItemSource[] = [];
+  if (process.env.ROUTINE_HN_FRONT_PAGE?.trim() === "true") {
+    sources.push(hackerNewsSource({}, fetchJson));
+  }
+  for (const query of parseCsv(process.env.ROUTINE_HN_QUERIES)) {
+    sources.push(hackerNewsSource({ query }, fetchJson));
+  }
+  return sources;
 }
 
 function buildSources(): ItemSource[] {
   const feeds = parseRssFeeds(process.env.ROUTINE_RSS_FEEDS);
-  const devtoTags = parseDevtoTags(process.env.ROUTINE_DEVTO_TAGS);
+  const devtoTags = parseCsv(process.env.ROUTINE_DEVTO_TAGS);
   return [
     ...rssSources(feeds, fetchText),
     ...devtoTags.map((tag) => devtoSource({ tag }, fetchJson)),
+    ...hackerNewsSources(),
   ];
 }
 
@@ -88,7 +102,8 @@ async function main(): Promise<void> {
   const sources = buildSources();
   if (sources.length === 0) {
     log.warn(
-      "no sources configured (set ROUTINE_RSS_FEEDS and/or ROUTINE_DEVTO_TAGS)",
+      "no sources configured (set ROUTINE_RSS_FEEDS, ROUTINE_DEVTO_TAGS, " +
+        "ROUTINE_HN_FRONT_PAGE, and/or ROUTINE_HN_QUERIES)",
     );
     return;
   }
