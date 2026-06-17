@@ -152,8 +152,9 @@ gaps that have crept in are organizational, not functional.
   and relocate anything that genuinely drifted. Clarify the `src/lib` vs
   `src/modules` boundary so new code has one obvious home.
 - **Living documentation.** Document the real module/folder layout and the
-  package-manager / testing conventions in `AGENTS.md`, and update `spec.md`,
-  `plan.md`, and this roadmap as part of each feature instead of retroactively.
+  package-manager / testing conventions in `AGENTS.md`, and update the relevant
+  spec under `specs/…`, `plan.md`, and this roadmap as part of each feature
+  instead of retroactively.
 - **Definition of Done.** Add "docs updated (structure, roadmap, decisions log)"
   to the merge checklist so documentation drift is caught in review, not later.
 - **Optional guardrail.** A lightweight CI/lint step or PR-template item that
