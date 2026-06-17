@@ -3,3 +3,65 @@
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+## Project structure
+
+Where things live and why (Phase H — keep this in lockstep with the code; see
+the "Definition of Done" in `CONTRIBUTING.md`). For engineering principles,
+commands, and the git workflow, see `CLAUDE.md`.
+
+### Top-level layout
+
+```text
+src/                 Next.js app + domain modules (see below)
+routines/            Standalone scheduled scripts (ingest/ideate/enrich)
+__tests__/           Vitest unit tests, mirroring src/ and routines/
+cypress/             Cypress E2E tests
+specs/               Feature specs, plans, and the curation roadmap
+scripts/             One-off operational scripts (e.g. db-seed)
+public/              Static assets
+```
+
+`routines/` lives at the top level **by design**, not by drift: each routine is
+a standalone `tsx` script run on a cron (`pnpm tsx routines/<name>.ts`) that POSTs
+to the Bearer endpoints — it is not part of the Next.js build. This is the
+decision recorded in `specs/006-curation-pipeline/plan.md` (Phase 6 layout +
+the 2026-06-07 "routines = scheduled Node scripts" entry). Logic lives in the
+unit-tested `routines/lib/`; the entrypoints are thin runtime wiring.
+
+### Inside `src/`
+
+```text
+src/app/             Next.js routes (App Router): pages + /api route handlers
+src/components/       Shared React components
+src/content/          MDX/markdown content
+src/lib/              Thin app/UI-facing adapters over the domain modules
+src/modules/          Feature modules (the domain core; DDD-style)
+```
+
+**`src/lib` vs `src/modules`** — the boundary, so new code has one obvious home:
+
+- `src/modules/<feature>/` holds the **domain core**: business logic, data
+  contracts, and persistence. New behavior, types, and rules go here.
+- `src/lib/` holds **thin adapters** that re-shape a module's domain types for
+  the UI (e.g. `src/lib/posts.ts` re-exports the posts domain as the editable
+  content shape the components consume). Keep it small; no business logic.
+
+### Module convention (`src/modules/<feature>/`)
+
+```text
+domain/     Types, zod schemas, state machines (pure, no I/O)
+data/        Repositories — async ports with in-memory + Postgres adapters
+services/    Business logic and side-effect wrappers (push, etc.)
+api/         Controllers / route-handler helpers (Bearer, idempotency)
+actions/     Next.js server actions
+```
+
+`src/modules/shared/` holds cross-cutting infrastructure rather than a feature:
+`database/` (Drizzle schema + migrations + in-memory store + mode resolver),
+`http/`, `idempotency/`, and `logging/` (the server-side `pino` instance).
+
+Persistence is **dual-adapter behind async ports**: every repository has an
+in-memory adapter (test mode) and a Postgres/Drizzle adapter, selected by
+`resolveDbMode()` with no silent fallback. Controllers, pages, and routes depend
+only on the port, never on a concrete adapter.

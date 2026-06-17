@@ -16,8 +16,10 @@
   failure alerting (push to admin) on the daily routines. Only a metrics
   dashboard remains (tracked as Minor).
 - 🔴 **Phases E, G** — actionable notifications, production hardening.
-- 🔴 **Phase H** — conformity & standardization: audit the tree against
-  `plan.md` and keep documentation in lockstep with the code as it evolves.
+- ✅ **Phase H** — conformity & standardization: the real folder/module layout
+  is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
+  `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
+  requires docs updated in the same PR, and a PR template enforces it.
 
 The end goal: **daily and automatically** discover technical IT content from
 relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,
@@ -75,11 +77,10 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
 4. **Notification is not actionable on mobile.** Push fires, but there is no
    action button (approve/reject from the notification) and no fallback channel
    (email / Telegram) when a push expires or fails.
-5. **Documentation drifts from the code.** `AGENTS.md` only carries the Next.js
-   note; the real folder/module layout is undocumented, and `spec.md` / `plan.md`
-   / this roadmap are updated reactively rather than per feature. Deliberate
-   structural choices (e.g. top-level `routines/`) are recorded in `plan.md` but
-   not surfaced where contributors look first.
+5. ~~**Documentation drifts from the code.**~~ Landed (Phase H): `AGENTS.md` now
+   documents the real folder/module layout and the `src/lib` vs `src/modules`
+   boundary, deliberate choices (top-level `routines/`) are surfaced there, and a
+   "Definition of Done" + PR template require docs to be updated per feature.
 
 ### Minor
 
@@ -137,6 +138,11 @@ E2E cycle against the deployed environment.
 
 ### Phase H — Conformity & standardization (important)
 
+**Status: landed.** The structure audit found no genuine drift to relocate
+(top-level `routines/` and the thin `src/lib` adapter layer are deliberate); the
+layout and the `src/lib` vs `src/modules` boundary are now documented in
+`AGENTS.md`, and the Definition of Done + PR template keep docs in lockstep.
+
 Keep the codebase and its documentation in lockstep as the project evolves — the
 gaps that have crept in are organizational, not functional.
 
@@ -146,8 +152,9 @@ gaps that have crept in are organizational, not functional.
   and relocate anything that genuinely drifted. Clarify the `src/lib` vs
   `src/modules` boundary so new code has one obvious home.
 - **Living documentation.** Document the real module/folder layout and the
-  package-manager / testing conventions in `AGENTS.md`, and update `spec.md`,
-  `plan.md`, and this roadmap as part of each feature instead of retroactively.
+  package-manager / testing conventions in `AGENTS.md`, and update the relevant
+  spec under `specs/…`, `plan.md`, and this roadmap as part of each feature
+  instead of retroactively.
 - **Definition of Done.** Add "docs updated (structure, roadmap, decisions log)"
   to the merge checklist so documentation drift is caught in review, not later.
 - **Optional guardrail.** A lightweight CI/lint step or PR-template item that

@@ -108,6 +108,21 @@ git commit -m "chore: update dependencies"
    git push origin feature/your-feature-name
    ```
 
+## Definition of Done
+
+A change is "done" when, in addition to passing CI:
+
+- **Tests** cover the new behavior (TDD; unit + E2E where relevant) and the
+  coverage gate holds.
+- **Lint & format** pass for both code (`pnpm lint`) and docs (`pnpm lint:md`).
+- **Docs are updated in the same PR** when the change affects them — this is the
+  Phase H conformity rule, so documentation never drifts from the code:
+  - structure or module conventions changed → update `AGENTS.md`;
+  - a roadmap item advanced → update `specs/006-curation-pipeline/gaps-and-roadmap.md`;
+  - a non-obvious decision was made → record it (decisions log / `plan.md`).
+
+The pull request template surfaces this checklist on every PR.
+
 ## Package Manager
 
 **This project uses pnpm exclusively**. Do not use `npm install`, `yarn install`, or `bun install`.
