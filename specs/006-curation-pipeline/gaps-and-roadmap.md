@@ -175,7 +175,7 @@ misconfigured deploy is caught at startup instead of on the first request.
 Best-effort integrations (VAPID, Telegram, OpenAI, LinkedIn) are excluded — they
 degrade gracefully. In dev/test it is a no-op.
 
-Still pending (operational, owner-driven): provision Supabase (per the runbook),
+Still pending (operational, owner-driven): provision Supabase (per `docs/PRODUCTION_RUNBOOK.md`),
 rotate keys, smoke-test, and run the full E2E cycle against the deployed
 environment.
 
