@@ -16,8 +16,10 @@ key to working anywhere in `src/modules/curation` or `routines/`.
 `RawItem → Proposal → Draft → Post`, and every status-changing write goes through
 `nextState()` in `src/modules/curation/domain/transitions.ts` — the single source
 of truth (`TRANSITIONS` table, spec §2.4). Statuses and event types are *derived*
-from that table, so illegal jumps (e.g. `published → pending`) fail at compile
-time. Never set a status with a raw setter; compute the target through the table.
+from that table, so illegal jumps (e.g. `published → pending`) are rejected — at
+compile time for statically-typed call sites, and at runtime via
+`IllegalTransitionError` (mapped to 409) for values read from the database. Never
+set a status with a raw setter; compute the target through the table.
 
 **Transitions are compare-and-set (CAS), and "conflict" is a first-class
 outcome.** Repository writes match on the expected current state; a miss returns
@@ -123,8 +125,10 @@ pnpm db:reset                # DESTRUCTIVE: drop volume, re-migrate, re-seed
 pnpm routine:ingest          # Run the ingest cron script (also :ideate, :enrich)
 ```
 
-Unit tests default to the in-memory adapters (`USE_IN_MEMORY=true`), so they need
-no running Postgres. CI runs `pnpm lint`, `pnpm lint:md`, coverage, and E2E.
+Unit tests run on the in-memory adapters with no Postgres: when `DATABASE_URL` is
+unset, `resolveDbMode()` selects in-memory in test mode — `NODE_ENV=test` (which
+Vitest sets) or `USE_IN_MEMORY=true`. CI runs `pnpm lint`, `pnpm lint:md`,
+coverage, and E2E.
 
 **Markdown**: markdownlint-cli2 standardizes all `.md` files via the root
 `.markdownlint-cli2.jsonc` (e.g. fenced blocks must declare a language — MD040).
