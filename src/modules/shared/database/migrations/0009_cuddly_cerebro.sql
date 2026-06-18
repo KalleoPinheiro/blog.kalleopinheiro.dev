@@ -1,0 +1,1 @@
+ALTER TYPE "public"."raw_item_source_type" ADD VALUE 'hackernews';

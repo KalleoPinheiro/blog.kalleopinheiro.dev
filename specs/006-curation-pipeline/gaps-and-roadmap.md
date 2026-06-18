@@ -9,8 +9,8 @@
 - ✅ **Phase B** — daily scheduler (`routines-daily.yml`, cron `0 8 * * *`).
 - ✅ **Phase C** — trend detection (`selectTrending`: recurring topics + recency).
 - 🟡 **Phase D** — multi-source ingestion: source abstraction (`ItemSource`)
-  landed; **dev.to** added as the first non-RSS source. HN / Reddit / GitHub
-  Trending / X to follow behind the same interface.
+  landed; **dev.to** and **Hacker News** (Algolia API: front page + topic
+  searches) added behind it. Reddit / GitHub Trending / X to follow.
 - ✅ **Phase F** — cost guardrails (per-run token budget + configurable item
   caps); `pino` JSON logging on routine runs and push delivery; consecutive-
   failure alerting (push to admin) on the daily routines. Only a metrics
@@ -60,9 +60,9 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
    every RSS item and ideate takes the *first N* (`slice(0, limit)`) — no scoring
    by recency / cross-source frequency / engagement, and no multi-day topic
    aggregation.
-4. **Sources are RSS-only.** `sourceType` allows `twitter`/`linkedin`/`manual`,
-   but only `rss-source.ts` exists. "Twitter, etc." (X, Hacker News, Reddit,
-   dev.to, GitHub Trending) is not covered.
+4. **Sources still partial.** RSS, **dev.to**, and **Hacker News** are covered
+   behind the `ItemSource` interface. Reddit, GitHub Trending, and X/Twitter
+   remain to be added.
 
 ### Important
 
@@ -116,9 +116,10 @@ Acceptance: proposals come from real trends, not arrival order.
 
 ### Phase D — Multi-source ingestion (important)
 
-Add sources behind the same injectable fetcher interface as `rss-source`: Hacker
-News (Algolia API), dev.to, Reddit, GitHub Trending, and X/Twitter (if API
-access exists). Each maps to `createRawItemSchema` with its `sourceType`.
+Add sources behind the same injectable fetcher interface as `rss-source`. Landed:
+**dev.to** and **Hacker News** (Algolia API — front page + optional topic
+searches). Still to add: Reddit, GitHub Trending, and X/Twitter (if API access
+exists). Each maps to `createRawItemSchema` with its `sourceType`.
 
 ### Phase E — Actionable notifications + fallback (important)
 

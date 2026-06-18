@@ -64,6 +64,13 @@
       "when": 1781694210952,
       "tag": "0008_mature_talisman",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1781719471488,
+      "tag": "0009_cuddly_cerebro",
+      "breakpoints": true
     }
   ]
 }
