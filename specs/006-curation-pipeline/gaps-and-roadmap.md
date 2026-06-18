@@ -24,8 +24,10 @@
   readiness probe (verifies DB reachability with `select 1`, returns 503
   `degraded` when down); baseline **security headers** (HSTS, `X-Frame-Options`,
   `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) are applied
-  to every route via `next.config`. Still pending: provision Supabase, rotate
-  keys, and run the full E2E cycle against the deployed environment (operational).
+  to every route via `next.config`; **boot-time env validation** (`instrumentation.ts`)
+  fail-fasts in production when a required var (`AUTH_SECRET`, `DATABASE_URL`,
+  `ROUTINES_API_KEY`) is missing. Still pending: provision Supabase, rotate keys,
+  and run the full E2E cycle against the deployed environment (operational).
 - ✅ **Phase H** — conformity & standardization: the real folder/module layout
   is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
   `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
@@ -164,6 +166,14 @@ Baseline **security headers** are applied to every route from `next.config`
 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
 and a restrictive `Permissions-Policy`. A full Content-Security-Policy is
 deliberately left out (needs per-app tuning; a wrong one breaks the page).
+
+Boot-time **environment validation** runs from `src/instrumentation.ts`: in
+production it asserts the required vars are set (`AUTH_SECRET`, `DATABASE_URL`,
+`ROUTINES_API_KEY`; via `assertRequiredEnv()` in
+`src/modules/shared/config/env.ts`) and fail-fasts on the missing set, so a
+misconfigured deploy is caught at startup instead of on the first request.
+Best-effort integrations (VAPID, Telegram, OpenAI, LinkedIn) are excluded — they
+degrade gracefully. In dev/test it is a no-op.
 
 Still pending (operational, owner-driven): provision Supabase (per the runbook),
 rotate keys, smoke-test, and run the full E2E cycle against the deployed
