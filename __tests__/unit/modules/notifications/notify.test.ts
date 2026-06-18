@@ -5,6 +5,11 @@ vi.mock("@/modules/notifications/services/web-push.service", () => ({
   sendPush: vi.fn(),
 }));
 
+vi.mock("@/modules/notifications/services/telegram.service", () => ({
+  isTelegramConfigured: vi.fn(),
+  sendTelegram: vi.fn(),
+}));
+
 import * as userRepoModule from "@/modules/auth/data/user.repository";
 import * as pushRepoModule from "@/modules/curation/data/push-subscription.repository";
 import {
@@ -12,6 +17,10 @@ import {
   notifyNewSubmission,
   notifyRoutineFailing,
 } from "@/modules/notifications/services/notify";
+import {
+  isTelegramConfigured,
+  sendTelegram,
+} from "@/modules/notifications/services/telegram.service";
 import {
   isPushConfigured,
   sendPush,
@@ -24,6 +33,8 @@ const { getPushSubscriptionRepository } = pushRepoModule;
 
 const configuredMock = vi.mocked(isPushConfigured);
 const sendPushMock = vi.mocked(sendPush);
+const telegramConfiguredMock = vi.mocked(isTelegramConfigured);
+const sendTelegramMock = vi.mocked(sendTelegram);
 
 const ENDPOINT = "https://push.example.com/abc";
 
@@ -50,8 +61,12 @@ async function registerAdminSubscription(endpoint = ENDPOINT): Promise<void> {
 beforeEach(() => {
   configuredMock.mockReset();
   sendPushMock.mockReset();
+  telegramConfiguredMock.mockReset();
+  sendTelegramMock.mockReset();
   configuredMock.mockReturnValue(true);
   sendPushMock.mockResolvedValue({ status: "sent" });
+  telegramConfiguredMock.mockReturnValue(false);
+  sendTelegramMock.mockResolvedValue({ status: "sent" });
   getDatabase().pushSubscriptions.clear();
 });
 
@@ -244,6 +259,77 @@ describe("Dado o notifyRoutineFailing", () => {
     const [, payload] = sendPushMock.mock.calls[0];
     expect(payload.body).toContain("ingest");
     expect(payload.body).toContain("3");
+  });
+});
+
+describe("Dado o fallback do Telegram", () => {
+  it("Deve acionar o Telegram quando o push não está configurado", async () => {
+    // Arrange
+    configuredMock.mockReturnValue(false);
+    telegramConfiguredMock.mockReturnValue(true);
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "Título" });
+
+    // Assert
+    expect(sendTelegramMock).toHaveBeenCalledTimes(1);
+    expect(sendTelegramMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Nova proposta",
+        body: "Título",
+        url: "/admin/curation/proposals/x",
+      }),
+    );
+  });
+
+  it("Deve acionar o Telegram quando o admin não tem inscrições", async () => {
+    // Arrange
+    telegramConfiguredMock.mockReturnValue(true);
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert
+    expect(sendPushMock).not.toHaveBeenCalled();
+    expect(sendTelegramMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("Deve acionar o Telegram quando todos os envios push falham", async () => {
+    // Arrange
+    await registerAdminSubscription();
+    sendPushMock.mockResolvedValue({ status: "error" });
+    telegramConfiguredMock.mockReturnValue(true);
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert
+    expect(sendTelegramMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("Deve não acionar o Telegram quando o push entrega ao menos um device", async () => {
+    // Arrange
+    await registerAdminSubscription();
+    telegramConfiguredMock.mockReturnValue(true);
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert
+    expect(sendPushMock).toHaveBeenCalledTimes(1);
+    expect(sendTelegramMock).not.toHaveBeenCalled();
+  });
+
+  it("Deve ser no-op quando nem push nem Telegram estão configurados", async () => {
+    // Arrange
+    configuredMock.mockReturnValue(false);
+    telegramConfiguredMock.mockReturnValue(false);
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
+
+    // Assert
+    expect(sendTelegramMock).not.toHaveBeenCalled();
   });
 });
 

@@ -15,10 +15,11 @@
   caps); `pino` JSON logging on routine runs and push delivery; consecutive-
   failure alerting (push to admin) on the daily routines. Only a metrics
   dashboard remains (tracked as Minor).
-- 🟡 **Phase E** — actionable notifications: one-tap **Approve/Reject** buttons
-  and a **deep-link** to the review screen landed (service worker → admin action
-  endpoint, reusing the session cookie). A fallback channel (Telegram) when push
-  is unavailable is the remaining piece.
+- ✅ **Phase E** — actionable notifications: one-tap **Approve/Reject** buttons
+  and a **deep-link** to the review screen (service worker → admin action
+  endpoint, reusing the session cookie), plus a **Telegram fallback** that
+  delivers the same notification when Web Push reaches no device (unconfigured,
+  no subscriptions, or every send failed).
 - 🔴 **Phase G** — production hardening.
 - ✅ **Phase H** — conformity & standardization: the real folder/module layout
   is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
@@ -78,11 +79,11 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
    remains (Minor).
 3. ~~**No LLM cost guardrails.**~~ Landed (Phase F): per-run token budget and a
    configurable item cap on Claude/OpenAI calls.
-4. 🟡 **Notification is not actionable on mobile.** Partially closed (Phase E):
-   the push now renders **Approve/Reject** action buttons and a **deep-link** to
-   the review screen (service worker POSTs to `/api/curation/notifications/action`,
-   authorized by the admin session cookie). A fallback channel (Telegram) when a
-   push expires or fails is the remaining piece.
+4. ~~**Notification is not actionable on mobile.**~~ Landed (Phase E): the push
+   renders **Approve/Reject** action buttons and a **deep-link** to the review
+   screen (service worker POSTs to `/api/curation/notifications/action`,
+   authorized by the admin session cookie), and a **Telegram fallback** delivers
+   the same notification when Web Push reaches no device.
 5. ~~**Documentation drifts from the code.**~~ Landed (Phase H): `AGENTS.md` now
    documents the real folder/module layout and the `src/lib` vs `src/modules`
    boundary, deliberate choices (top-level `routines/`) are surfaced there, and a
@@ -129,12 +130,16 @@ exists). Each maps to `createRawItemSchema` with its `sourceType`.
 
 ### Phase E — Actionable notifications + fallback (important)
 
-**Status: partially landed.** Notification action buttons (Approve / Reject via
+**Status: landed.** Notification action buttons (Approve / Reject via
 `notificationclick` in `sw.js` → `/api/curation/notifications/action`, which
 reuses the admin session cookie and the existing approve/reject controllers) and
 a deep-link to the per-item review screen are in place. The note-bearing
-transitions (revision/edit requests) deliberately stay in the admin UI. Still to
-add: a fallback channel (Telegram bot) when push is unavailable or fails.
+transitions (revision/edit requests) deliberately stay in the admin UI. A
+**Telegram fallback** (`telegram.service.ts`, gated on `TELEGRAM_BOT_TOKEN` /
+`TELEGRAM_CHAT_ID`) delivers the same notification when Web Push reaches no
+device — VAPID unconfigured, no subscriptions, or every send failed — so a solo
+admin without a registered device is still notified. Best-effort and
+never-throws, matching the Web Push path (G6).
 
 ### Phase F — Cost guardrails + observability (important)
 
