@@ -2,11 +2,27 @@ import webpush, { WebPushError } from "web-push";
 import type { PushSubscription } from "@/modules/curation/domain/curation.types";
 import { logger } from "@/modules/shared/logging/logger";
 
+/** A one-tap action button rendered on the notification (Phase E). */
+export interface PushAction {
+  /** Matches `event.action` in the service worker (e.g. "approve"). */
+  readonly action: string;
+  /** Button label shown to the admin. */
+  readonly title: string;
+}
+
 /** The notification body delivered to the service worker (spec §5.3). */
 export interface PushPayload {
   readonly title: string;
   readonly body: string;
   readonly url?: string;
+  /**
+   * Actionable-notification metadata (Phase E). `kind`/`id` identify the entity
+   * an action button operates on; `actions` are the buttons to render. The
+   * service worker POSTs `{ kind, id, action }` back when a button is tapped.
+   */
+  readonly kind?: "proposal" | "draft";
+  readonly id?: string;
+  readonly actions?: ReadonlyArray<PushAction>;
 }
 
 /**

@@ -67,8 +67,43 @@ describe("Dado o notifyNewSubmission", () => {
     expect(sendPushMock).toHaveBeenCalledTimes(1);
     expect(sendPushMock).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: ENDPOINT }),
-      { title: "Nova proposta", body: "Título", url: "/admin/curation" },
+      expect.objectContaining({
+        title: "Nova proposta",
+        body: "Título",
+        url: "/admin/curation/proposals/x",
+      }),
     );
+  });
+
+  it("Deve incluir o deep-link e os botões aprovar/rejeitar quando kind é proposal", async () => {
+    // Arrange
+    await registerAdminSubscription();
+
+    // Act
+    await notifyNewSubmission({ kind: "proposal", id: "abc", title: "T" });
+
+    // Assert
+    const [, payload] = sendPushMock.mock.calls[0];
+    expect(payload.url).toBe("/admin/curation/proposals/abc");
+    expect(payload.kind).toBe("proposal");
+    expect(payload.id).toBe("abc");
+    expect(payload.actions).toEqual([
+      { action: "approve", title: "Aprovar" },
+      { action: "reject", title: "Rejeitar" },
+    ]);
+  });
+
+  it("Deve incluir só o botão aprovar e o deep-link de draft quando kind é draft", async () => {
+    // Arrange
+    await registerAdminSubscription();
+
+    // Act
+    await notifyNewSubmission({ kind: "draft", id: "def", title: "T" });
+
+    // Assert
+    const [, payload] = sendPushMock.mock.calls[0];
+    expect(payload.url).toBe("/admin/curation/drafts/def");
+    expect(payload.actions).toEqual([{ action: "approve", title: "Aprovar" }]);
   });
 
   it("Deve usar o título 'Novo rascunho' quando kind é draft", async () => {

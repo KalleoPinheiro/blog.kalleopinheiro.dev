@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/modules/auth/services/session", () => ({
+  requireApiSession: vi.fn(),
+}));
+
+import { POST } from "@/app/api/curation/notifications/action/route";
+import { requireApiSession } from "@/modules/auth/services/session";
+import { getDraftRepository } from "@/modules/curation/data/draft.repository";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+
+const sessionMock = vi.mocked(requireApiSession);
+
+const adminClaims = {
+  sub: "11111111-1111-4111-8111-111111111111",
+  email: "admin@blog.dev",
+  name: "Admin",
+  role: "admin" as const,
+};
+
+function jsonRequest(body: unknown): Request {
+  return new Request("http://localhost/api/curation/notifications/action", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+async function seedPendingProposalId(): Promise<string> {
+  const proposal = await getProposalRepository().create({
+    rawItemId: null,
+    title: "Título",
+    angle: "Ângulo",
+    targetAudience: "Devs",
+    outline: ["Intro"],
+  });
+  return proposal.id;
+}
+
+async function seedPendingDraftId(): Promise<string> {
+  const draft = await getDraftRepository().create({
+    proposalId: "22222222-2222-4222-8222-222222222222",
+    title: "Título",
+    slug: "rascunho-acao",
+    content: "# corpo",
+    excerpt: "resumo",
+    tags: ["ts"],
+    category: "dev",
+    coverImagePrompt: null,
+  });
+  return draft.id;
+}
+
+beforeEach(() => {
+  sessionMock.mockReset();
+});
+
+describe("Dado o POST /api/curation/notifications/action", () => {
+  it("Deve responder 401 quando não há sessão", async () => {
+    sessionMock.mockResolvedValue(null);
+    const response = await POST(
+      jsonRequest({ kind: "proposal", id: adminClaims.sub, action: "approve" }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("Deve responder 401 quando a sessão não é admin", async () => {
+    sessionMock.mockResolvedValue({ ...adminClaims, role: "user" } as never);
+    const response = await POST(
+      jsonRequest({ kind: "proposal", id: adminClaims.sub, action: "approve" }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("Deve responder 400 quando o corpo é JSON malformado", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    expect((await POST(jsonRequest("{not json"))).status).toBe(400);
+  });
+
+  it("Deve responder 400 quando o payload é inválido", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const response = await POST(
+      jsonRequest({ kind: "proposal", id: "x", action: "approve" }),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it("Deve aprovar a proposta e responder 200 quando a sessão é admin", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(adminClaims);
+    const id = await seedPendingProposalId();
+
+    // Act
+    const response = await POST(
+      jsonRequest({ kind: "proposal", id, action: "approve" }),
+    );
+
+    // Assert
+    expect(response.status).toBe(200);
+    expect((await getProposalRepository().findById(id))?.status).toBe(
+      "approved",
+    );
+  });
+
+  it("Deve responder 409 quando o item não está no estado esperado", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const response = await POST(
+      jsonRequest({
+        kind: "proposal",
+        id: "33333333-3333-4333-8333-333333333333",
+        action: "approve",
+      }),
+    );
+    expect(response.status).toBe(409);
+  });
+
+  it("Deve responder 400 quando se tenta rejeitar um draft (unsupported)", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const id = await seedPendingDraftId();
+    const response = await POST(
+      jsonRequest({ kind: "draft", id, action: "reject" }),
+    );
+    expect(response.status).toBe(400);
+  });
+});

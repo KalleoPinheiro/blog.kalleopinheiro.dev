@@ -242,6 +242,54 @@ export async function resubmitDraft(
   return toTransitionResult(await repository.resubmit(id));
 }
 
+// --- Notification actions (Phase E) ---------------------------------------
+
+/** The note-free transition a notification button can trigger. */
+export interface NotificationActionInput {
+  readonly kind: "proposal" | "draft";
+  readonly id: string;
+  readonly action: "approve" | "reject";
+}
+
+/** Repositories a notification action may dispatch to. */
+export interface NotificationActionRepositories {
+  readonly proposals: ProposalRepository;
+  readonly drafts: DraftRepository;
+}
+
+/**
+ * Outcome of a notification action. `conflict` is the §2.4 compare-and-set miss
+ * (entity already moved / not found → 409); `unsupported` is a kind/action pair
+ * with no valid transition (a draft has no reject → 400).
+ */
+export type NotificationActionResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: "conflict" | "unsupported" };
+
+/**
+ * Dispatches a one-tap notification action (Phase E) to the matching status
+ * transition. Reuses the existing approve/reject controllers so the notification
+ * path and the admin UI share one source of truth. A draft can only be approved
+ * from a notification — `reject` is not a draft transition (`unsupported`).
+ */
+export async function applyNotificationAction(
+  repositories: NotificationActionRepositories,
+  input: NotificationActionInput,
+): Promise<NotificationActionResult> {
+  if (input.kind === "proposal") {
+    const result =
+      input.action === "approve"
+        ? await approveProposal(repositories.proposals, input.id)
+        : await rejectProposal(repositories.proposals, input.id);
+    return result.ok ? { ok: true } : { ok: false, reason: "conflict" };
+  }
+  if (input.action === "reject") {
+    return { ok: false, reason: "unsupported" };
+  }
+  const result = await approveDraft(repositories.drafts, input.id);
+  return result.ok ? { ok: true } : { ok: false, reason: "conflict" };
+}
+
 // --- Publish (§2.5) -------------------------------------------------------
 
 /**

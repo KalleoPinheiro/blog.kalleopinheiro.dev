@@ -15,7 +15,11 @@
   caps); `pino` JSON logging on routine runs and push delivery; consecutive-
   failure alerting (push to admin) on the daily routines. Only a metrics
   dashboard remains (tracked as Minor).
-- 🔴 **Phases E, G** — actionable notifications, production hardening.
+- 🟡 **Phase E** — actionable notifications: one-tap **Approve/Reject** buttons
+  and a **deep-link** to the review screen landed (service worker → admin action
+  endpoint, reusing the session cookie). A fallback channel (Telegram) when push
+  is unavailable is the remaining piece.
+- 🔴 **Phase G** — production hardening.
 - ✅ **Phase H** — conformity & standardization: the real folder/module layout
   is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
   `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
@@ -74,9 +78,11 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
    remains (Minor).
 3. ~~**No LLM cost guardrails.**~~ Landed (Phase F): per-run token budget and a
    configurable item cap on Claude/OpenAI calls.
-4. **Notification is not actionable on mobile.** Push fires, but there is no
-   action button (approve/reject from the notification) and no fallback channel
-   (email / Telegram) when a push expires or fails.
+4. 🟡 **Notification is not actionable on mobile.** Partially closed (Phase E):
+   the push now renders **Approve/Reject** action buttons and a **deep-link** to
+   the review screen (service worker POSTs to `/api/curation/notifications/action`,
+   authorized by the admin session cookie). A fallback channel (Telegram) when a
+   push expires or fails is the remaining piece.
 5. ~~**Documentation drifts from the code.**~~ Landed (Phase H): `AGENTS.md` now
    documents the real folder/module layout and the `src/lib` vs `src/modules`
    boundary, deliberate choices (top-level `routines/`) are surfaced there, and a
@@ -123,9 +129,12 @@ exists). Each maps to `createRawItemSchema` with its `sourceType`.
 
 ### Phase E — Actionable notifications + fallback (important)
 
-Notification action buttons (Approve / View / Reject via `notificationclick` in
-`sw.js` → admin endpoint), a mobile deep-link to the review screen, and a
-fallback channel (Telegram bot or email) when push is unavailable.
+**Status: partially landed.** Notification action buttons (Approve / Reject via
+`notificationclick` in `sw.js` → `/api/curation/notifications/action`, which
+reuses the admin session cookie and the existing approve/reject controllers) and
+a deep-link to the per-item review screen are in place. The note-bearing
+transitions (revision/edit requests) deliberately stay in the admin UI. Still to
+add: a fallback channel (Telegram bot) when push is unavailable or fails.
 
 ### Phase F — Cost guardrails + observability (important)
 
