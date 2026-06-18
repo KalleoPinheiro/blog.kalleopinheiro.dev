@@ -6,6 +6,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 > Para um passo a passo completo de como rodar localmente e **testar o pipeline
 > de curadoria de ponta a ponta**, veja [`docs/RUNNING_AND_TESTING.md`](docs/RUNNING_AND_TESTING.md).
+> Para colocar em produção (Supabase + Vercel), veja
+> [`docs/PRODUCTION_RUNBOOK.md`](docs/PRODUCTION_RUNBOOK.md).
 
 ### Prerequisites
 
