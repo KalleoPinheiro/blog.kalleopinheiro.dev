@@ -6,6 +6,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Read `@AGENTS.md` for context on technologies used and project structure. Next.js 16 has breaking changes from older versions — check `node_modules/next/dist/docs/` before writing code.
 
+## Architecture (the big picture)
+
+This is a personal blog whose distinguishing feature is an **AI content-curation
+pipeline** (`specs/006-curation-pipeline/`). Understanding the pipeline is the
+key to working anywhere in `src/modules/curation` or `routines/`.
+
+**The pipeline is a state machine.** Content flows
+`RawItem → Proposal → Draft → Post`, and every status-changing write goes through
+`nextState()` in `src/modules/curation/domain/transitions.ts` — the single source
+of truth (`TRANSITIONS` table, spec §2.4). Statuses and event types are *derived*
+from that table, so illegal jumps (e.g. `published → pending`) are rejected — at
+compile time for statically-typed call sites, and at runtime via
+`IllegalTransitionError` (mapped to 409) for values read from the database. Never
+set a status with a raw setter; compute the target through the table.
+
+**Transitions are compare-and-set (CAS), and "conflict" is a first-class
+outcome.** Repository writes match on the expected current state; a miss returns
+`{ ok: false, reason: "conflict" }` rather than throwing, which controllers map to
+HTTP 409. This is how the pipeline stays correct under concurrent actors (the UI
+and the routines both act on the same entities). Multi-step writes (e.g. consume a
+RawItem *and* create a Proposal) run inside one transaction so a conflict commits
+nothing. See `curation.controller.ts` for the result-type discipline.
+
+**Routines are separate cron scripts, not part of the Next.js build.** `ingest`
+(discover items), `ideate` (LLM → proposals), and `enrich` (LLM → drafts) are
+standalone `tsx` entrypoints under `routines/` that POST to Bearer-guarded
+`/api/routines/*` endpoints. Logic lives in unit-tested `routines/lib/`. See
+AGENTS.md for why they live at the top level.
+
+**Persistence is dual-adapter behind async ports** (every repository has an
+in-memory and a Postgres/Drizzle adapter, chosen by `resolveDbMode()`). Depend on
+the port, never a concrete adapter — this is what lets unit tests run with no DB.
+
+**Side effects are best-effort and never-throw (spec G6).** Notifications
+(`src/modules/notifications`: Web Push with a Telegram fallback) and publish-time
+cross-posts fire post-commit and map every failure to an outcome value, so a
+delivery failure can never revert the action that triggered it.
+
 ## Core Engineering Principles
 
 - **YAGNI (You Aren't Gonna Need It):** Implement only what's explicitly requested. Don't anticipate features or abstractions.
@@ -66,6 +104,31 @@ pnpm format:md  # markdownlint auto-fix (all docs)
 ```
 
 Biome (v2.2.0) handles linting and formatting for TS/JS with 2-space indentation. No manual ESLint/Prettier config needed.
+
+**Tests, database, and routines**:
+
+```bash
+pnpm test                    # Vitest unit run (in-memory adapters; no DB needed)
+pnpm test:watch              # Vitest watch mode
+pnpm test:coverage           # Unit run with coverage (80% enforced)
+pnpm exec vitest run path/to/file.test.ts   # Run a single test file
+pnpm exec vitest run -t "Deve ..."           # Run tests matching a name
+pnpm test:e2e                # Cypress E2E (expects a server on :3000)
+pnpm test:ci                 # Full gate: build + dev server + coverage + E2E
+
+pnpm db:up / db:down         # Local Postgres via docker compose
+pnpm db:generate             # Drizzle: generate a migration from schema changes
+pnpm db:migrate              # Apply migrations
+pnpm db:seed                 # Seed the admin + sample data
+pnpm db:reset                # DESTRUCTIVE: drop volume, re-migrate, re-seed
+
+pnpm routine:ingest          # Run the ingest cron script (also :ideate, :enrich)
+```
+
+Unit tests run on the in-memory adapters with no Postgres: when `DATABASE_URL` is
+unset, `resolveDbMode()` selects in-memory in test mode — `NODE_ENV=test` (which
+Vitest sets) or `USE_IN_MEMORY=true`. CI runs `pnpm lint`, `pnpm lint:md`,
+coverage, and E2E.
 
 **Markdown**: markdownlint-cli2 standardizes all `.md` files via the root
 `.markdownlint-cli2.jsonc` (e.g. fenced blocks must declare a language — MD040).
