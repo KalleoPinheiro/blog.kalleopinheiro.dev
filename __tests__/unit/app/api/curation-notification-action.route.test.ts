@@ -57,31 +57,52 @@ beforeEach(() => {
 
 describe("Dado o POST /api/curation/notifications/action", () => {
   it("Deve responder 401 quando não há sessão", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(null);
+
+    // Act
     const response = await POST(
       jsonRequest({ kind: "proposal", id: adminClaims.sub, action: "approve" }),
     );
+
+    // Assert
     expect(response.status).toBe(401);
   });
 
   it("Deve responder 401 quando a sessão não é admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue({ ...adminClaims, role: "user" } as never);
+
+    // Act
     const response = await POST(
       jsonRequest({ kind: "proposal", id: adminClaims.sub, action: "approve" }),
     );
+
+    // Assert
     expect(response.status).toBe(401);
   });
 
   it("Deve responder 400 quando o corpo é JSON malformado", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(adminClaims);
-    expect((await POST(jsonRequest("{not json"))).status).toBe(400);
+
+    // Act
+    const response = await POST(jsonRequest("{not json"));
+
+    // Assert
+    expect(response.status).toBe(400);
   });
 
   it("Deve responder 400 quando o payload é inválido", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(adminClaims);
+
+    // Act
     const response = await POST(
       jsonRequest({ kind: "proposal", id: "x", action: "approve" }),
     );
+
+    // Assert
     expect(response.status).toBe(400);
   });
 
@@ -103,7 +124,10 @@ describe("Dado o POST /api/curation/notifications/action", () => {
   });
 
   it("Deve responder 409 quando o item não está no estado esperado", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(adminClaims);
+
+    // Act
     const response = await POST(
       jsonRequest({
         kind: "proposal",
@@ -111,15 +135,22 @@ describe("Dado o POST /api/curation/notifications/action", () => {
         action: "approve",
       }),
     );
+
+    // Assert
     expect(response.status).toBe(409);
   });
 
   it("Deve responder 400 quando se tenta rejeitar um draft (unsupported)", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(adminClaims);
     const id = await seedPendingDraftId();
+
+    // Act
     const response = await POST(
       jsonRequest({ kind: "draft", id, action: "reject" }),
     );
+
+    // Assert
     expect(response.status).toBe(400);
   });
 });

@@ -16,29 +16,35 @@ describe("Dado o notificationActionSchema", () => {
   });
 
   it("Deve rejeitar quando o id não é um uuid", () => {
-    const parsed = notificationActionSchema.safeParse({
-      kind: "draft",
-      id: "not-a-uuid",
-      action: "approve",
-    });
+    // Arrange
+    const input = { kind: "draft", id: "not-a-uuid", action: "approve" };
+
+    // Act
+    const parsed = notificationActionSchema.safeParse(input);
+
+    // Assert
     expect(parsed.success).toBe(false);
   });
 
   it("Deve rejeitar quando kind é desconhecido", () => {
-    const parsed = notificationActionSchema.safeParse({
-      kind: "rawItem",
-      id: UUID,
-      action: "approve",
-    });
+    // Arrange
+    const input = { kind: "rawItem", id: UUID, action: "approve" };
+
+    // Act
+    const parsed = notificationActionSchema.safeParse(input);
+
+    // Assert
     expect(parsed.success).toBe(false);
   });
 
   it("Deve rejeitar quando action não é approve nem reject", () => {
-    const parsed = notificationActionSchema.safeParse({
-      kind: "proposal",
-      id: UUID,
-      action: "publish",
-    });
+    // Arrange
+    const input = { kind: "proposal", id: UUID, action: "publish" };
+
+    // Act
+    const parsed = notificationActionSchema.safeParse(input);
+
+    // Assert
     expect(parsed.success).toBe(false);
   });
 });

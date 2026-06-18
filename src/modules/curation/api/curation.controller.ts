@@ -17,6 +17,7 @@ import type {
   RawItem,
   RawItemStatus,
 } from "../domain/curation.types";
+import type { NotificationActionInput } from "../domain/notification-action.schema";
 
 /**
  * Outcome of a status transition. `conflict` means the entity was not in the
@@ -243,13 +244,6 @@ export async function resubmitDraft(
 }
 
 // --- Notification actions (Phase E) ---------------------------------------
-
-/** The note-free transition a notification button can trigger. */
-export interface NotificationActionInput {
-  readonly kind: "proposal" | "draft";
-  readonly id: string;
-  readonly action: "approve" | "reject";
-}
 
 /** Repositories a notification action may dispatch to. */
 export interface NotificationActionRepositories {
