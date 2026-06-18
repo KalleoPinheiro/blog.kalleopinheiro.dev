@@ -4,6 +4,9 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
+> Para um passo a passo completo de como rodar localmente e **testar o pipeline
+> de curadoria de ponta a ponta**, veja [`docs/RUNNING_AND_TESTING.md`](docs/RUNNING_AND_TESTING.md).
+
 ### Prerequisites
 
 This project uses **pnpm** as the exclusive package manager. If you don't have pnpm installed:
