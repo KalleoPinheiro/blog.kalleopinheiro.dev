@@ -142,7 +142,7 @@ dispara um alerta de push para o admin.
 | Sintoma | Causa provável / solução |
 | --- | --- |
 | App não sobe e cita `DATABASE_URL` | Postgres não está de pé — `pnpm db:up`, ou use `USE_IN_MEMORY=true pnpm dev` |
-| Rotina retorna 401 | `ROUTINES_API_KEY` do `.env.local` ≠ do server, ou o `pnpm dev` não está rodando |
+| Rotina retorna 401 | `ROUTINES_API_KEY` do `.env.local` ≠ do servidor, ou o `pnpm dev` não está rodando |
 | `ideate`/`enrich` falham | `ANTHROPIC_API_KEY` ausente/inválida |
 | `ideate` não acha nada | rode `routine:ingest` antes; só itens `queued` viram proposal |
 | Porta 3000 ocupada | `lsof -ti:3000 \| xargs kill` e tente de novo |
