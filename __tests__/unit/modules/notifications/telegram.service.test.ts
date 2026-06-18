@@ -135,6 +135,21 @@ describe("Dado o sendTelegram", () => {
     expect(outcome.status).toBe("error");
   });
 
+  it("Deve passar um signal de timeout ao fetch", async () => {
+    // Arrange
+    setEnv({ TELEGRAM_BOT_TOKEN: BOT_TOKEN, TELEGRAM_CHAT_ID: CHAT_ID });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendTelegram } = await importService();
+
+    // Act
+    await sendTelegram(payload);
+
+    // Assert
+    const [, init] = fetchMock.mock.calls[0];
+    expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("Deve retornar error (sem lançar) quando o fetch rejeita", async () => {
     // Arrange
     setEnv({ TELEGRAM_BOT_TOKEN: BOT_TOKEN, TELEGRAM_CHAT_ID: CHAT_ID });

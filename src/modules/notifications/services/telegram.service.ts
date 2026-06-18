@@ -9,6 +9,9 @@ import type { PushPayload } from "./web-push.service";
  */
 export type SendTelegramOutcome = { readonly status: "sent" | "error" };
 
+/** Cap on the Bot API request so a stalled Telegram never blocks the caller. */
+const TELEGRAM_TIMEOUT_MS = 5000;
+
 interface TelegramConfig {
   readonly botToken: string;
   readonly chatId: string;
@@ -57,9 +60,11 @@ function buildMessage(payload: PushPayload): string {
 
 /**
  * Sends one message to the admin's Telegram chat via the Bot API. Never throws:
- * a missing config, non-ok response, or network failure is mapped to a
+ * a missing config, non-ok response, network failure, or timeout is mapped to a
  * {@link SendTelegramOutcome} so the best-effort notify layer (G6) stays simple.
- * Used as the fallback when Web Push delivers nothing.
+ * The request is bounded by {@link TELEGRAM_TIMEOUT_MS} so a stalled Telegram
+ * fails fast instead of blocking the caller. Used as the fallback when Web Push
+ * delivers nothing.
  */
 export async function sendTelegram(
   payload: PushPayload,
@@ -79,6 +84,7 @@ export async function sendTelegram(
           text: buildMessage(payload),
           disable_web_page_preview: true,
         }),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
       },
     );
     if (!response.ok) {
