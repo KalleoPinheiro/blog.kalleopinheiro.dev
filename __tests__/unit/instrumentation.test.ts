@@ -28,7 +28,7 @@ describe("Dado o register (instrumentation)", () => {
     expect(() => register()).not.toThrow();
   });
 
-  it("Deve ser no-op fora de produção mesmo com variáveis ausentes", () => {
+  it("Deve ser no-op quando não está em produção, ainda que faltem variáveis", () => {
     // Arrange
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("AUTH_SECRET", "");

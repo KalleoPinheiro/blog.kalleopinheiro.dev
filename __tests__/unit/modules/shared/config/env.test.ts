@@ -13,14 +13,17 @@ const complete: NodeJS.ProcessEnv = {
 
 describe("Dado o findMissingEnv", () => {
   it("Deve retornar vazio quando todas as obrigatórias estão presentes", () => {
+    // Arrange
+    const env = complete;
+
     // Act
-    const missing = findMissingEnv(complete);
+    const missing = findMissingEnv(env);
 
     // Assert
     expect(missing).toEqual([]);
   });
 
-  it("Deve listar as variáveis ausentes", () => {
+  it("Deve listar as ausentes quando parte das obrigatórias não está definida", () => {
     // Arrange
     const env: NodeJS.ProcessEnv = { AUTH_SECRET: "secret" };
 
@@ -31,7 +34,7 @@ describe("Dado o findMissingEnv", () => {
     expect(missing).toEqual(["DATABASE_URL", "ROUTINES_API_KEY"]);
   });
 
-  it("Deve tratar valores em branco como ausentes", () => {
+  it("Deve tratar como ausente quando uma obrigatória só tem espaços", () => {
     // Arrange
     const env: NodeJS.ProcessEnv = { ...complete, AUTH_SECRET: "   " };
 
@@ -42,9 +45,12 @@ describe("Dado o findMissingEnv", () => {
     expect(missing).toEqual(["AUTH_SECRET"]);
   });
 
-  it("Deve cobrir exatamente AUTH_SECRET, DATABASE_URL e ROUTINES_API_KEY", () => {
-    // Assert
-    expect([...REQUIRED_ENV_VARS]).toEqual([
+  it("Deve declarar exatamente AUTH_SECRET, DATABASE_URL e ROUTINES_API_KEY quando lista as obrigatórias", () => {
+    // Arrange
+    const required = [...REQUIRED_ENV_VARS];
+
+    // Act + Assert
+    expect(required).toEqual([
       "AUTH_SECRET",
       "DATABASE_URL",
       "ROUTINES_API_KEY",
@@ -54,11 +60,14 @@ describe("Dado o findMissingEnv", () => {
 
 describe("Dado o assertRequiredEnv", () => {
   it("Deve não lançar quando o ambiente está completo", () => {
+    // Arrange
+    const env = complete;
+
     // Act + Assert
-    expect(() => assertRequiredEnv(complete)).not.toThrow();
+    expect(() => assertRequiredEnv(env)).not.toThrow();
   });
 
-  it("Deve lançar listando todas as variáveis ausentes", () => {
+  it("Deve lançar listando as ausentes quando há mais de uma faltando", () => {
     // Arrange
     const env: NodeJS.ProcessEnv = { DATABASE_URL: "postgres://x" };
 
