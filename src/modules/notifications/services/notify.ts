@@ -1,6 +1,7 @@
 import { getUserRepository } from "@/modules/auth/data/user.repository";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
 import { logger } from "@/modules/shared/logging/logger";
+import { isTelegramConfigured, sendTelegram } from "./telegram.service";
 import {
   isPushConfigured,
   type PushPayload,
@@ -20,15 +21,18 @@ function adminEmail(): string {
  * failure must not fail the caller, and `allSettled` keeps one device's failure
  * from aborting delivery to the others. Each fan-out logs a structured tally
  * (Phase F observability) so delivery health is visible instead of silent.
+ *
+ * Returns the count of messages the push service accepted, so the caller can
+ * decide whether the Telegram fallback is needed.
  */
-async function pushToAdmin(payload: PushPayload): Promise<void> {
+async function pushViaWebPush(payload: PushPayload): Promise<number> {
   if (!isPushConfigured()) {
-    return;
+    return 0;
   }
   try {
     const admin = await getUserRepository().findByEmail(adminEmail());
     if (!admin) {
-      return;
+      return 0;
     }
     const repo = getPushSubscriptionRepository();
     const subscriptions = await repo.findByUserId(admin.id);
@@ -55,10 +59,41 @@ async function pushToAdmin(payload: PushPayload): Promise<void> {
       { scope: "push-delivery", total: subscriptions.length, ...tally },
       "admin push fan-out complete",
     );
+    return tally.sent;
   } catch (err) {
     // Best-effort (G6): a lookup/push failure must never fail the submission —
     // but log it so the failure is observable rather than silently swallowed.
     logger.error({ scope: "push-delivery", err }, "admin push fan-out failed");
+    return 0;
+  }
+}
+
+/**
+ * Telegram fallback (best-effort): delivers the same payload to the admin's
+ * Telegram chat when Web Push reached no device. No-op when Telegram is not
+ * configured. Never throws — the outcome is only logged for observability.
+ */
+async function pushViaTelegram(payload: PushPayload): Promise<void> {
+  if (!isTelegramConfigured()) {
+    return;
+  }
+  const outcome = await sendTelegram(payload);
+  logger.info(
+    { scope: "telegram-delivery", status: outcome.status },
+    "admin telegram fallback complete",
+  );
+}
+
+/**
+ * Delivers an admin notification (best-effort, spec §5.3 / G6). Web Push is the
+ * primary channel; when it reaches no device — VAPID unconfigured, no
+ * subscriptions, or every send failed — the payload falls back to Telegram so a
+ * solo admin without a registered device still gets notified. Never throws.
+ */
+async function pushToAdmin(payload: PushPayload): Promise<void> {
+  const delivered = await pushViaWebPush(payload);
+  if (delivered === 0) {
+    await pushViaTelegram(payload);
   }
 }
 
