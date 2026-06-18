@@ -42,5 +42,7 @@ describe("Dado o endpoint GET /api/healthcheck", () => {
     expect(response.status).toBe(503);
     expect(body.status).toBe("degraded");
     expect(body.database).toEqual({ status: "error", mode: "postgres" });
+    expect(typeof body.uptimeSeconds).toBe("number");
+    expect(typeof body.timestamp).toBe("string");
   });
 });

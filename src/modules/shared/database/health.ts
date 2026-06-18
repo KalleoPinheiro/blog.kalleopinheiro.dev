@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { logger } from "@/modules/shared/logging/logger";
 import { getDb } from "./client";
 import { type DbMode, resolveDbMode } from "./db-mode";
 
@@ -23,9 +24,13 @@ export async function checkDatabase(): Promise<DatabaseHealth> {
   let mode: DbMode;
   try {
     mode = resolveDbMode();
-  } catch {
+  } catch (err) {
     // Mode cannot be resolved (e.g. DATABASE_URL missing outside test mode):
     // the deployment expects Postgres, so report it as an errored Postgres.
+    logger.warn(
+      { scope: "healthcheck", err },
+      "failed to resolve database mode",
+    );
     return { status: "error", mode: "postgres" };
   }
 
@@ -36,7 +41,8 @@ export async function checkDatabase(): Promise<DatabaseHealth> {
   try {
     await getDb().execute(sql`select 1`);
     return { status: "ok", mode };
-  } catch {
+  } catch (err) {
+    logger.warn({ scope: "healthcheck", mode, err }, "database ping failed");
     return { status: "error", mode };
   }
 }
