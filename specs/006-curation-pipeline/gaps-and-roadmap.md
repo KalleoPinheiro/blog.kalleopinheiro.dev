@@ -22,8 +22,10 @@
   no subscriptions, or every send failed).
 - 🟡 **Phase G** — production hardening. Started: `/api/healthcheck` is now a
   readiness probe (verifies DB reachability with `select 1`, returns 503
-  `degraded` when down). Still pending: provision Supabase, rotate keys, and run
-  the full E2E cycle against the deployed environment (operational).
+  `degraded` when down); baseline **security headers** (HSTS, `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) are applied
+  to every route via `next.config`. Still pending: provision Supabase, rotate
+  keys, and run the full E2E cycle against the deployed environment (operational).
 - ✅ **Phase H** — conformity & standardization: the real folder/module layout
   is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
   `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
@@ -156,6 +158,12 @@ database reachability (`select 1` in Postgres mode; no-op for the in-memory
 adapter) and returns 503 `degraded` when the DB is unreachable, so a deployed
 instance that booted but can't serve data is distinguishable from a healthy one
 (`checkDatabase()` in `src/modules/shared/database/health.ts`, never-throws).
+
+Baseline **security headers** are applied to every route from `next.config`
+(`securityHeaders` in `src/modules/shared/http/security-headers.ts`): HSTS,
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`,
+and a restrictive `Permissions-Policy`. A full Content-Security-Policy is
+deliberately left out (needs per-app tuning; a wrong one breaks the page).
 
 Still pending (operational, owner-driven): provision Supabase (per the runbook),
 rotate keys, smoke-test, and run the full E2E cycle against the deployed
