@@ -91,11 +91,16 @@ export const listPostsQuerySchema = z.object({
   offset: z.coerce.number().int().nonnegative().optional(),
 });
 
-/** Health probe payload. */
+/** Health probe payload. `degraded` means liveness is fine but a dependency
+ * (the database) is unreachable. */
 export const healthcheckSchema = z
   .object({
-    status: z.literal("ok"),
+    status: z.enum(["ok", "degraded"]),
     uptimeSeconds: z.number().nonnegative(),
     timestamp: z.iso.datetime(),
+    database: z.object({
+      status: z.enum(["ok", "error"]),
+      mode: z.enum(["postgres", "in-memory"]),
+    }),
   })
   .openapi("Healthcheck");

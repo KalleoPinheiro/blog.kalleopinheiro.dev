@@ -20,7 +20,10 @@
   endpoint, reusing the session cookie), plus a **Telegram fallback** that
   delivers the same notification when Web Push reaches no device (unconfigured,
   no subscriptions, or every send failed).
-- 🔴 **Phase G** — production hardening.
+- 🟡 **Phase G** — production hardening. Started: `/api/healthcheck` is now a
+  readiness probe (verifies DB reachability with `select 1`, returns 503
+  `degraded` when down). Still pending: provision Supabase, rotate keys, and run
+  the full E2E cycle against the deployed environment (operational).
 - ✅ **Phase H** — conformity & standardization: the real folder/module layout
   is documented in `AGENTS.md` (top-level `routines/` and the `src/lib` vs
   `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
@@ -148,8 +151,15 @@ and a daily item cap; alert on consecutive failures.
 
 ### Phase G — Production (Supabase) + hardening (important)
 
-Provision Supabase (per the runbook), rotate keys, smoke-test, and run the full
-E2E cycle against the deployed environment.
+**Status: started.** `/api/healthcheck` is now a readiness probe — it verifies
+database reachability (`select 1` in Postgres mode; no-op for the in-memory
+adapter) and returns 503 `degraded` when the DB is unreachable, so a deployed
+instance that booted but can't serve data is distinguishable from a healthy one
+(`checkDatabase()` in `src/modules/shared/database/health.ts`, never-throws).
+
+Still pending (operational, owner-driven): provision Supabase (per the runbook),
+rotate keys, smoke-test, and run the full E2E cycle against the deployed
+environment.
 
 ### Phase H — Conformity & standardization (important)
 
