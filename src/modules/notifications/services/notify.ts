@@ -69,10 +69,36 @@ export interface NewSubmissionSummary {
   readonly title: string;
 }
 
+/** Deep-link to the review screen for a submission (Phase E). */
+function reviewUrl(summary: NewSubmissionSummary): string {
+  const segment = summary.kind === "proposal" ? "proposals" : "drafts";
+  return `/admin/curation/${segment}/${summary.id}`;
+}
+
+/**
+ * The one-tap action buttons for a submission (Phase E). A proposal can be
+ * approved or rejected from the notification; a draft only approved (reject is
+ * not a draft transition — see `applyNotificationAction`). Note-bearing
+ * transitions (revision/edit requests) stay in the admin UI.
+ */
+function reviewActions(summary: NewSubmissionSummary): PushPayload["actions"] {
+  if (summary.kind === "proposal") {
+    return [
+      { action: "approve", title: "Aprovar" },
+      { action: "reject", title: "Rejeitar" },
+    ];
+  }
+  return [{ action: "approve", title: "Aprovar" }];
+}
+
 /**
  * Best-effort admin notification on a new proposal/draft (spec §5.2 G6). Pushes
  * to the admin's devices; invoked post-commit and treated as fire-and-forget by
  * callers — a delivery failure never fails the submission.
+ *
+ * Carries Phase E action metadata: a deep-link to the item's review screen plus
+ * the note-free action buttons, so the admin can approve/reject from the
+ * notification itself (handled by the service worker → action endpoint).
  */
 export async function notifyNewSubmission(
   summary: NewSubmissionSummary,
@@ -80,7 +106,10 @@ export async function notifyNewSubmission(
   await pushToAdmin({
     title: summary.kind === "proposal" ? "Nova proposta" : "Novo rascunho",
     body: summary.title,
-    url: "/admin/curation",
+    url: reviewUrl(summary),
+    kind: summary.kind,
+    id: summary.id,
+    actions: reviewActions(summary),
   });
 }
 
