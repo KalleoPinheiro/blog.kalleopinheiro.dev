@@ -18,8 +18,10 @@ const adminClaims = {
   role: "admin" as const,
 };
 
-function adminRequest(token?: string): NextRequest {
-  const request = new NextRequest("https://app.test/admin/curation");
+function adminRequest(token?: string, dest = "document"): NextRequest {
+  const request = new NextRequest("https://app.test/admin/curation", {
+    headers: { "sec-fetch-dest": dest },
+  });
   if (token) {
     request.cookies.set(SESSION_COOKIE_NAME, token);
   }
@@ -41,6 +43,18 @@ describe("Dado o proxy de /admin", () => {
     // Assert: NextResponse.next() carries no redirect Location
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("Deve seguir (next) sem checar a sessão quando não é navegação de documento", async () => {
+    // Arrange: a Server Action POST / RSC fetch carries sec-fetch-dest != document
+
+    // Act
+    const response = await proxy(adminRequest(undefined, "empty"));
+
+    // Assert: passes through untouched, verifySession never runs
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(verifyMock).not.toHaveBeenCalled();
   });
 
   it("Deve redirecionar para /login quando não há cookie de sessão", async () => {

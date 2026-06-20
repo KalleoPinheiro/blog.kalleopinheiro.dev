@@ -11,6 +11,12 @@ import { verifySession } from "@/modules/auth/services/jwt";
  * (edge-compatible). Anything that is not an admin session is sent to `/login`.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  // Guard only top-level document navigations. Server Actions (POST), RSC data
+  // fetches, and prefetches already enforce admin access in their handlers;
+  // intercepting them here is unnecessary and breaks Server Action dispatch.
+  if (request.headers.get("sec-fetch-dest") !== "document") {
+    return NextResponse.next();
+  }
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const claims = token ? await verifySession(token) : null;
   if (claims?.role === "admin") {
