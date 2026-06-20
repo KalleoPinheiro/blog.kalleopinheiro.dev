@@ -24,6 +24,7 @@ export interface ProposalRepository {
   create(input: CreateProposalInput): Promise<Proposal>;
   findById(id: string): Promise<Proposal | undefined>;
   findAll(): Promise<Proposal[]>;
+  findByStatus(status: ProposalStatus): Promise<Proposal[]>;
   approve(id: string): Promise<Proposal | undefined>;
   reject(id: string): Promise<Proposal | undefined>;
   requestRevision(id: string, notes: string): Promise<Proposal | undefined>;
@@ -62,6 +63,12 @@ export class InMemoryProposalRepository implements ProposalRepository {
 
   async findAll(): Promise<Proposal[]> {
     return Array.from(this.store.values());
+  }
+
+  async findByStatus(status: ProposalStatus): Promise<Proposal[]> {
+    return Array.from(this.store.values()).filter(
+      (proposal) => proposal.status === status,
+    );
   }
 
   async approve(id: string): Promise<Proposal | undefined> {
@@ -188,6 +195,14 @@ export class PostgresProposalRepository implements ProposalRepository {
 
   async findAll(): Promise<Proposal[]> {
     const rows = await this.db.select().from(proposals);
+    return rows.map(toProposalEntity);
+  }
+
+  async findByStatus(status: ProposalStatus): Promise<Proposal[]> {
+    const rows = await this.db
+      .select()
+      .from(proposals)
+      .where(eq(proposals.status, status));
     return rows.map(toProposalEntity);
   }
 

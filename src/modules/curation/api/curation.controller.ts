@@ -83,10 +83,9 @@ export async function listRawItems(
   repository: RawItemRepository,
   status?: RawItemStatus,
 ): Promise<RawItem[]> {
-  const all = await repository.findAll();
   return status === undefined
-    ? all
-    : all.filter((rawItem) => rawItem.status === status);
+    ? repository.findAll()
+    : repository.findByStatus(status);
 }
 
 /**
@@ -157,10 +156,9 @@ export async function listProposals(
   repository: ProposalRepository,
   status?: ProposalStatus,
 ): Promise<Proposal[]> {
-  const all = await repository.findAll();
   return status === undefined
-    ? all
-    : all.filter((proposal) => proposal.status === status);
+    ? repository.findAll()
+    : repository.findByStatus(status);
 }
 
 export async function getProposal(
@@ -207,10 +205,9 @@ export async function listDrafts(
   repository: DraftRepository,
   status?: DraftStatus,
 ): Promise<Draft[]> {
-  const all = await repository.findAll();
   return status === undefined
-    ? all
-    : all.filter((draft) => draft.status === status);
+    ? repository.findAll()
+    : repository.findByStatus(status);
 }
 
 export async function getDraft(

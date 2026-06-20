@@ -71,6 +71,13 @@
       "when": 1781719471488,
       "tag": "0009_cuddly_cerebro",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1781929764700,
+      "tag": "0010_messy_vargas",
+      "breakpoints": true
     }
   ]
 }
