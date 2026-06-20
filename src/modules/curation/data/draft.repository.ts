@@ -22,6 +22,7 @@ export interface DraftRepository {
   create(input: CreateDraftInput): Promise<Draft>;
   findById(id: string): Promise<Draft | undefined>;
   findAll(): Promise<Draft[]>;
+  findByStatus(status: DraftStatus): Promise<Draft[]>;
   approve(id: string): Promise<Draft | undefined>;
   requestEdit(id: string, notes: string): Promise<Draft | undefined>;
   resubmit(id: string): Promise<Draft | undefined>;
@@ -62,6 +63,12 @@ export class InMemoryDraftRepository implements DraftRepository {
 
   async findAll(): Promise<Draft[]> {
     return Array.from(this.store.values());
+  }
+
+  async findByStatus(status: DraftStatus): Promise<Draft[]> {
+    return Array.from(this.store.values()).filter(
+      (draft) => draft.status === status,
+    );
   }
 
   async approve(id: string): Promise<Draft | undefined> {
@@ -184,6 +191,14 @@ export class PostgresDraftRepository implements DraftRepository {
 
   async findAll(): Promise<Draft[]> {
     const rows = await this.db.select().from(drafts);
+    return rows.map(toDraftEntity);
+  }
+
+  async findByStatus(status: DraftStatus): Promise<Draft[]> {
+    const rows = await this.db
+      .select()
+      .from(drafts)
+      .where(eq(drafts.status, status));
     return rows.map(toDraftEntity);
   }
 

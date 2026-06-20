@@ -31,6 +31,7 @@ export interface RawItemRepository {
   ingest(input: CreateRawItemInput): Promise<RawItem | undefined>;
   findById(id: string): Promise<RawItem | undefined>;
   findAll(): Promise<RawItem[]>;
+  findByStatus(status: RawItemStatus): Promise<RawItem[]>;
   queue(id: string): Promise<RawItem | undefined>;
   ideate(id: string): Promise<RawItem | undefined>;
   discard(id: string): Promise<RawItem | undefined>;
@@ -76,6 +77,12 @@ export class InMemoryRawItemRepository implements RawItemRepository {
 
   async findAll(): Promise<RawItem[]> {
     return Array.from(this.store.values());
+  }
+
+  async findByStatus(status: RawItemStatus): Promise<RawItem[]> {
+    return Array.from(this.store.values()).filter(
+      (item) => item.status === status,
+    );
   }
 
   async queue(id: string): Promise<RawItem | undefined> {
@@ -179,6 +186,14 @@ export class PostgresRawItemRepository implements RawItemRepository {
 
   async findAll(): Promise<RawItem[]> {
     const rows = await this.db.select().from(rawItems);
+    return rows.map(toRawItemEntity);
+  }
+
+  async findByStatus(status: RawItemStatus): Promise<RawItem[]> {
+    const rows = await this.db
+      .select()
+      .from(rawItems)
+      .where(eq(rawItems.status, status));
     return rows.map(toRawItemEntity);
   }
 

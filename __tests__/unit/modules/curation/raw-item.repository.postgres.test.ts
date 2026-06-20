@@ -162,6 +162,16 @@ describe("Dado o PostgresRawItemRepository", () => {
     expect(found?.id).toBe(row.id);
   });
 
+  it("Deve filtrar no banco por raw_items.status quando busca por status", async () => {
+    const { db, calls } = spyDb([row]);
+    const result = await new PostgresRawItemRepository(db).findByStatus(
+      row.status,
+    );
+    expect(calls.fromTable).toBe(rawItems);
+    expect(eq).toHaveBeenCalledWith(rawItems.status, row.status);
+    expect(result[0]?.id).toBe(row.id);
+  });
+
   it("Deve fazer CAS de new->queued no queue (status e froms corretos)", async () => {
     const { db, calls } = spyDb([{ ...row, status: "queued" }]);
     const result = await new PostgresRawItemRepository(db).queue(row.id);

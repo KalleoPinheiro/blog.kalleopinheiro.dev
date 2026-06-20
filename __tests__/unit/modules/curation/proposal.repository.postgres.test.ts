@@ -121,6 +121,16 @@ describe("Dado o PostgresProposalRepository", () => {
     expect(eq).toHaveBeenCalledWith(proposals.id, row.id);
   });
 
+  it("Deve filtrar no banco por proposals.status quando busca por status", async () => {
+    const { db, calls } = spyDb([row]);
+    const result = await new PostgresProposalRepository(db).findByStatus(
+      "pending",
+    );
+    expect(calls.fromTable).toBe(proposals);
+    expect(eq).toHaveBeenCalledWith(proposals.status, "pending");
+    expect(result[0]?.status).toBe("pending");
+  });
+
   it("Deve fazer CAS de pending->approved registrando reviewedAt", async () => {
     const { db, calls } = spyDb([{ ...row, status: "approved" }]);
     const result = await new PostgresProposalRepository(db).approve(row.id);
