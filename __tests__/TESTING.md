@@ -108,26 +108,24 @@ pnpm test:ci
 
 ### Unit Test Template
 
+Tests use **BDD naming in Portuguese** (`Dado …` / `Deve … quando …`) and the
+**AAA** structure. See [Naming convention](#naming-convention-bdd--aaa) below.
+
 ```typescript
-// __tests__/unit/components/MyComponent.test.tsx
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MyComponent } from '@/components/MyComponent'
+// __tests__/unit/modules/<feature>/do-thing.test.ts
+import { describe, it, expect } from 'vitest'
+import { doThing } from '@/modules/feature/do-thing'
 
-describe('MyComponent', () => {
-  it('renders with props', () => {
-    render(<MyComponent label="Test" />)
-    expect(screen.getByText('Test')).toBeInTheDocument()
-  })
+describe('Dado o doThing', () => {
+  it('Deve retornar o total quando recebe itens válidos', () => {
+    // Arrange
+    const input = [1, 2, 3]
 
-  it('handles user interaction', async () => {
-    const handleClick = vi.fn()
-    const user = userEvent.setup()
-    render(<MyComponent onClick={handleClick} />)
+    // Act
+    const total = doThing(input)
 
-    await user.click(screen.getByRole('button'))
-    expect(handleClick).toHaveBeenCalled()
+    // Assert
+    expect(total).toBe(6)
   })
 })
 ```
@@ -151,6 +149,32 @@ describe('Feature', () => {
 ```
 
 ## Best Practices
+
+### Naming convention (BDD) & AAA
+
+**Mandatory** — mirrors `CLAUDE.md`, and CI / CodeRabbit flag violations. Every
+test must use BDD nomenclature in Portuguese plus the AAA structure:
+
+- `describe('Dado [contexto]', …)` — the subject/context under test.
+- `it('Deve [comportamento esperado] quando [condição]', …)` — **always** include
+  the `quando` clause, even for invariants (state the input/condition that makes
+  the behavior hold).
+- Body in three commented blocks: `// Arrange`, `// Act`, `// Assert` (combine as
+  `// Act + Assert` only when the action *is* the assertion, e.g.
+  `expect(() => fn()).toThrow()`).
+
+```diff
+- it('rejects invalid id', () => { … })                       // ✗ English, no AAA
+- it('Deve rejeitar id inválido', () => { … })                // ✗ missing "quando"
+- it('Deve contar as tentativas a partir de since', () => {}) // ✗ no condition
++ it('Deve rejeitar quando o id não é um uuid', () => {       // ✓
++   // Arrange / Act / Assert
++ })
+```
+
+For an invariant with no obvious condition, phrase the `quando` around the
+input being exercised — e.g. `Deve declarar exatamente A, B e C quando lista as
+obrigatórias`.
 
 ### Unit Testing
 
