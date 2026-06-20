@@ -10,7 +10,7 @@ describe("Dado o InMemoryLoginAttemptRepository", () => {
     repository = new InMemoryLoginAttemptRepository(new Map());
   });
 
-  it("Deve contar as tentativas do identificador a partir de since", async () => {
+  it("Deve contar as tentativas do identificador quando estão dentro da janela", async () => {
     // Arrange
     await repository.record(EMAIL);
     await repository.record(EMAIL);
@@ -23,7 +23,7 @@ describe("Dado o InMemoryLoginAttemptRepository", () => {
     expect(count).toBe(2);
   });
 
-  it("Deve ignorar tentativas anteriores à janela (since no futuro)", async () => {
+  it("Deve ignorar as tentativas quando since está no futuro", async () => {
     // Arrange
     await repository.record(EMAIL);
 
@@ -37,7 +37,7 @@ describe("Dado o InMemoryLoginAttemptRepository", () => {
     expect(count).toBe(0);
   });
 
-  it("Deve limpar somente as tentativas do identificador informado", async () => {
+  it("Deve limpar somente as tentativas quando o identificador é informado", async () => {
     // Arrange
     await repository.record(EMAIL);
     await repository.record("outro@blog.dev");

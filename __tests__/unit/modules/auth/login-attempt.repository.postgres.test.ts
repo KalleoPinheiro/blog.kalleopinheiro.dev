@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 describe("Dado o PostgresLoginAttemptRepository", () => {
-  it("Deve contar filtrando por identifier e created_at >= since", async () => {
+  it("Deve contar filtrando por identifier quando created_at é maior ou igual a since", async () => {
     const { db, calls } = spyDb(3);
     const since = new Date("2026-06-20T00:00:00.000Z");
 
@@ -81,14 +81,14 @@ describe("Dado o PostgresLoginAttemptRepository", () => {
     ).toBe(0);
   });
 
-  it("Deve inserir uma tentativa para o identifier", async () => {
+  it("Deve inserir uma tentativa quando um identifier é informado", async () => {
     const { db, calls } = spyDb(0);
     await new PostgresLoginAttemptRepository(db).record(EMAIL);
     expect(calls.insertTable).toBe(loginAttempts);
     expect(calls.insertValues).toEqual({ identifier: EMAIL });
   });
 
-  it("Deve deletar as tentativas do identifier ao limpar", async () => {
+  it("Deve deletar as tentativas do identifier quando limpa por ele", async () => {
     const { db, calls } = spyDb(0);
     await new PostgresLoginAttemptRepository(db).clear(EMAIL);
     expect(calls.deleteTable).toBe(loginAttempts);
