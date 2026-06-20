@@ -24,6 +24,8 @@ export interface InMemoryDatabase {
   idempotencyKeys: Map<string, IdempotencyRecord>;
   /** Per-routine failure streak + alert state, keyed by routine name (Phase F). */
   routineHealth: Map<string, { consecutiveFailures: number; alerted: boolean }>;
+  /** Failed-login attempts for rate limiting, keyed by a random id. */
+  loginAttempts: Map<string, { identifier: string; createdAt: string }>;
 }
 
 /**
@@ -52,6 +54,7 @@ export function getDatabase(): InMemoryDatabase {
       pushSubscriptions: new Map(),
       idempotencyKeys: new Map(),
       routineHealth: new Map(),
+      loginAttempts: new Map(),
     };
     seedDatabase(database);
     globalScope[DATABASE_KEY] = database;

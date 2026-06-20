@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type {
   CreatePushSubscriptionInput,
   PushSubscription,
@@ -21,6 +21,14 @@ export interface PushSubscriptionRepository {
   register(input: CreatePushSubscriptionInput): Promise<PushSubscription>;
   findByUserId(userId: string): Promise<PushSubscription[]>;
   removeByEndpoint(endpoint: string): Promise<boolean>;
+  /**
+   * Unsubscribe scoped to an owner: removes the endpoint only when it belongs to
+   * `userId`. Use this on the public unsubscribe route so a caller cannot delete
+   * another user's subscription by guessing its endpoint (IDOR). The unscoped
+   * `removeByEndpoint` stays for the internal `gone`-pruning path, which already
+   * operates on the owner's own subscriptions.
+   */
+  removeByEndpointForUser(endpoint: string, userId: string): Promise<boolean>;
 }
 
 /** In-memory adapter (explicit test mode only). */
@@ -67,6 +75,21 @@ export class InMemoryPushSubscriptionRepository
   async removeByEndpoint(endpoint: string): Promise<boolean> {
     for (const [id, subscription] of this.store) {
       if (subscription.endpoint === endpoint) {
+        return this.store.delete(id);
+      }
+    }
+    return false;
+  }
+
+  async removeByEndpointForUser(
+    endpoint: string,
+    userId: string,
+  ): Promise<boolean> {
+    for (const [id, subscription] of this.store) {
+      if (
+        subscription.endpoint === endpoint &&
+        subscription.userId === userId
+      ) {
         return this.store.delete(id);
       }
     }
@@ -134,6 +157,22 @@ export class PostgresPushSubscriptionRepository
     const rows = await this.db
       .delete(pushSubscriptions)
       .where(eq(pushSubscriptions.endpoint, endpoint))
+      .returning({ id: pushSubscriptions.id });
+    return rows.length > 0;
+  }
+
+  async removeByEndpointForUser(
+    endpoint: string,
+    userId: string,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .delete(pushSubscriptions)
+      .where(
+        and(
+          eq(pushSubscriptions.endpoint, endpoint),
+          eq(pushSubscriptions.userId, userId),
+        ),
+      )
       .returning({ id: pushSubscriptions.id });
     return rows.length > 0;
   }

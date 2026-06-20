@@ -59,4 +59,34 @@ describe("Dado o InMemoryPushSubscriptionRepository", () => {
   it("Deve retornar false ao remover um endpoint inexistente", async () => {
     expect(await repository.removeByEndpoint("https://x.com/none")).toBe(false);
   });
+
+  it("Deve remover pelo endpoint quando pertence ao usuário informado", async () => {
+    // Arrange
+    await repository.register(input);
+
+    // Act
+    const removed = await repository.removeByEndpointForUser(
+      input.endpoint,
+      USER_ID,
+    );
+
+    // Assert
+    expect(removed).toBe(true);
+    expect(await repository.findByUserId(USER_ID)).toHaveLength(0);
+  });
+
+  it("Deve não remover quando o endpoint pertence a outro usuário (IDOR)", async () => {
+    // Arrange
+    await repository.register(input);
+
+    // Act
+    const removed = await repository.removeByEndpointForUser(
+      input.endpoint,
+      "outro-usuario",
+    );
+
+    // Assert
+    expect(removed).toBe(false);
+    expect(await repository.findByUserId(USER_ID)).toHaveLength(1);
+  });
 });

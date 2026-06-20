@@ -1,9 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getLoginAttemptRepository } from "../data/login-attempt.repository";
 import { getUserRepository } from "../data/user.repository";
 import type { PublicUser } from "../domain/auth.types";
-import { authenticate } from "../services/auth-service";
+import { authenticateWithThrottle } from "../services/auth-service";
 import {
   clearSession,
   readSession,
@@ -19,14 +20,20 @@ export async function loginAction(
   _previousState: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
-  const claims = await authenticate(
+  const result = await authenticateWithThrottle(
     { email: formData.get("email"), password: formData.get("password") },
     getUserRepository(),
+    getLoginAttemptRepository(),
   );
-  if (!claims) {
-    return { error: "Credenciais inválidas" };
+  if (!result.ok) {
+    return {
+      error:
+        result.reason === "rate_limited"
+          ? "Muitas tentativas de login. Aguarde alguns minutos e tente novamente."
+          : "Credenciais inválidas",
+    };
   }
-  await setSessionCookie(claims);
+  await setSessionCookie(result.claims);
   redirect("/admin");
 }
 

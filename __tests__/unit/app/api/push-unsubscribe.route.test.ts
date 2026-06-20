@@ -69,6 +69,25 @@ describe("Dado o POST /api/push/unsubscribe", () => {
     expect(body.data.removed).toBe(false);
   });
 
+  it("Deve não remover a inscrição de outro usuário (escopo por sessão)", async () => {
+    // Arrange: subscription belongs to a different user than the session
+    sessionMock.mockResolvedValue(adminClaims);
+    await getPushSubscriptionRepository().register({
+      userId: "22222222-2222-4222-8222-222222222222",
+      endpoint: ENDPOINT,
+      p256dh: "p256dh-key",
+      auth: "auth-secret",
+      userAgent: null,
+    });
+
+    // Act
+    const body = await (await POST(jsonRequest({ endpoint: ENDPOINT }))).json();
+
+    // Assert: not removed, the other user's subscription survives
+    expect(body.data.removed).toBe(false);
+    expect(getDatabase().pushSubscriptions.size).toBe(1);
+  });
+
   it("Deve responder 400 quando o endpoint é inválido", async () => {
     sessionMock.mockResolvedValue(adminClaims);
     expect((await POST(jsonRequest({ endpoint: "nope" }))).status).toBe(400);
