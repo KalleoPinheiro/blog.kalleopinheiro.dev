@@ -36,3 +36,14 @@ export async function clearSession(): Promise<void> {
 export async function requireApiSession(): Promise<SessionClaims | null> {
   return readSession();
 }
+
+/**
+ * Guard for admin-only handlers: returns the claims only when the session is
+ * present AND its role is `admin`, otherwise null. Use this (not
+ * `requireApiSession`) on every privileged endpoint so a non-admin session can
+ * never reach an admin action — even after a second role is introduced.
+ */
+export async function requireAdminSession(): Promise<SessionClaims | null> {
+  const session = await readSession();
+  return session?.role === "admin" ? session : null;
+}

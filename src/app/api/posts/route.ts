@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 import { createPost, listPosts } from "@/modules/posts/api/post.controller";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 import {
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const session = await requireApiSession();
+  const session = await requireAdminSession();
   if (!session) {
     return jsonError("Unauthorized", 401);
   }

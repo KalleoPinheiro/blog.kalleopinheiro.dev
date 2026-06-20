@@ -1,4 +1,4 @@
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 import {
   getPost,
   removePost,
@@ -48,7 +48,7 @@ async function handleUpdate(
   request: Request,
   context: RouteContext,
 ): Promise<Response> {
-  if (!(await requireApiSession())) {
+  if (!(await requireAdminSession())) {
     return jsonError("Unauthorized", 401);
   }
   const resolved = await resolveId(context);
@@ -78,7 +78,7 @@ export async function DELETE(
   _request: Request,
   context: RouteContext,
 ): Promise<Response> {
-  if (!(await requireApiSession())) {
+  if (!(await requireAdminSession())) {
     return jsonError("Unauthorized", 401);
   }
   const resolved = await resolveId(context);

@@ -2,13 +2,13 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/services/session", () => ({
-  requireApiSession: vi.fn(),
+  requireAdminSession: vi.fn(),
 }));
 
 import { GET, POST } from "@/app/api/posts/route";
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 
-const sessionMock = vi.mocked(requireApiSession);
+const sessionMock = vi.mocked(requireAdminSession);
 
 const validBody = {
   slug: "route-post",
