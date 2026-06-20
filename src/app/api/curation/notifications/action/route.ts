@@ -1,4 +1,4 @@
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 import { applyNotificationAction } from "@/modules/curation/api/curation.controller";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
@@ -22,8 +22,7 @@ export const dynamic = "force-dynamic";
  * notification path as privileged as the admin UI and no more.
  */
 export async function POST(request: Request): Promise<Response> {
-  const session = await requireApiSession();
-  if (session?.role !== "admin") {
+  if (!(await requireAdminSession())) {
     return jsonError("Unauthorized", 401);
   }
   const body = await readJsonBody(request);

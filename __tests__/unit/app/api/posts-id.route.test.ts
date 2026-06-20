@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/services/session", () => ({
-  requireApiSession: vi.fn(),
+  requireAdminSession: vi.fn(),
 }));
 
 import { DELETE, GET, PATCH } from "@/app/api/posts/[id]/route";
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
-const sessionMock = vi.mocked(requireApiSession);
+const sessionMock = vi.mocked(requireAdminSession);
 const adminClaims = {
   sub: "11111111-1111-4111-8111-111111111111",
   email: "admin@blog.dev",

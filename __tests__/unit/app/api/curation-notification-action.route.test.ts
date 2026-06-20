@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/services/session", () => ({
-  requireApiSession: vi.fn(),
+  requireAdminSession: vi.fn(),
 }));
 
 import { POST } from "@/app/api/curation/notifications/action/route";
-import { requireApiSession } from "@/modules/auth/services/session";
+import { requireAdminSession } from "@/modules/auth/services/session";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
 
-const sessionMock = vi.mocked(requireApiSession);
+const sessionMock = vi.mocked(requireAdminSession);
 
 const adminClaims = {
   sub: "11111111-1111-4111-8111-111111111111",
@@ -70,8 +70,8 @@ describe("Dado o POST /api/curation/notifications/action", () => {
   });
 
   it("Deve responder 401 quando a sessão não é admin", async () => {
-    // Arrange
-    sessionMock.mockResolvedValue({ ...adminClaims, role: "user" } as never);
+    // Arrange: requireAdminSession returns null for a non-admin/absent session
+    sessionMock.mockResolvedValue(null);
 
     // Act
     const response = await POST(
