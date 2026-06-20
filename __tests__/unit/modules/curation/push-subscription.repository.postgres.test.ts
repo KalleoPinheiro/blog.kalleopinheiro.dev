@@ -135,6 +135,17 @@ describe("Dado o PostgresPushSubscriptionRepository", () => {
       await new PostgresPushSubscriptionRepository(db).removeByEndpoint("x"),
     ).toBe(false);
   });
+
+  it("Deve escopar a remoção ao endpoint e ao user_id (anti-IDOR)", async () => {
+    const { db, calls } = spyDb([row]);
+    const removed = await new PostgresPushSubscriptionRepository(
+      db,
+    ).removeByEndpointForUser(row.endpoint, USER_ID);
+    expect(calls.deleteTable).toBe(pushSubscriptions);
+    expect(eq).toHaveBeenCalledWith(pushSubscriptions.endpoint, row.endpoint);
+    expect(eq).toHaveBeenCalledWith(pushSubscriptions.userId, USER_ID);
+    expect(removed).toBe(true);
+  });
 });
 
 describe("Dado o getPushSubscriptionRepository com DATABASE_URL definida", () => {

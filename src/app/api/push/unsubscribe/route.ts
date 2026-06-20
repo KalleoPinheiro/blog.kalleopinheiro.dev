@@ -28,8 +28,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) {
     return zodErrorResponse(parsed.error);
   }
-  const removed = await getPushSubscriptionRepository().removeByEndpoint(
+  const removed = await getPushSubscriptionRepository().removeByEndpointForUser(
     parsed.data.endpoint,
+    session.sub,
   );
   return jsonOk({ removed });
 }
