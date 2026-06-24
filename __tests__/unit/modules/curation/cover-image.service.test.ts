@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type CoverImageGenerator,
-  createOpenAiCoverImageGenerator,
+  createPollinationsCoverImageGenerator,
   generateCoverImage,
-  isCoverImageConfigured,
 } from "@/modules/curation/services/cover-image.service";
 import { createMockPost } from "@/modules/posts/data/post.mock";
 import type { PostRepository } from "@/modules/posts/data/post.repository";
@@ -14,28 +13,6 @@ const silentLogger = { error: vi.fn() };
 function postsWith(update: PostRepository["update"]): PostRepository {
   return { update } as unknown as PostRepository;
 }
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
-describe("Dado o isCoverImageConfigured", () => {
-  it("Deve ser true quando OPENAI_API_KEY está definido", () => {
-    // Arrange
-    vi.stubEnv("OPENAI_API_KEY", "sk-test");
-
-    // Act & Assert
-    expect(isCoverImageConfigured()).toBe(true);
-  });
-
-  it("Deve ser false quando OPENAI_API_KEY está ausente ou em branco", () => {
-    // Arrange
-    vi.stubEnv("OPENAI_API_KEY", "   ");
-
-    // Act & Assert
-    expect(isCoverImageConfigured()).toBe(false);
-  });
-});
 
 describe("Dada a geração best-effort de cover image", () => {
   it("Deve gerar e persistir a URL quando há prompt e o post não tem capa", async () => {
@@ -107,7 +84,7 @@ describe("Dada a geração best-effort de cover image", () => {
     const post = createMockPost({ coverImageUrl: null });
     const generate = vi
       .fn<CoverImageGenerator>()
-      .mockRejectedValue(new Error("openai down"));
+      .mockRejectedValue(new Error("image service down"));
     const update = vi.fn();
 
     // Act & Assert
@@ -144,37 +121,29 @@ describe("Dada a geração best-effort de cover image", () => {
   });
 });
 
-describe("Dado o gerador OpenAI de cover image", () => {
-  it("Deve chamar images.generate e retornar a URL", async () => {
-    // Arrange
-    const generate = vi
-      .fn()
-      .mockResolvedValue({ data: [{ url: "https://cdn/x.png" }] });
-    const client = { images: { generate } } as never;
-
+describe("Dado o gerador Pollinations de cover image", () => {
+  it("Deve montar a URL key-less com o prompt e dimensões de OG", async () => {
     // Act
-    const url = await createOpenAiCoverImageGenerator(
-      client,
-      "dall-e-3",
-    )("um prompt");
+    const url = await createPollinationsCoverImageGenerator()(
+      "um data center na borda",
+    );
 
     // Assert
-    expect(url).toBe("https://cdn/x.png");
-    expect(generate).toHaveBeenCalledWith({
-      model: "dall-e-3",
-      prompt: "um prompt",
-      n: 1,
-    });
+    const parsed = new URL(url);
+    expect(parsed.origin).toBe("https://image.pollinations.ai");
+    expect(parsed.pathname).toBe("/prompt/um%20data%20center%20na%20borda");
+    expect(parsed.searchParams.get("width")).toBe("1200");
+    expect(parsed.searchParams.get("height")).toBe("630");
+    expect(parsed.searchParams.get("nologo")).toBe("true");
   });
 
-  it("Deve lançar quando a resposta não traz URL", async () => {
-    // Arrange
-    const generate = vi.fn().mockResolvedValue({ data: [{}] });
-    const client = { images: { generate } } as never;
+  it("Deve codificar caracteres especiais do prompt no path", async () => {
+    // Act
+    const url = await createPollinationsCoverImageGenerator()("a/b?c & d");
 
-    // Act & Assert
-    await expect(
-      createOpenAiCoverImageGenerator(client)("um prompt"),
-    ).rejects.toThrow(/no URL/);
+    // Assert: nothing in the prompt leaks into the path or query structure.
+    const parsed = new URL(url);
+    expect(parsed.pathname).toBe("/prompt/a%2Fb%3Fc%20%26%20d");
+    expect(parsed.searchParams.get("width")).toBe("1200");
   });
 });

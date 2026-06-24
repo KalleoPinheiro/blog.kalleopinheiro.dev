@@ -1,7 +1,7 @@
 /**
  * Environment variables the app cannot run without in production. Best-effort
- * integrations (VAPID/Web Push, Telegram, OpenAI, LinkedIn) are intentionally
- * excluded — their absence degrades gracefully rather than breaking the app.
+ * integrations (VAPID/Web Push, Telegram, LinkedIn) are intentionally excluded —
+ * their absence degrades gracefully rather than breaking the app.
  *
  * - `AUTH_SECRET` — signs/verifies the session JWT.
  * - `DATABASE_URL` — the Postgres connection (no in-memory fallback in prod).

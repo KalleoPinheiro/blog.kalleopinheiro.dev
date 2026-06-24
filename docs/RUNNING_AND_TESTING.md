@@ -106,8 +106,9 @@ Passo a passo de revisão (no `/admin/curation`):
 3. **`routine:enrich`** → gera o **Draft** da proposal aprovada em
    `/admin/curation/drafts`. Aprove.
 4. **Publicar** o draft aprovado → cria o **Post** público (visível em `/`).
-   Se `OPENAI_API_KEY` estiver setada, gera capa best-effort; se as credenciais
-   do LinkedIn + `SITE_URL` estiverem setadas, faz cross-post best-effort.
+   Gera a capa best-effort via Pollinations.ai (sem chave) a partir do
+   `coverImagePrompt` do draft; se as credenciais do LinkedIn + `SITE_URL`
+   estiverem setadas, faz cross-post best-effort.
 
 > As transições são *compare-and-set*: agir sobre um item que já mudou de estado
 > retorna **409 Conflict** em vez de corromper o pipeline. Isso é esperado.

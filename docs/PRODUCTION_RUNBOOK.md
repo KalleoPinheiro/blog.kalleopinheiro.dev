@@ -42,7 +42,6 @@ quebra o boot):
 | `ANTHROPIC_API_KEY` | rotinas `ideate` / `enrich` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | fallback Telegram |
-| `OPENAI_API_KEY` | capa automática na publicação |
 | `LINKEDIN_ACCESS_TOKEN` / `LINKEDIN_AUTHOR_URN` | cross-post no LinkedIn |
 
 > Não coloque a URL **direta** (5432) como `DATABASE_URL` de runtime: em
