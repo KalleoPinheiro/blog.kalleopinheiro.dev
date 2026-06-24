@@ -1,5 +1,8 @@
+import { query } from "@anthropic-ai/claude-agent-sdk";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { AgentQuery } from "./lib/agent-sdk-client";
+import { createAgentDraftGenerator } from "./lib/agent-sdk-draft-generator";
 import { createTokenBudget } from "./lib/budget";
 import { loadRoutinesConfig } from "./lib/config";
 import {
@@ -29,9 +32,29 @@ import {
  */
 const DEFAULT_MODEL = "claude-opus-4-8";
 
+/**
+ * Selects the LLM backend. `agent-sdk` drives the Claude Agent SDK (works with
+ * a Pro/Max `CLAUDE_CODE_OAUTH_TOKEN`, no API key required); any other value
+ * keeps the default raw Messages API path.
+ */
+function isAgentSdkBackend(): boolean {
+  return process.env.ROUTINE_LLM_BACKEND?.trim() === "agent-sdk";
+}
+
 function buildGenerator(): GenerateDraft {
-  const client = new Anthropic();
   const model = process.env.ROUTINE_ENRICH_MODEL?.trim() || DEFAULT_MODEL;
+
+  if (isAgentSdkBackend()) {
+    // The SDK `Query` is a richer object than the structural AgentQuery the
+    // generator depends on (its messages are read as AgentResultMessage); the
+    // narrowing cast keeps this backend unit-testable without the SDK package.
+    return createAgentDraftGenerator({
+      query: query as unknown as AgentQuery,
+      model,
+    });
+  }
+
+  const client = new Anthropic();
 
   return async (proposal) => {
     const { system, user } = buildDraftPrompt(proposal);
@@ -71,7 +94,19 @@ function envInt(name: string, fallback: number): number {
 const { logger, log } = createRoutineLogging("enrich");
 
 async function main(): Promise<void> {
-  if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+  // The Agent SDK authenticates from the ambient environment, so either a
+  // subscription OAuth token or an API key satisfies it; the Messages API path
+  // still requires the API key.
+  if (isAgentSdkBackend()) {
+    if (
+      !process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim() &&
+      !process.env.ANTHROPIC_API_KEY?.trim()
+    ) {
+      throw new Error(
+        "Agent SDK backend needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY",
+      );
+    }
+  } else if (!process.env.ANTHROPIC_API_KEY?.trim()) {
     throw new Error("Missing required env var: ANTHROPIC_API_KEY");
   }
 
