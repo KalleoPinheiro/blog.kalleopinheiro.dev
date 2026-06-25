@@ -1,3 +1,4 @@
+import { logger } from "@/modules/shared/logging/logger";
 import {
   getIdempotencyStore,
   type IdempotencyStore,
@@ -27,7 +28,13 @@ export async function pruneExpiredIdempotencyKeys(
   try {
     await store.prune(new Date(now.getTime() - IDEMPOTENCY_RETENTION_MS));
     return true;
-  } catch {
+  } catch (error) {
+    // Best-effort, but a chronic failure would let the ledger grow unbounded
+    // with no signal — surface it at warn so it is observable (Phase F).
+    logger.warn(
+      { scope: "idempotency-prune", err: error },
+      "idempotency ledger prune failed",
+    );
     return false;
   }
 }

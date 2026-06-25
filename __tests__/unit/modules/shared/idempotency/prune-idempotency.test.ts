@@ -4,6 +4,7 @@ import {
   IDEMPOTENCY_RETENTION_MS,
   pruneExpiredIdempotencyKeys,
 } from "@/modules/shared/idempotency/prune-idempotency";
+import { logger } from "@/modules/shared/logging/logger";
 
 /** A store stub exposing only `prune` (the sole method this helper uses). */
 function storeWith(prune: IdempotencyStore["prune"]): IdempotencyStore {
@@ -26,14 +27,17 @@ describe("Dado o pruneExpiredIdempotencyKeys", () => {
     );
   });
 
-  it("Deve engolir erros do store e retornar false (best-effort)", async () => {
+  it("Deve engolir erros do store, logar warn e retornar false (best-effort)", async () => {
     // Arrange
     const prune = vi.fn().mockRejectedValue(new Error("db down"));
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
 
     // Act
     const ok = await pruneExpiredIdempotencyKeys(storeWith(prune), new Date());
 
-    // Assert
+    // Assert: chronic failures stay observable instead of silent.
     expect(ok).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 });

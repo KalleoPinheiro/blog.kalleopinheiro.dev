@@ -50,7 +50,7 @@ describe("Dado o withIdempotency", () => {
       status: 201,
       body: { id: "1" },
     });
-    expect(records.get(KEY)).toEqual({
+    expect(records.get(KEY)).toMatchObject({
       key: KEY,
       fingerprint: FINGERPRINT,
       response: { status: 201, body: { id: "1" } },

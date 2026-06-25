@@ -54,7 +54,9 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
     if (existing) {
       return existing;
     }
-    this.store.set(key, { key, fingerprint });
+    // Stamp `createdAt` so `prune` can expire stale entries — keeping the
+    // in-memory adapter a faithful mirror of the Postgres `created_at` column.
+    this.store.set(key, { key, fingerprint, createdAt: new Date() });
     return undefined;
   }
 

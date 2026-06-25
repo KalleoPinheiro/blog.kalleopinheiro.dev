@@ -18,9 +18,11 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     // Act
     const existing = await store.reserve(KEY, FINGERPRINT);
 
-    // Assert
+    // Assert: stored with a creation timestamp so `prune` can expire it.
     expect(existing).toBeUndefined();
-    expect(records.get(KEY)).toEqual({ key: KEY, fingerprint: FINGERPRINT });
+    const stored = records.get(KEY);
+    expect(stored).toMatchObject({ key: KEY, fingerprint: FINGERPRINT });
+    expect(stored?.createdAt).toBeInstanceOf(Date);
   });
 
   it("Deve retornar o registro existente em uma segunda reserva (claim perdido)", async () => {
@@ -31,7 +33,7 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     const existing = await store.reserve(KEY, "outro");
 
     // Assert: a reserva original vence; o fingerprint não é sobrescrito
-    expect(existing).toEqual({ key: KEY, fingerprint: FINGERPRINT });
+    expect(existing).toMatchObject({ key: KEY, fingerprint: FINGERPRINT });
   });
 
   it("Deve gravar a resposta ao finalizar uma reserva", async () => {
@@ -41,8 +43,8 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     // Act
     await store.finalize(KEY, { status: 201, body: { id: "1" } });
 
-    // Assert
-    expect(await store.find(KEY)).toEqual({
+    // Assert (createdAt is preserved through finalize, so match a subset)
+    expect(await store.find(KEY)).toMatchObject({
       key: KEY,
       fingerprint: FINGERPRINT,
       response: { status: 201, body: { id: "1" } },
@@ -94,6 +96,17 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     // Assert
     expect(await store.find("old")).toBeUndefined();
     expect(await store.find("recent")).toBeDefined();
+  });
+
+  it("Deve podar um registro criado por reserve (createdAt carimbado, não no-op)", async () => {
+    // Arrange — reserve carimba createdAt ~agora.
+    await store.reserve(KEY, FINGERPRINT);
+
+    // Act — corte no futuro: o registro recém-reservado é anterior a ele.
+    await store.prune(new Date(Date.now() + 60_000));
+
+    // Assert
+    expect(await store.find(KEY)).toBeUndefined();
   });
 
   it("Deve podar uma reserva pendente antiga (claim órfão de processo morto)", async () => {
