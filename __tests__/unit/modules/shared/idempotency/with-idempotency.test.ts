@@ -18,6 +18,7 @@ function mockStore(
     finalize: vi.fn().mockResolvedValue(undefined),
     release: vi.fn().mockResolvedValue(undefined),
     find: vi.fn().mockResolvedValue(undefined),
+    prune: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }

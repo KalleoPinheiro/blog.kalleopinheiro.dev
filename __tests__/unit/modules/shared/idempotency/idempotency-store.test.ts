@@ -73,4 +73,41 @@ describe("Dado o InMemoryIdempotencyStore", () => {
       response: { status: 201 },
     });
   });
+
+  it("Deve podar chaves anteriores ao corte e preservar as mais recentes", async () => {
+    // Arrange — duas chaves: uma antiga, uma recente.
+    const cutoff = new Date("2026-06-10T00:00:00.000Z");
+    records.set("old", {
+      key: "old",
+      fingerprint: FINGERPRINT,
+      createdAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+    records.set("recent", {
+      key: "recent",
+      fingerprint: FINGERPRINT,
+      createdAt: new Date("2026-06-20T00:00:00.000Z"),
+    });
+
+    // Act
+    await store.prune(cutoff);
+
+    // Assert
+    expect(await store.find("old")).toBeUndefined();
+    expect(await store.find("recent")).toBeDefined();
+  });
+
+  it("Deve podar uma reserva pendente antiga (claim órfão de processo morto)", async () => {
+    // Arrange — reserva pendente (sem response) e antiga.
+    records.set(KEY, {
+      key: KEY,
+      fingerprint: FINGERPRINT,
+      createdAt: new Date("2026-06-01T00:00:00.000Z"),
+    });
+
+    // Act
+    await store.prune(new Date("2026-06-10T00:00:00.000Z"));
+
+    // Assert
+    expect(await store.find(KEY)).toBeUndefined();
+  });
 });

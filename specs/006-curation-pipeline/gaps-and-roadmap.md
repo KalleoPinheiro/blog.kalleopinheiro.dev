@@ -33,6 +33,28 @@
   `src/modules` boundary justified), a "Definition of Done" in `CONTRIBUTING.md`
   requires docs updated in the same PR, and a PR template enforces it.
 
+## Audit (2026-06-25)
+
+A full review (structure, performance, security, quality, business rules,
+idempotency/resilience/scalability) found the pipeline solid. Changes made:
+
+- **LLM backend** — Ideate/Enrich now call Claude **only** through the Claude
+  Agent SDK (subscription `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`); the
+  raw Messages API path and the `@anthropic-ai/sdk` dependency were removed.
+- **Cover images** — generated via keyless **Pollinations.ai**, replacing the
+  paid OpenAI/DALL-E integration (`OPENAI_*` vars and the `openai` dep removed).
+- **Idempotency retention (scalability + resilience)** — the `idempotency_keys`
+  ledger had no pruning (unbounded growth, and a crashed handler could leave a
+  key `pending` forever). Added `IdempotencyStore.prune(olderThan)` and a
+  best-effort `pruneExpiredIdempotencyKeys()` (7-day window) wired into the
+  daily `POST /api/routines/runs` report. Safe because the domain compare-and-set
+  (§2.4) rejects any post-window re-delivery with 409.
+
+Open recommendations (not yet actioned): map a concurrent duplicate-slug publish
+to `slug_taken` 409 instead of letting the unique-constraint violation surface as
+500; consider rate limiting on the public/routine endpoints (today mitigated by
+the Bearer guard + idempotency + read-only public API).
+
 The end goal: **daily and automatically** discover technical IT content from
 relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,
 generate a blog-post draft, **notify the owner on mobile**, and wait for the
@@ -55,7 +77,7 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
 - **Web Push** — VAPID sender, `manifest.webmanifest`, `sw.js`, subscribe routes;
   `notifyNewSubmission` fires on new proposal/draft and on publish.
 - **Auto-publish** — atomic `createPost` + draft transition; best-effort cover
-  image (OpenAI) and LinkedIn cross-post.
+  image (Pollinations.ai, keyless) and LinkedIn cross-post.
 - **Quality** — ~539 unit tests (≥90% coverage), E2E publish flow, runbook.
 
 ## Gaps (by severity)
@@ -172,7 +194,7 @@ production it asserts the required vars are set (`AUTH_SECRET`, `DATABASE_URL`,
 `ROUTINES_API_KEY`; via `assertRequiredEnv()` in
 `src/modules/shared/config/env.ts`) and fail-fasts on the missing set, so a
 misconfigured deploy is caught at startup instead of on the first request.
-Best-effort integrations (VAPID, Telegram, OpenAI, LinkedIn) are excluded — they
+Best-effort integrations (VAPID, Telegram, LinkedIn) are excluded — they
 degrade gracefully. In dev/test it is a no-op.
 
 Still pending (operational, owner-driven): provision Supabase (per `docs/PRODUCTION_RUNBOOK.md`),

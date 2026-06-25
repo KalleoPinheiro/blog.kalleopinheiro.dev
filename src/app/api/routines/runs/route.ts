@@ -6,6 +6,7 @@ import {
   recordRoutineRun,
 } from "@/modules/routines/health/record-routine-run";
 import { reportRoutineRunSchema } from "@/modules/routines/health/routine-run.schema";
+import { pruneExpiredIdempotencyKeys } from "@/modules/shared/idempotency/prune-idempotency";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ export async function POST(request: Request): Promise<Response> {
         data,
         resolveFailureAlertThreshold(),
       );
+      // Best-effort ledger housekeeping piggy-backed on the daily run report
+      // (a low-frequency, authenticated hook). Never throws; failure is ignored.
+      await pruneExpiredIdempotencyKeys();
       return { status: 200, body: { success: true, data: outcome } };
     },
   });
