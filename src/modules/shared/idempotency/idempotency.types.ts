@@ -13,4 +13,11 @@ export interface IdempotencyRecord {
   readonly key: string;
   readonly fingerprint: string;
   readonly response?: StoredResponse;
+  /**
+   * When the key was reserved. Stamped by the in-memory adapter's `reserve` so
+   * its `prune` can expire stale entries (the Postgres adapter prunes on the
+   * `created_at` column directly, so `toIdempotencyRecord` leaves this unset);
+   * optional because the Postgres-mapped record does not carry it.
+   */
+  readonly createdAt?: Date;
 }

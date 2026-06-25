@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { type Database, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
@@ -31,6 +31,15 @@ export interface IdempotencyStore {
   /** Drops a still-pending (un-finalized) reservation so it can be retried. */
   release(key: string): Promise<void>;
   find(key: string): Promise<IdempotencyRecord | undefined>;
+  /**
+   * Deletes every key reserved before `olderThan`, bounding the ledger's growth
+   * (scalability) and recovering keys left **pending** by a process that died
+   * between `reserve` and `finalize`/`release` (resilience). Safe once the
+   * retention window exceeds any cron re-delivery gap: a re-delivery after the
+   * window re-executes, but the domain compare-and-set (spec §2.4) then rejects
+   * the already-consumed parent with 409, so no duplicate is created.
+   */
+  prune(olderThan: Date): Promise<void>;
 }
 
 /** In-memory adapter (explicit test mode only). */
@@ -45,7 +54,9 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
     if (existing) {
       return existing;
     }
-    this.store.set(key, { key, fingerprint });
+    // Stamp `createdAt` so `prune` can expire stale entries — keeping the
+    // in-memory adapter a faithful mirror of the Postgres `created_at` column.
+    this.store.set(key, { key, fingerprint, createdAt: new Date() });
     return undefined;
   }
 
@@ -64,6 +75,14 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
 
   async find(key: string): Promise<IdempotencyRecord | undefined> {
     return this.store.get(key);
+  }
+
+  async prune(olderThan: Date): Promise<void> {
+    for (const [key, record] of this.store) {
+      if (record.createdAt && record.createdAt < olderThan) {
+        this.store.delete(key);
+      }
+    }
   }
 }
 
@@ -124,6 +143,15 @@ export class PostgresIdempotencyStore implements IdempotencyStore {
       .from(idempotencyKeys)
       .where(eq(idempotencyKeys.key, key));
     return rows[0] ? toIdempotencyRecord(rows[0]) : undefined;
+  }
+
+  async prune(olderThan: Date): Promise<void> {
+    // Prunes pending and finalized rows alike: a row older than the retention
+    // window can no longer be a legitimate in-flight handler, so dropping it
+    // both bounds growth and frees any claim a crashed process left pending.
+    await this.db
+      .delete(idempotencyKeys)
+      .where(lt(idempotencyKeys.createdAt, olderThan));
   }
 }
 

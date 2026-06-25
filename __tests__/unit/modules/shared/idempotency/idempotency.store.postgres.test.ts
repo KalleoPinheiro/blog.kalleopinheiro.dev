@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/modules/shared/database/client";
 import {
@@ -23,6 +23,7 @@ vi.mock("drizzle-orm", async (importActual) => {
     eq: vi.fn(actual.eq),
     and: vi.fn(actual.and),
     isNull: vi.fn(actual.isNull),
+    lt: vi.fn(actual.lt),
   };
 });
 
@@ -99,6 +100,7 @@ afterEach(() => {
   vi.mocked(eq).mockClear();
   vi.mocked(and).mockClear();
   vi.mocked(isNull).mockClear();
+  vi.mocked(lt).mockClear();
 });
 
 describe("Dado o toIdempotencyRecord", () => {
@@ -196,6 +198,19 @@ describe("Dado o PostgresIdempotencyStore", () => {
 
     // Act + Assert
     expect(await new PostgresIdempotencyStore(db).find(KEY)).toBeUndefined();
+  });
+
+  it("Deve apagar as linhas anteriores ao corte ao podar", async () => {
+    // Arrange
+    const { db, calls } = spyDb();
+    const cutoff = new Date("2026-06-10T00:00:00.000Z");
+
+    // Act
+    await new PostgresIdempotencyStore(db).prune(cutoff);
+
+    // Assert
+    expect(calls.deleteTable).toBe(idempotencyKeys);
+    expect(lt).toHaveBeenCalledWith(idempotencyKeys.createdAt, cutoff);
   });
 });
 

@@ -450,17 +450,26 @@ Browser Push API (endpoint in PushSubscription)
 
 ### 4.4 Phase 5 — Routines
 
+The Ideate/Enrich routines call Claude through the Claude Agent SDK, which
+authenticates from the ambient env — set **one** of the credential vars below.
+(Updated 2026-06-25: the SDK replaced the raw Messages API, so a subscription
+token now works in place of a pay-per-use key.)
+
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `ANTHROPIC_API_KEY` | Yes | Claude API key for ideation and writing routines |
+| `CLAUDE_CODE_OAUTH_TOKEN` | One of | Claude Pro/Max subscription token (`claude setup-token`) — no pay-per-use credits |
+| `ANTHROPIC_API_KEY` | One of | Pay-per-use Claude API key (alternative to the subscription token) |
 | `ROUTINES_BASE_URL` | Yes | Base URL of the Next.js app for routine → API calls |
 
 ### 4.5 Phase 6 — Auto-publish
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | Conditional | DALL-E cover image generation (if using OpenAI) |
 | `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
+
+Cover images need **no** variable: they are generated from the draft's
+`coverImagePrompt` via Pollinations.ai, a keyless text-to-image service (updated
+2026-06-25, replacing the original OpenAI/DALL-E integration).
 
 ### 4.6 Persistence (Phase 1 local + Phase 7 production)
 

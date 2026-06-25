@@ -18,6 +18,7 @@ function mockStore(
     finalize: vi.fn().mockResolvedValue(undefined),
     release: vi.fn().mockResolvedValue(undefined),
     find: vi.fn().mockResolvedValue(undefined),
+    prune: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -49,7 +50,7 @@ describe("Dado o withIdempotency", () => {
       status: 201,
       body: { id: "1" },
     });
-    expect(records.get(KEY)).toEqual({
+    expect(records.get(KEY)).toMatchObject({
       key: KEY,
       fingerprint: FINGERPRINT,
       response: { status: 201, body: { id: "1" } },
