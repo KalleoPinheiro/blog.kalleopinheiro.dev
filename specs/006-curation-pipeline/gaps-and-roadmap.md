@@ -49,11 +49,14 @@ idempotency/resilience/scalability) found the pipeline solid. Changes made:
   best-effort `pruneExpiredIdempotencyKeys()` (7-day window) wired into the
   daily `POST /api/routines/runs` report. Safe because the domain compare-and-set
   (§2.4) rejects any post-window re-delivery with 409.
+- **Publish slug race (resilience)** — `findBySlug` and the Post insert are not
+  atomic across concurrent publishers, so a lost race hit the `posts.slug` UNIQUE
+  constraint and surfaced as a 500. `publishDraft` now maps that `23505` to the
+  same `slug_taken` outcome as the pre-check (`isUniqueViolation` in
+  `src/modules/shared/database/db-errors.ts`); other errors still propagate.
 
-Open recommendations (not yet actioned): map a concurrent duplicate-slug publish
-to `slug_taken` 409 instead of letting the unique-constraint violation surface as
-500; consider rate limiting on the public/routine endpoints (today mitigated by
-the Bearer guard + idempotency + read-only public API).
+The remaining recommendations are tracked under **Minor** below as future
+improvements.
 
 The end goal: **daily and automatically** discover technical IT content from
 relevant sources (blogs, news, Twitter/X, etc.), surface the **biggest trends**,
@@ -123,6 +126,18 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
 - Trend dedup is by URL only (no tracking of a topic trending across days).
 - A cover image is orphaned (not deleted) when a publication is rolled back.
 - No metrics/analytics dashboard.
+
+### Future improvements (audit 2026-06-25, low priority)
+
+- **Rate limiting on the public/routine endpoints.** Today mitigated by the
+  Bearer guard + request idempotency on `/api/routines/*` and a read-only public
+  API; admin login is already throttled (`authenticateWithThrottle`). Add a
+  shared limiter only if abuse/load becomes a real concern.
+- **Reclaim the orphaned cover image** (the Minor item above): when a publication
+  rolls back after the post-commit cover step, the generated image URL is left
+  dangling. With the keyless Pollinations URL there is nothing to delete (no
+  stored asset), so this is now effectively moot unless cover images move to a
+  blob store — revisit then.
 
 ## Phased plan to close the gaps
 
