@@ -1,4 +1,3 @@
-import OpenAI from "openai";
 import type { PostRepository } from "@/modules/posts/data/post.repository";
 import type { Post } from "@/modules/posts/domain/post.types";
 
@@ -8,13 +7,12 @@ export type CoverImageGenerator = (prompt: string) => Promise<string>;
 /** Minimal logger surface; satisfied by `console`. */
 export type CoverImageLogger = Pick<Console, "error">;
 
-/** Default DALL·E model used when none is configured. */
-const DEFAULT_IMAGE_MODEL = "dall-e-3";
+/** Pollinations.ai text-to-image endpoint — keyless, no account required. */
+const POLLINATIONS_BASE = "https://image.pollinations.ai/prompt/";
 
-/** True when `OPENAI_API_KEY` is present — cover-image generation is opt-in. */
-export function isCoverImageConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
-}
+/** Open Graph cover dimensions (1.91:1), so the image doubles as the share card. */
+const COVER_WIDTH = 1200;
+const COVER_HEIGHT = 630;
 
 /** Injected collaborators for {@link generateCoverImage}. */
 export interface GenerateCoverImageDeps {
@@ -56,20 +54,17 @@ export async function generateCoverImage(
 }
 
 /**
- * Builds a {@link CoverImageGenerator} backed by the OpenAI Images API. The
- * client is injectable so the extraction logic is unit-tested without a network
- * call; the default reads `OPENAI_API_KEY` from the environment.
+ * Builds a {@link CoverImageGenerator} backed by Pollinations.ai — a free,
+ * key-less text-to-image service. Returns a stable URL that renders the image
+ * from the prompt on first fetch, so the LLM-written cover prompt becomes the
+ * post's cover with no API key, no credentials, and nothing to store.
  */
-export function createOpenAiCoverImageGenerator(
-  client: Pick<OpenAI, "images"> = new OpenAI(),
-  model: string = process.env.OPENAI_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL,
-): CoverImageGenerator {
+export function createPollinationsCoverImageGenerator(): CoverImageGenerator {
   return async (prompt) => {
-    const response = await client.images.generate({ model, prompt, n: 1 });
-    const url = response.data?.[0]?.url;
-    if (!url) {
-      throw new Error("OpenAI image response contained no URL");
-    }
-    return url;
+    const url = new URL(`${POLLINATIONS_BASE}${encodeURIComponent(prompt)}`);
+    url.searchParams.set("width", String(COVER_WIDTH));
+    url.searchParams.set("height", String(COVER_HEIGHT));
+    url.searchParams.set("nologo", "true");
+    return url.toString();
   };
 }

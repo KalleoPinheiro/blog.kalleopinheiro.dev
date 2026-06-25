@@ -18,9 +18,8 @@ import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
 import { withPublishTransaction } from "../data/publish.transaction";
 import {
-  createOpenAiCoverImageGenerator,
+  createPollinationsCoverImageGenerator,
   generateCoverImage,
-  isCoverImageConfigured,
 } from "../services/cover-image.service";
 import {
   createLinkedInPoster,
@@ -183,22 +182,21 @@ async function withDeadline(
 }
 
 /**
- * Generates and attaches a cover image after a successful publish, when OpenAI
- * is configured. Awaited so the revalidated pages reflect the new image, but the
- * underlying service never throws — an image failure leaves the post published.
+ * Generates and attaches a cover image after a successful publish, from the
+ * draft's cover prompt via the keyless Pollinations generator. Awaited so the
+ * revalidated pages reflect the new image, but the underlying service never
+ * throws and no-ops without a prompt — an image failure leaves the post
+ * published.
  */
 async function generateCoverImageForPost(
   post: Post,
   coverImagePrompt: string | null,
 ): Promise<void> {
-  if (!isCoverImageConfigured()) {
-    return;
-  }
   await generateCoverImage({
     post,
     coverImagePrompt,
     posts: getPostRepository(),
-    generate: createOpenAiCoverImageGenerator(),
+    generate: createPollinationsCoverImageGenerator(),
   });
 }
 

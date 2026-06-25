@@ -123,7 +123,18 @@ pnpm db:seed                 # Seed the admin + sample data
 pnpm db:reset                # DESTRUCTIVE: drop volume, re-migrate, re-seed
 
 pnpm routine:ingest          # Run the ingest cron script (also :ideate, :enrich)
+pnpm routine:ideate:smoke    # Smoke-test the Agent SDK ideate backend (loads .env.local)
 ```
+
+**Ideate LLM backend.** `routine:ideate` calls Claude through one of two
+backends, chosen by `ROUTINE_LLM_BACKEND`: unset → the raw Messages API
+(`@anthropic-ai/sdk`, needs `ANTHROPIC_API_KEY`); `agent-sdk` → the Claude Agent
+SDK, which can authenticate with a Pro/Max subscription token
+(`CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`) instead of an API key. See
+`.env.example` for the variables. `routine:enrich` honours the same
+`ROUTINE_LLM_BACKEND` switch. The routine scripts read `process.env` directly and
+do NOT auto-load `.env` files — export the vars in your shell, or run with Node's
+`--env-file=.env.local` (as `routine:ideate:smoke` does).
 
 Unit tests run on the in-memory adapters with no Postgres: when `DATABASE_URL` is
 unset, `resolveDbMode()` selects in-memory in test mode — `NODE_ENV=test` (which

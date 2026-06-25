@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/modules/auth/services/session", () => ({ readSession: vi.fn() }));
-// Mock the cover-image service so the post-commit side effect never hits OpenAI.
-// Defaults to "not configured" so unrelated publish tests are unaffected.
+// Mock the cover-image service so the post-commit side effect never hits the
+// network. generateCoverImage is a no-op stub for every publish test.
 vi.mock("@/modules/curation/services/cover-image.service", () => ({
-  isCoverImageConfigured: vi.fn(() => false),
-  createOpenAiCoverImageGenerator: vi.fn(() => vi.fn()),
+  createPollinationsCoverImageGenerator: vi.fn(() => vi.fn()),
   generateCoverImage: vi.fn(),
 }));
 // Same for the LinkedIn cross-post — defaults to "not configured".
@@ -31,10 +30,7 @@ import type {
   CreateDraftInput,
   CreateProposalInput,
 } from "@/modules/curation/domain/curation.types";
-import {
-  generateCoverImage,
-  isCoverImageConfigured,
-} from "@/modules/curation/services/cover-image.service";
+import { generateCoverImage } from "@/modules/curation/services/cover-image.service";
 import {
   crossPostToLinkedIn,
   isLinkedInConfigured,
@@ -219,9 +215,8 @@ describe("Dado o publishDraftAction", () => {
     expect(await publishDraftAction(id)).toEqual({ success: true });
   });
 
-  it("Deve disparar a geração de cover image quando OpenAI está configurado", async () => {
+  it("Deve disparar a geração de cover image ao publicar", async () => {
     sessionMock.mockResolvedValue(admin);
-    vi.mocked(isCoverImageConfigured).mockReturnValueOnce(true);
     const id = await seedApprovedDraft("publicar-acao-cover");
 
     const result = await publishDraftAction(id);
