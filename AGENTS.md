@@ -29,18 +29,17 @@ decision recorded in `specs/006-curation-pipeline/plan.md` (Phase 6 layout +
 the 2026-06-07 "routines = scheduled Node scripts" entry). Logic lives in the
 unit-tested `routines/lib/`; the entrypoints are thin runtime wiring.
 
-**LLM backend (Ideate + Enrich).** Both LLM routines can call Claude two ways,
-chosen by the `ROUTINE_LLM_BACKEND` env var: unset = the raw Messages API via
-`@anthropic-ai/sdk` (needs `ANTHROPIC_API_KEY`); `agent-sdk` = the Claude Agent
-SDK, which authenticates from the ambient env and so can run on a Pro/Max
-subscription token (`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`) instead
-of an API key. The shared SDK plumbing lives in `routines/lib/agent-sdk-client.ts`
+**LLM backend (Ideate + Enrich).** Both LLM routines call Claude through the
+Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`), which authenticates from
+the ambient env and so can run on a Pro/Max subscription token
+(`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`) or an `ANTHROPIC_API_KEY`.
+The shared SDK plumbing lives in `routines/lib/agent-sdk-client.ts`
 (`runStructuredQuery` + the message-stream collector); the two thin backends
 (`agent-sdk-generator.ts` for proposals, `agent-sdk-draft-generator.ts` for
-drafts) add only their schema and prompt. Both paths produce the same
-Zod-validated value via JSON-schema structured output. Eyeball the Agent SDK
-output without a server via `pnpm routine:ideate:smoke` (the routine scripts read
-`process.env` directly, so it loads `.env.local` with Node's `--env-file`).
+drafts) add only their schema and prompt, producing a Zod-validated value via
+JSON-schema structured output. Eyeball the Agent SDK output without a server via
+`pnpm routine:ideate:smoke` (the routine scripts read `process.env` directly, so
+it loads `.env.local` with Node's `--env-file`).
 
 ### Inside `src/`
 

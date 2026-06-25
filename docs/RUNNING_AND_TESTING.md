@@ -21,7 +21,7 @@ Edite o `.env.local`. Para um teste local completo, os mínimos são:
 | `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` | login do admin (semeado no banco) | sim |
 | `DATABASE_URL` | Postgres local (já aponta para o docker-compose) | sim* |
 | `ROUTINES_API_KEY` | Bearer dos endpoints `/api/routines/*` | só p/ rotinas |
-| `ANTHROPIC_API_KEY` | Claude — usado por `ideate` e `enrich` | só p/ rotinas IA |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude (assinatura Pro/Max, via Agent SDK) — `ideate`/`enrich`; ou `ANTHROPIC_API_KEY` | só p/ rotinas IA |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push | só p/ notificações |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | fallback Telegram | opcional |
 
@@ -90,8 +90,8 @@ pnpm dev
 
 # Terminal 2: rodar as rotinas, em ordem
 pnpm routine:ingest    # descobre itens (RSS / dev.to / Hacker News) → RawItems "queued"
-pnpm routine:ideate    # Claude transforma itens "queued" em Proposals  (precisa ANTHROPIC_API_KEY)
-pnpm routine:enrich    # Claude escreve o Draft de uma Proposal aprovada (precisa ANTHROPIC_API_KEY)
+pnpm routine:ideate    # Claude transforma itens "queued" em Proposals  (precisa CLAUDE_CODE_OAUTH_TOKEN ou ANTHROPIC_API_KEY)
+pnpm routine:enrich    # Claude escreve o Draft de uma Proposal aprovada (precisa CLAUDE_CODE_OAUTH_TOKEN ou ANTHROPIC_API_KEY)
 ```
 
 Fontes do `ingest` são ligadas/desligadas por env (`ROUTINE_RSS_FEEDS`,
@@ -113,11 +113,13 @@ Passo a passo de revisão (no `/admin/curation`):
 > As transições são *compare-and-set*: agir sobre um item que já mudou de estado
 > retorna **409 Conflict** em vez de corromper o pipeline. Isso é esperado.
 
-### Sem chave da Anthropic?
+### Sem credencial da Anthropic?
 
 `ingest` e a revisão/publicação no admin funcionam sem IA. Para exercitar
-`ideate`/`enrich` sem gastar com a API, os testes unitários já cobrem essa lógica
-com o Claude mockado (`pnpm test`).
+`ideate`/`enrich` sem custo, use uma assinatura Claude Pro/Max via
+`CLAUDE_CODE_OAUTH_TOKEN` (gere com `claude setup-token`) em vez de
+`ANTHROPIC_API_KEY` — ambos são aceitos pelo Agent SDK. Os testes unitários já
+cobrem essa lógica com o Claude mockado (`pnpm test`), sem credencial alguma.
 
 ## 5. Notificações
 
@@ -144,7 +146,7 @@ dispara um alerta de push para o admin.
 | --- | --- |
 | App não sobe e cita `DATABASE_URL` | Postgres não está de pé — `pnpm db:up`, ou use `USE_IN_MEMORY=true pnpm dev` |
 | Rotina retorna 401 | `ROUTINES_API_KEY` do `.env.local` ≠ do servidor, ou o `pnpm dev` não está rodando |
-| `ideate`/`enrich` falham | `ANTHROPIC_API_KEY` ausente/inválida |
+| `ideate`/`enrich` falham | `CLAUDE_CODE_OAUTH_TOKEN` (ou `ANTHROPIC_API_KEY`) ausente/inválido |
 | `ideate` não acha nada | rode `routine:ingest` antes; só itens `queued` viram proposal |
 | Porta 3000 ocupada | `lsof -ti:3000 \| xargs kill` e tente de novo |
 | Resetar o banco local | `pnpm db:reset` (**destrutivo**: dropa o volume, migra e semeia de novo) |

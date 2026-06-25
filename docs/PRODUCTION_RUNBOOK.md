@@ -39,7 +39,7 @@ quebra o boot):
 | --- | --- |
 | `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` / `AUTH_ADMIN_NAME` | admin semeado |
 | `SITE_URL` | links canônicos, deep-link do Telegram, cross-post |
-| `ANTHROPIC_API_KEY` | rotinas `ideate` / `enrich` |
+| `CLAUDE_CODE_OAUTH_TOKEN` (ou `ANTHROPIC_API_KEY`) | rotinas `ideate` / `enrich` (via Agent SDK) |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | fallback Telegram |
 | `LINKEDIN_ACCESS_TOKEN` / `LINKEDIN_AUTHOR_URN` | cross-post no LinkedIn |
