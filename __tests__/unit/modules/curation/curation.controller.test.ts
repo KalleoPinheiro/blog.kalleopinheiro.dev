@@ -667,4 +667,42 @@ describe("Dado o publishDraft (§2.5 G7)", () => {
     // surrounding DB transaction would roll the Post back, so this maps to 409.
     expect(result).toEqual({ ok: false, reason: "conflict" });
   });
+
+  it("Deve retornar slug_taken quando o INSERT perde a corrida (UNIQUE 23505)", async () => {
+    // Arrange: slug livre no pre-check, mas o INSERT colide com a constraint
+    // (outro publish concorrente criou o mesmo slug nesse meio-tempo).
+    const draftId = await seedApprovedDraft({ slug: "corrida-slug" });
+    const racingPosts = new InMemoryPostRepository(postStore);
+    racingPosts.create = async () => {
+      throw Object.assign(new Error("duplicate key value"), { code: "23505" });
+    };
+    const racingTx: PublishTransaction = {
+      posts: racingPosts,
+      drafts: draftsRepo,
+    };
+
+    // Act
+    const result = await publishDraft((work) => work(racingTx), draftId);
+
+    // Assert: a violação de UNIQUE vira slug_taken, não um 500.
+    expect(result).toEqual({ ok: false, reason: "slug_taken" });
+  });
+
+  it("Deve propagar erros que não são violação de UNIQUE", async () => {
+    // Arrange
+    const draftId = await seedApprovedDraft({ slug: "erro-real" });
+    const failingPosts = new InMemoryPostRepository(postStore);
+    failingPosts.create = async () => {
+      throw new Error("db down");
+    };
+    const failingTx: PublishTransaction = {
+      posts: failingPosts,
+      drafts: draftsRepo,
+    };
+
+    // Act & Assert
+    await expect(
+      publishDraft((work) => work(failingTx), draftId),
+    ).rejects.toThrow("db down");
+  });
 });

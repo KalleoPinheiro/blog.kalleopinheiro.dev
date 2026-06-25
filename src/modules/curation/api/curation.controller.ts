@@ -1,5 +1,6 @@
 import { categoryKeySchema } from "@/modules/posts/domain/post.schema";
 import type { Post } from "@/modules/posts/domain/post.types";
+import { isUniqueViolation } from "@/modules/shared/database/db-errors";
 import type { CurationTransactionRunner } from "../data/curation.transaction";
 import type { DraftRepository } from "../data/draft.repository";
 import type { ProposalRepository } from "../data/proposal.repository";
@@ -332,45 +333,60 @@ function estimateReadMin(content: string): number {
  * 4. Creates the Post from draft metadata.
  * 5. Transitions the Draft `approved → published`, linking `publishedPostId`.
  * A throw in any step rolls back the entire transaction.
+ *
+ * The `findBySlug` check (step 3) and the insert (step 4) are not atomic across
+ * concurrent publishers, so two publishes of the same slug can both pass the
+ * check; the `posts.slug` UNIQUE constraint then rejects the losing INSERT. That
+ * lost race is mapped to the same `slug_taken` outcome as the pre-check (G7)
+ * rather than surfacing as a 500 — posts has a single unique constraint (slug),
+ * so a `23505` here can only be the slug. Any other error is a real fault and is
+ * re-thrown (rolling back the transaction).
  */
 export async function publishDraft(
   runTransaction: PublishTransactionRunner,
   draftId: string,
 ): Promise<PublishDraftResult> {
-  return runTransaction(async (tx) => {
-    const draft = await tx.drafts.findById(draftId);
-    if (!draft || draft.status !== "approved") {
-      return { ok: false, reason: "conflict" };
-    }
+  try {
+    return await runTransaction(async (tx) => {
+      const draft = await tx.drafts.findById(draftId);
+      if (!draft || draft.status !== "approved") {
+        return { ok: false, reason: "conflict" };
+      }
 
-    const categoryResult = categoryKeySchema.safeParse(draft.category);
-    if (!categoryResult.success) {
-      return { ok: false, reason: "invalid_category" };
-    }
+      const categoryResult = categoryKeySchema.safeParse(draft.category);
+      if (!categoryResult.success) {
+        return { ok: false, reason: "invalid_category" };
+      }
 
-    const existing = await tx.posts.findBySlug(draft.slug);
-    if (existing) {
+      const existing = await tx.posts.findBySlug(draft.slug);
+      if (existing) {
+        return { ok: false, reason: "slug_taken" };
+      }
+
+      const post = await tx.posts.create({
+        slug: draft.slug,
+        category: categoryResult.data,
+        title: draft.title,
+        excerpt: draft.excerpt,
+        date: formatPublishDate(),
+        readMin: estimateReadMin(draft.content),
+        author: BLOG_AUTHOR,
+        featured: false,
+        coverImageUrl: draft.coverImageUrl,
+        tags: draft.tags,
+      });
+
+      const publishedDraft = await tx.drafts.publish(draftId, post.id);
+      if (!publishedDraft) {
+        return { ok: false, reason: "conflict" };
+      }
+
+      return { ok: true, post, draft: publishedDraft };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
       return { ok: false, reason: "slug_taken" };
     }
-
-    const post = await tx.posts.create({
-      slug: draft.slug,
-      category: categoryResult.data,
-      title: draft.title,
-      excerpt: draft.excerpt,
-      date: formatPublishDate(),
-      readMin: estimateReadMin(draft.content),
-      author: BLOG_AUTHOR,
-      featured: false,
-      coverImageUrl: draft.coverImageUrl,
-      tags: draft.tags,
-    });
-
-    const publishedDraft = await tx.drafts.publish(draftId, post.id);
-    if (!publishedDraft) {
-      return { ok: false, reason: "conflict" };
-    }
-
-    return { ok: true, post, draft: publishedDraft };
-  });
+    throw error;
+  }
 }
