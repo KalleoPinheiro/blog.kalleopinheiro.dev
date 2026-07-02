@@ -8,3 +8,9 @@ overrides:
   esbuild@<0.24.3: ^0.25.12
   markdown-it: ^14.1.2
   js-yaml@>=4.0.0 <4.1.2: ^4.1.2
+  # Pinned back to the version main was on: touching overrides forces pnpm to
+  # re-resolve the whole graph, and it picked up cypress 15.18.0, which broke
+  # the curation e2e flow (cy.wait() on a Server Action POST timed out — see
+  # PR #129). Not a security-driven bump, so pin it back rather than debug a
+  # third-party regression.
+  cypress: 15.16.0
