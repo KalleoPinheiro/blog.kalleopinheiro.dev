@@ -46,11 +46,13 @@ export type AgentQuery = (args: {
 }) => AsyncIterable<AgentResultMessage>;
 
 /**
- * No tools are allowed, so the model answers in a single turn; the small
- * headroom covers the SDK's internal structured-output retry without letting an
- * agentic loop run away with cost (the per-run token budget is the hard cap).
+ * No tools are allowed, so the model answers in a single turn; the headroom
+ * covers the SDK's internal structured-output tool_use/tool_result round trip
+ * plus a retry, without letting an agentic loop run away with cost (the
+ * per-run token budget is the hard cap). 2 was observed too tight — it hits
+ * "Reached maximum number of turns" on the tool_use/tool_result exchange alone.
  */
-const MAX_TURNS = 2;
+const MAX_TURNS = 4;
 
 /**
  * Drains an Agent SDK message stream to its terminal `result` and returns the
@@ -74,6 +76,15 @@ export async function collectStructuredResult(
         message.errors?.join("; ") || message.subtype || "unknown error";
       throw new Error(`Agent SDK run did not succeed: ${detail}`);
     }
+    // The model can end its turn with a plain-text reply instead of invoking
+    // the structured-output tool call; the SDK still reports `success` in that
+    // case; surface it as a distinct, actionable error rather than letting the
+    // caller's schema `.parse(undefined)` fail with a generic ZodError.
+    if (message.structured_output === undefined) {
+      throw new Error(
+        "Agent SDK succeeded without structured_output (model replied outside the requested schema)",
+      );
+    }
     return { output: message.structured_output, usage };
   }
   throw new Error("Agent SDK stream ended without a result message");
@@ -83,6 +94,19 @@ export async function collectStructuredResult(
 export interface PromptPair {
   readonly system: string;
   readonly user: string;
+}
+
+/**
+ * Strips the `$schema` meta key that `z.toJSONSchema` emits by default: the
+ * structured-outputs API does not accept it, and the CLI reacts by silently
+ * dropping the output format — the run ends `success` with no
+ * `structured_output` (observed on CLI 2.1.197/2.1.198).
+ */
+function toStructuredOutputSchema(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const { $schema: _dropped, ...rest } = schema;
+  return rest;
 }
 
 /**
@@ -104,7 +128,10 @@ export async function runStructuredQuery(
     options: {
       model: params.model,
       systemPrompt: params.prompt.system,
-      outputFormat: { type: "json_schema", schema: params.schema },
+      outputFormat: {
+        type: "json_schema",
+        schema: toStructuredOutputSchema(params.schema),
+      },
       allowedTools: [],
       settingSources: [],
       maxTurns: MAX_TURNS,

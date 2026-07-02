@@ -102,4 +102,39 @@ describe("Dada a execução de uma query estruturada isolada", () => {
     expect(captured?.options.settingSources).toEqual([]);
     expect(captured?.options.maxTurns).toBeGreaterThan(0);
   });
+
+  it("Deve remover a chave $schema do JSON schema antes de enviar ao SDK", async () => {
+    // Arrange — z.toJSONSchema emite "$schema", que faz o CLI ignorar
+    // silenciosamente o output format (run "success" sem structured_output).
+    let captured: { prompt: string; options: AgentQueryOptions } | undefined;
+    const query = (args: { prompt: string; options: AgentQueryOptions }) => {
+      captured = args;
+      return streamOf([
+        {
+          type: "result",
+          subtype: "success",
+          structured_output: { ok: true },
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      ]);
+    };
+
+    // Act
+    await runStructuredQuery(query, {
+      model: "claude-opus-4-8",
+      prompt: { system: "sistema", user: "usuário" },
+      schema: {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        properties: { title: { type: "string" } },
+      },
+    });
+
+    // Assert
+    expect(captured?.options.outputFormat.schema).toEqual({
+      type: "object",
+      properties: { title: { type: "string" } },
+    });
+    expect(captured?.options.outputFormat.schema).not.toHaveProperty("$schema");
+  });
 });
