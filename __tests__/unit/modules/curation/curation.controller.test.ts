@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveDraft,
   approveProposal,
@@ -236,14 +236,25 @@ const rawItemInput: CreateRawItemInput = {
 
 describe("Dado o ingestRawItem", () => {
   let repository: InMemoryRawItemRepository;
+  let rawStore: Map<string, RawItem>;
+  let runTransaction: <T>(
+    work: (tx: CurationTransaction) => Promise<T>,
+  ) => Promise<T>;
 
   beforeEach(() => {
-    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+    rawStore = new Map<string, RawItem>();
+    repository = new InMemoryRawItemRepository(rawStore);
+    const tx: CurationTransaction = {
+      rawItems: repository,
+      proposals: new InMemoryProposalRepository(new Map<string, Proposal>()),
+      drafts: new InMemoryDraftRepository(new Map<string, Draft>()),
+    };
+    runTransaction = (work) => work(tx);
   });
 
   it("Deve canonicalizar o sourceUrl, criar e auto-enfileirar o item", async () => {
     // Act
-    const result = await ingestRawItem(repository, rawItemInput);
+    const result = await ingestRawItem(runTransaction, rawItemInput);
 
     // Assert: created and transitioned new → queued so Ideate can consume it
     expect(result).toEqual({
@@ -261,10 +272,10 @@ describe("Dado o ingestRawItem", () => {
 
   it("Deve deduplicar (created undefined) quando o sourceUrl canônico já existe", async () => {
     // Arrange
-    await ingestRawItem(repository, rawItemInput);
+    await ingestRawItem(runTransaction, rawItemInput);
 
     // Act: mesma URL após canonicalização (variação equivalente)
-    const result = await ingestRawItem(repository, {
+    const result = await ingestRawItem(runTransaction, {
       ...rawItemInput,
       sourceUrl: "https://example.com/a",
     });
@@ -275,13 +286,28 @@ describe("Dado o ingestRawItem", () => {
 
   it("Deve retornar invalid_url quando o esquema não é http/https", async () => {
     // Act
-    const result = await ingestRawItem(repository, {
+    const result = await ingestRawItem(runTransaction, {
       ...rawItemInput,
       sourceUrl: "ftp://example.com/x",
     });
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "invalid_url" });
+  });
+
+  it("Deve propagar (não engolir) uma falha no queue, para o runner poder rollback ambos os writes", async () => {
+    // Arrange: `queue` throws mid-transaction. `ingestRawItem` must let this
+    // propagate to `runTransaction` uncaught — that's what lets the real
+    // Postgres runner roll back the `ingest` write too, so the item never
+    // commits stuck in `new` (spec B2).
+    vi.spyOn(repository, "queue").mockRejectedValueOnce(
+      new Error("boom mid-transaction"),
+    );
+
+    // Act & Assert
+    await expect(
+      ingestRawItem(runTransaction, rawItemInput),
+    ).rejects.toThrow("boom mid-transaction");
   });
 });
 
