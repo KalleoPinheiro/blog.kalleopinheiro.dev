@@ -204,9 +204,7 @@ describe("Dado o findMany do InMemoryPostRepository", () => {
 
   it("Deve paginar usando offset e limit", async () => {
     // Act & Assert
-    expect(await repository.findMany({ offset: 1, limit: 1 })).toHaveLength(
-      1,
-    );
+    expect(await repository.findMany({ offset: 1, limit: 1 })).toHaveLength(1);
   });
 });
 
