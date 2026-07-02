@@ -1,31 +1,90 @@
-import { faker } from "@faker-js/faker";
 import { categoryKeySchema } from "../domain/post.schema";
 import type { Post } from "../domain/post.types";
+import { deterministicUuid } from "./seed-posts";
 
 const CATEGORY_KEYS = categoryKeySchema.options;
 
+const TITLE_WORDS = [
+  "Notas sobre",
+  "Um mergulho em",
+  "Repensando",
+  "Bastidores de",
+  "Lições de",
+  "O estado de",
+] as const;
+
+const TOPICS = [
+  "arquitetura de dados",
+  "renderização no servidor",
+  "testes de integração",
+  "pipelines de IA",
+  "design de APIs",
+  "performance no front-end",
+] as const;
+
+const TAG_POOL = [
+  "React",
+  "Next.js",
+  "TypeScript",
+  "LLM",
+  "RAG",
+  "CSS",
+  "Backend",
+] as const;
+
+const AUTHOR_POOL = ["Kalleo Pinheiro", "Equipe do Blog"] as const;
+
+const ONE_DAY_MS = 86_400_000;
+
+/** Deterministic PRNG (mulberry32) — same seed, same sequence, no dependency. */
+function mulberry32(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state |= 0;
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick<T>(rand: () => number, options: readonly T[]): T {
+  return options[Math.floor(rand() * options.length)];
+}
+
+function pickMany<T>(rand: () => number, options: readonly T[]): T[] {
+  return options.filter(() => rand() < 0.4).slice(0, 3);
+}
+
 /**
- * Builds a single, schema-valid mock Post. Any field can be overridden to
- * craft deterministic fixtures in tests.
+ * Builds one Post using the given random source — `Math.random` for a
+ * standalone {@link createMockPost} call, or a seeded {@link mulberry32}
+ * generator for a reproducible {@link seedPosts} batch. No dependency on
+ * faker (spec S4): faker shipped in the production bundle via
+ * `post.repository.ts → in-memory-database.ts → seed.ts → post.mock.ts`.
  */
-export function createMockPost(overrides: Partial<Post> = {}): Post {
-  const createdAt = faker.date.past();
-  const updatedAt = faker.date.between({ from: createdAt, to: new Date() });
+function buildPost(rand: () => number, overrides: Partial<Post>): Post {
+  const daysAgo = Math.floor(rand() * 365);
+  const createdAt = new Date(Date.now() - daysAgo * ONE_DAY_MS);
+  const updatedAt = new Date(
+    createdAt.getTime() + Math.floor(rand() * daysAgo) * ONE_DAY_MS,
+  );
+  const topic = pick(rand, TOPICS);
+  const title = `${pick(rand, TITLE_WORDS)} ${topic}`;
+  const slugSuffix = Math.floor(rand() * 1_000_000).toString(36);
+  const tags = pickMany(rand, TAG_POOL);
 
   return {
-    id: faker.string.uuid(),
-    slug: faker.lorem.slug(faker.number.int({ min: 2, max: 5 })),
-    category: faker.helpers.arrayElement(CATEGORY_KEYS),
-    title: faker.lorem.sentence({ min: 4, max: 9 }),
-    excerpt: faker.lorem.paragraph(),
+    id: crypto.randomUUID(),
+    slug: `${topic.replace(/[^a-z0-9]+/g, "-")}-${slugSuffix}`,
+    category: pick(rand, CATEGORY_KEYS),
+    title,
+    excerpt: `${title} — um resumo gerado para preencher a listagem.`,
     date: createdAt.toLocaleDateString("pt-BR"),
-    readMin: faker.number.int({ min: 3, max: 20 }),
-    author: faker.person.fullName(),
-    featured: faker.datatype.boolean(),
-    tags: faker.helpers.arrayElements(
-      ["React", "Next.js", "TypeScript", "LLM", "RAG", "CSS", "Backend"],
-      { min: 1, max: 3 },
-    ),
+    readMin: 3 + Math.floor(rand() * 17),
+    author: pick(rand, AUTHOR_POOL),
+    featured: rand() < 0.2,
+    tags: tags.length > 0 ? tags : [TAG_POOL[0]],
     linkedinCrossPostedAt: null,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
@@ -34,12 +93,20 @@ export function createMockPost(overrides: Partial<Post> = {}): Post {
 }
 
 /**
+ * Builds a single, schema-valid mock Post. Any field can be overridden to
+ * craft deterministic fixtures in tests.
+ */
+export function createMockPost(overrides: Partial<Post> = {}): Post {
+  return buildPost(Math.random, overrides);
+}
+
+/**
  * Generates a deterministic list of mock Posts. Seeding keeps repository
  * contents stable across module reloads within a single process.
  */
 export function seedPosts(count: number, seed = 42): Post[] {
-  faker.seed(seed);
-  const posts = Array.from({ length: count }, () => createMockPost());
-  faker.seed();
-  return posts;
+  const rand = mulberry32(seed);
+  return Array.from({ length: count }, (_, index) =>
+    buildPost(rand, { id: deterministicUuid(`mock-post:${seed}:${index}`) }),
+  );
 }

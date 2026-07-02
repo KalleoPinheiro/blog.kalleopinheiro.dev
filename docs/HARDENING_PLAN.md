@@ -24,6 +24,7 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - Fase 5 (B6+B7) — `linkedinCrossPostedAt` (migration `0012_ambitious_zombie.sql`) guarda o cross-post por Post; botão "retry side-effects" no admin (`RetrySideEffectsAction` + `retryPublishSideEffectsAction`).
 - 🔄 **Tier 2 (Segurança)** — em andamento:
   - Fase 6 (S2+S3) — `readJsonBody` agora aceita `maxBytes` (default 1MB), rejeita `Content-Length` acima do limite e também cobre um header ausente/forjado via cap no streaming (`too_large` → 413); novo `src/modules/shared/http/origin-check.ts` (`isSameOriginRequest`, fail-closed) aplicado nas 3 rotas cookie-only (`/api/curation/notifications/action`, `/api/push/subscribe`, `/api/push/unsubscribe`) → 403 em cross-site.
+  - Fase 7 (S4+S5+S6) — `@faker-js/faker` removido de `dependencies` (e do repo inteiro): `post.mock.ts` reescrito com um PRNG determinístico local (mulberry32) + `deterministicUuid`, sem dependência externa — build confirmado sem `faker` nos chunks de `.next/server`. Verificado empiricamente (marcador de log em dev) que o Next 16 carrega o `proxy.ts` da **raiz**, não `src/proxy.ts`: a versão mais completa (guard `sec-fetch-dest`) foi promovida para a raiz e `src/proxy.ts` (morto) removido. `/api/healthcheck` sem Bearer agora responde só `{ status }`; com `Authorization: Bearer $ROUTINES_API_KEY` retorna o payload completo (uptime, timestamp, database).
 - ⏳ **Tier 3 (Performance)** — pendente.
 
 ---
@@ -80,7 +81,7 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Testes primeiro**: body acima do limite → erro sem parsear; Origin cross-site → 403; same-origin → passa.
 - **Verificar**: `curl` com body grande e Origin forjado; e2e verde.
 
-### Fase 7 — `sec/misc-hardening` (S4 + S5 + S6)
+### ✅ Fase 7 — `sec/misc-hardening` (S4 + S5 + S6) — concluída
 
 - **S4**: `@faker-js/faker` em `dependencies`, empacotado em prod via `post.repository.ts → in-memory-database.ts → seed.ts → post.mock.ts` → mover para `devDependencies` e quebrar a cadeia (dynamic `await import()` no caminho de seed, ou fixtures estáticas no mock).
 - **S5**: dois arquivos proxy divergentes (`proxy.ts` raiz vs `src/proxy.ts`) → **verificar primeiro qual o Next 16 carrega** (build + teste manual), manter o de `src/` (mais completo, com guard `sec-fetch-dest`), deletar o outro, atualizar teste do proxy.

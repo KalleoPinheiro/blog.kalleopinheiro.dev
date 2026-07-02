@@ -3,7 +3,7 @@ import type { Post, PostContent } from "../domain/post.types";
 
 /**
  * Curated, real editorial content (Portuguese). This is the authoritative seed
- * the blog displays; faker mocks (see post.mock.ts) only pad the listing.
+ * the blog displays; generated mocks (see post.mock.ts) only pad the listing.
  */
 export const CURATED_POSTS: PostContent[] = [
   {
