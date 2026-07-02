@@ -120,6 +120,7 @@ async function crossPostPublishedPost(
     post,
     postUrl: `${origin}/posts/${post.slug}`,
     share: createLinkedInPoster(),
+    posts: getPostRepository(),
     signal,
   });
 }

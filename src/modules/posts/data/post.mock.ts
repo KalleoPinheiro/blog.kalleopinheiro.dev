@@ -26,6 +26,7 @@ export function createMockPost(overrides: Partial<Post> = {}): Post {
       ["React", "Next.js", "TypeScript", "LLM", "RAG", "CSS", "Backend"],
       { min: 1, max: 3 },
     ),
+    linkedinCrossPostedAt: null,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     ...overrides,

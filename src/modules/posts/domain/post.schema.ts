@@ -54,6 +54,11 @@ export const postContentSchema = z
 export const postSchema = postContentSchema
   .extend({
     id: z.uuid().openapi({ example: "3f0b8c9a-1d2e-4f5a-9b6c-7d8e9f0a1b2c" }),
+    // Server-managed (Fase 5, B6): set once the LinkedIn cross-post succeeds,
+    // so a retry never reposts (keyed by Post, mirrors coverImageUrl's guard).
+    linkedinCrossPostedAt: z.iso.datetime().nullable().openapi({
+      example: null,
+    }),
     createdAt: z.iso
       .datetime()
       .openapi({ example: "2026-05-12T10:00:00.000Z" }),

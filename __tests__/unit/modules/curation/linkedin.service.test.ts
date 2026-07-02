@@ -5,6 +5,7 @@ import {
   isLinkedInConfigured,
   type LinkedInPoster,
 } from "@/modules/curation/services/linkedin.service";
+import type { PostRepository } from "@/modules/posts/data/post.repository";
 import { createMockPost } from "@/modules/posts/data/post.mock";
 
 const silentLogger = { error: vi.fn() };
@@ -13,7 +14,14 @@ const POST = createMockPost({
   slug: "edge-ai",
   title: "Edge AI na prática",
   excerpt: "Lições de produção rodando modelos na borda.",
+  linkedinCrossPostedAt: null,
 });
+
+function mockPosts() {
+  const markLinkedInCrossPosted = vi.fn().mockResolvedValue(POST);
+  const posts = { markLinkedInCrossPosted } as unknown as PostRepository;
+  return { posts, markLinkedInCrossPosted };
+}
 
 function jsonResponse(status: number, body = ""): Response {
   return new Response(body, { status });
@@ -62,6 +70,7 @@ describe("Dado o cross-post best-effort no LinkedIn", () => {
       post: POST,
       postUrl: "https://blog.dev/posts/edge-ai",
       share,
+      posts: mockPosts().posts,
       logger: silentLogger,
     });
 
@@ -86,6 +95,7 @@ describe("Dado o cross-post best-effort no LinkedIn", () => {
       post: POST,
       postUrl: "https://blog.dev/posts/edge-ai",
       share,
+      posts: mockPosts().posts,
       signal,
       logger: silentLogger,
     });
@@ -106,9 +116,51 @@ describe("Dado o cross-post best-effort no LinkedIn", () => {
         post: POST,
         postUrl: "https://blog.dev/posts/edge-ai",
         share,
+        posts: mockPosts().posts,
         logger: silentLogger,
       }),
     ).resolves.toBeUndefined();
+  });
+
+  it("Deve gravar linkedinCrossPostedAt após o share ter sucesso", async () => {
+    // Arrange
+    const share = vi.fn<LinkedInPoster>().mockResolvedValue(undefined);
+    const { posts, markLinkedInCrossPosted } = mockPosts();
+
+    // Act
+    await crossPostToLinkedIn({
+      post: POST,
+      postUrl: "https://blog.dev/posts/edge-ai",
+      share,
+      posts,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(markLinkedInCrossPosted).toHaveBeenCalledWith(POST.id);
+  });
+
+  it("Deve pular (no-op) quando o post já foi cross-postado", async () => {
+    // Arrange: keyed by Post — a retry must never repost (B6)
+    const share = vi.fn<LinkedInPoster>().mockResolvedValue(undefined);
+    const { posts, markLinkedInCrossPosted } = mockPosts();
+    const alreadyPosted = createMockPost({
+      ...POST,
+      linkedinCrossPostedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    // Act
+    await crossPostToLinkedIn({
+      post: alreadyPosted,
+      postUrl: "https://blog.dev/posts/edge-ai",
+      share,
+      posts,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(share).not.toHaveBeenCalled();
+    expect(markLinkedInCrossPosted).not.toHaveBeenCalled();
   });
 });
 

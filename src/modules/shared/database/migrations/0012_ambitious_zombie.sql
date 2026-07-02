@@ -1,0 +1,1 @@
+ALTER TABLE "posts" ADD COLUMN "linkedin_cross_posted_at" timestamp with time zone;

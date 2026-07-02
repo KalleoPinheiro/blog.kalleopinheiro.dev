@@ -103,6 +103,7 @@ describe("Dado o postSchema completo", () => {
     const fullPost = {
       ...validContent,
       id: "3f0b8c9a-1d2e-4f5a-9b6c-7d8e9f0a1b2c",
+      linkedinCrossPostedAt: null,
       createdAt: "2026-05-12T10:00:00.000Z",
       updatedAt: "2026-05-12T10:00:00.000Z",
     };

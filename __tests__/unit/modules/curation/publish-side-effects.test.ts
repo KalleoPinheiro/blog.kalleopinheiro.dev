@@ -34,6 +34,7 @@ const post: Post = {
   author: "Kalleo Pinheiro",
   tags: ["ts"],
   coverImageUrl: null,
+  linkedinCrossPostedAt: null,
   createdAt: "2026-01-01T12:00:00.000Z",
   updatedAt: "2026-01-01T12:00:00.000Z",
 };

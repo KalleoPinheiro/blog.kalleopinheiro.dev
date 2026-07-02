@@ -13,6 +13,7 @@ import {
   requestProposalRevision,
   type TransitionResult,
 } from "../api/curation.controller";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
 import { withPublishTransaction } from "../data/publish.transaction";
@@ -142,6 +143,32 @@ export async function publishDraftAction(
   // Best-effort, post-commit (spec §2.5); shared runner keeps this path in
   // sync with the publish-draft routine (Fase 1).
   await runPublishSideEffects({ post: result.post, draft: result.draft });
+  revalidatePath("/");
+  revalidatePath("/admin/curation");
+  return { success: true };
+}
+
+/**
+ * Re-runs the publish side effects for an already-published Post (Fase 5,
+ * B6/B7 minimal retry). Idempotent by design: cover-image is keyed by
+ * `coverImageUrl` and LinkedIn by `linkedinCrossPostedAt`, so a second call
+ * with nothing pending is a no-op.
+ */
+export async function retryPublishSideEffectsAction(
+  postId: string,
+): Promise<AdminActionResult> {
+  if (!(await isAdmin())) {
+    return UNAUTHORIZED;
+  }
+  const post = await getPostRepository().findById(postId);
+  if (!post) {
+    return { success: false, error: "Post não encontrado" };
+  }
+  const draft = await getDraftRepository().findByPublishedPostId(postId);
+  if (!draft) {
+    return { success: false, error: "Rascunho de origem não encontrado" };
+  }
+  await runPublishSideEffects({ post, draft });
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };

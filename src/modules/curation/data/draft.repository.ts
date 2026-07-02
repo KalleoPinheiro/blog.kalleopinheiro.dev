@@ -23,6 +23,8 @@ export interface DraftRepository {
   findById(id: string): Promise<Draft | undefined>;
   findAll(): Promise<Draft[]>;
   findByStatus(status: DraftStatus): Promise<Draft[]>;
+  /** Finds the Draft that produced a given Post (Fase 5 retry lookup). */
+  findByPublishedPostId(postId: string): Promise<Draft | undefined>;
   approve(id: string): Promise<Draft | undefined>;
   requestEdit(id: string, notes: string): Promise<Draft | undefined>;
   resubmit(id: string): Promise<Draft | undefined>;
@@ -68,6 +70,12 @@ export class InMemoryDraftRepository implements DraftRepository {
   async findByStatus(status: DraftStatus): Promise<Draft[]> {
     return Array.from(this.store.values()).filter(
       (draft) => draft.status === status,
+    );
+  }
+
+  async findByPublishedPostId(postId: string): Promise<Draft | undefined> {
+    return Array.from(this.store.values()).find(
+      (draft) => draft.publishedPostId === postId,
     );
   }
 
@@ -200,6 +208,14 @@ export class PostgresDraftRepository implements DraftRepository {
       .from(drafts)
       .where(eq(drafts.status, status));
     return rows.map(toDraftEntity);
+  }
+
+  async findByPublishedPostId(postId: string): Promise<Draft | undefined> {
+    const rows = await this.db
+      .select()
+      .from(drafts)
+      .where(eq(drafts.publishedPostId, postId));
+    return rows[0] ? toDraftEntity(rows[0]) : undefined;
   }
 
   async approve(id: string): Promise<Draft | undefined> {

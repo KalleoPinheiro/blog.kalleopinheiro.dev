@@ -29,6 +29,9 @@ export const posts = pgTable("posts", {
   featured: boolean("featured").notNull().default(false),
   coverImageUrl: text("cover_image_url"),
   tags: text("tags").array().notNull(),
+  linkedinCrossPostedAt: timestamp("linkedin_cross_posted_at", {
+    withTimezone: true,
+  }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

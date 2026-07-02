@@ -24,6 +24,7 @@ import {
   rejectProposalAction,
   requestDraftEditAction,
   requestProposalRevisionAction,
+  retryPublishSideEffectsAction,
 } from "@/modules/curation/actions/curation.actions";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
@@ -324,5 +325,51 @@ describe("Dado o publishDraftAction", () => {
       success: false,
       error: "O slug já está em uso por outro post",
     });
+  });
+});
+
+describe("Dado o retryPublishSideEffectsAction", () => {
+  async function seedApprovedDraft(slug: string): Promise<string> {
+    const repo = getDraftRepository();
+    const created = await repo.create({ ...draftInput, slug });
+    await repo.approve(created.id);
+    return created.id;
+  }
+
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await retryPublishSideEffectsAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
+  it("Deve retornar erro quando o post não existe", async () => {
+    sessionMock.mockResolvedValue(admin);
+    expect(await retryPublishSideEffectsAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Post não encontrado",
+    });
+  });
+
+  it("Deve re-executar os efeitos colaterais para um post já publicado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValue(true);
+    vi.stubEnv("SITE_URL", "https://blog.dev/");
+    const draftId = await seedApprovedDraft("retry-side-effects");
+    const publishResult = await publishDraftAction(draftId);
+    expect(publishResult).toEqual({ success: true });
+    vi.mocked(generateCoverImage).mockClear();
+    vi.mocked(crossPostToLinkedIn).mockClear();
+    const post = await getPostRepository().findBySlug("retry-side-effects");
+
+    const result = await retryPublishSideEffectsAction(
+      (post as { id: string }).id,
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(generateCoverImage).toHaveBeenCalledOnce();
+    expect(crossPostToLinkedIn).toHaveBeenCalledOnce();
+    vi.mocked(isLinkedInConfigured).mockReturnValue(false);
   });
 });

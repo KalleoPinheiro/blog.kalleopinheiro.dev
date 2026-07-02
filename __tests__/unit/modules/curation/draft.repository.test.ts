@@ -76,4 +76,18 @@ describe("Dado o InMemoryDraftRepository", () => {
   it("Deve retornar undefined ao transicionar id inexistente", async () => {
     expect(await repository.approve("missing")).toBeUndefined();
   });
+
+  it("Deve encontrar o rascunho pelo publishedPostId (Fase 5 retry lookup)", async () => {
+    const created = await repository.create(input);
+    await repository.approve(created.id);
+    await repository.publish(created.id, POST_ID);
+
+    const found = await repository.findByPublishedPostId(POST_ID);
+
+    expect(found?.id).toBe(created.id);
+  });
+
+  it("Deve retornar undefined quando nenhum rascunho publicou esse post", async () => {
+    expect(await repository.findByPublishedPostId(POST_ID)).toBeUndefined();
+  });
 });

@@ -100,6 +100,7 @@ export function toPost(content: PostContent, index: number): Post {
   return {
     ...content,
     id: deterministicUuid(content.slug),
+    linkedinCrossPostedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
