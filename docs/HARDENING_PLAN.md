@@ -22,10 +22,22 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - Fase 3 (B3+B4) — `discardRawItemAction` existe e valida `nextState` contra o status real (já estava feito antes desta branch).
   - Fase 4 (B5) — `formatPublishDate` usa `America/Sao_Paulo` (já estava feito antes desta branch).
   - Fase 5 (B6+B7) — `linkedinCrossPostedAt` (migration `0012_ambitious_zombie.sql`) guarda o cross-post por Post; botão "retry side-effects" no admin (`RetrySideEffectsAction` + `retryPublishSideEffectsAction`).
-- 🔄 **Tier 2 (Segurança)** — em andamento:
+- 🔄 **Tier 2 (Segurança)** — Fase 6 e 7 feitas; Fase 8 (CSP) propositalmente adiada:
   - Fase 6 (S2+S3) — `readJsonBody` agora aceita `maxBytes` (default 1MB), rejeita `Content-Length` acima do limite e também cobre um header ausente/forjado via cap no streaming (`too_large` → 413); novo `src/modules/shared/http/origin-check.ts` (`isSameOriginRequest`, fail-closed) aplicado nas 3 rotas cookie-only (`/api/curation/notifications/action`, `/api/push/subscribe`, `/api/push/unsubscribe`) → 403 em cross-site.
   - Fase 7 (S4+S5+S6) — `@faker-js/faker` removido de `dependencies` (e do repo inteiro): `post.mock.ts` reescrito com um PRNG determinístico local (mulberry32) + `deterministicUuid`, sem dependência externa — build confirmado sem `faker` nos chunks de `.next/server`. Verificado empiricamente (marcador de log em dev) que o Next 16 carrega o `proxy.ts` da **raiz**, não `src/proxy.ts`: a versão mais completa (guard `sec-fetch-dest`) foi promovida para a raiz e `src/proxy.ts` (morto) removido. `/api/healthcheck` sem Bearer agora responde só `{ status }`; com `Authorization: Bearer $ROUTINES_API_KEY` retorna o payload completo (uptime, timestamp, database).
-- ⏳ **Tier 3 (Performance)** — pendente.
+
+## Trabalho restante (próxima sessão)
+
+Nesta ordem (ver [Sequência](#sequência)):
+
+1. **Fase 9** — `perf/sql-filters-pagination` (P3+P2): `findMany(query)` com where/ilike/limit/offset no Drizzle (espelhado no in-memory) para `post.controller.ts` e as 3 listagens de `curation.controller.ts`; `findRelated(slug, limit)` para os posts relacionados.
+2. **Fase 10** — `perf/isr-public-pages` (P1): remover `force-dynamic`, `revalidate = 3600`, `generateStaticParams` vazio + `dynamicParams = true`; confirmar `pnpm build` sem `DATABASE_URL`.
+3. **Fase 8** — `sec/csp-report-only` (S1): só **depois** da Fase 10 — CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
+4. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
+5. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
+6. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+
+Todas as fases de Tier 1 e 2 (exceto a 8, adiada) estão completas nesta branch/PR. Retomar direto na Fase 9.
 
 ---
 
