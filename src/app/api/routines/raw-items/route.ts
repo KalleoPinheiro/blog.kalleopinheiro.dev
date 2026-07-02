@@ -2,6 +2,7 @@ import {
   ingestRawItem,
   listRawItems,
 } from "@/modules/curation/api/curation.controller";
+import { withCurationTransaction } from "@/modules/curation/data/curation.transaction";
 import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import { canonicalizeSourceUrl } from "@/modules/curation/domain/canonicalize-source-url";
 import {
@@ -52,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
       sourceUrl: canonicalUrlOrRaw(data.sourceUrl),
     }),
     handle: async (data) => {
-      const result = await ingestRawItem(getRawItemRepository(), data);
+      const result = await ingestRawItem(withCurationTransaction, data);
       if (!result.ok) {
         return {
           status: 400,

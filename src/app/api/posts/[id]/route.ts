@@ -10,6 +10,7 @@ import {
   updatePostSchema,
 } from "@/modules/posts/domain/post.schema";
 import {
+  jsonBodyError,
   jsonError,
   jsonOk,
   readJsonBody,
@@ -57,7 +58,7 @@ async function handleUpdate(
   }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
   const parsed = updatePostSchema.safeParse(body.value);
   if (!parsed.success) {

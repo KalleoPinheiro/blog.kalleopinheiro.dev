@@ -19,16 +19,20 @@ import { readSession } from "@/modules/auth/services/session";
 import {
   approveDraftAction,
   approveProposalAction,
+  discardRawItemAction,
   publishDraftAction,
   rejectProposalAction,
   requestDraftEditAction,
   requestProposalRevisionAction,
+  retryPublishSideEffectsAction,
 } from "@/modules/curation/actions/curation.actions";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
   CreateDraftInput,
   CreateProposalInput,
+  CreateRawItemInput,
 } from "@/modules/curation/domain/curation.types";
 import { generateCoverImage } from "@/modules/curation/services/cover-image.service";
 import {
@@ -102,6 +106,15 @@ describe("Dado o approveProposalAction", () => {
   });
 });
 
+const rawItemInput: CreateRawItemInput = {
+  sourceType: "rss",
+  sourceUrl: "https://example.com/discard-action",
+  title: "Item para descartar",
+  summary: null,
+  publishedAt: null,
+  tags: [],
+};
+
 describe("Dado o rejectProposalAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
     sessionMock.mockResolvedValue(null);
@@ -120,6 +133,28 @@ describe("Dado o rejectProposalAction", () => {
   it("Deve retornar conflito quando a proposta não está no estado esperado", async () => {
     sessionMock.mockResolvedValue(admin);
     expect((await rejectProposalAction(MISSING_ID)).success).toBe(false);
+  });
+});
+
+describe("Dado o discardRawItemAction", () => {
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await discardRawItemAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
+  it("Deve descartar quando admin e o item está 'new'", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const created = await getRawItemRepository().create(rawItemInput);
+    expect(await discardRawItemAction(created.id)).toEqual({ success: true });
+  });
+
+  it("Deve retornar conflito quando o item não está no estado esperado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const result = await discardRawItemAction(MISSING_ID);
+    expect(result.success).toBe(false);
   });
 });
 
@@ -290,5 +325,51 @@ describe("Dado o publishDraftAction", () => {
       success: false,
       error: "O slug já está em uso por outro post",
     });
+  });
+});
+
+describe("Dado o retryPublishSideEffectsAction", () => {
+  async function seedApprovedDraft(slug: string): Promise<string> {
+    const repo = getDraftRepository();
+    const created = await repo.create({ ...draftInput, slug });
+    await repo.approve(created.id);
+    return created.id;
+  }
+
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await retryPublishSideEffectsAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
+  it("Deve retornar erro quando o post não existe", async () => {
+    sessionMock.mockResolvedValue(admin);
+    expect(await retryPublishSideEffectsAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Post não encontrado",
+    });
+  });
+
+  it("Deve re-executar os efeitos colaterais para um post já publicado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(isLinkedInConfigured).mockReturnValue(true);
+    vi.stubEnv("SITE_URL", "https://blog.dev/");
+    const draftId = await seedApprovedDraft("retry-side-effects");
+    const publishResult = await publishDraftAction(draftId);
+    expect(publishResult).toEqual({ success: true });
+    vi.mocked(generateCoverImage).mockClear();
+    vi.mocked(crossPostToLinkedIn).mockClear();
+    const post = await getPostRepository().findBySlug("retry-side-effects");
+
+    const result = await retryPublishSideEffectsAction(
+      (post as { id: string }).id,
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(generateCoverImage).toHaveBeenCalledOnce();
+    expect(crossPostToLinkedIn).toHaveBeenCalledOnce();
+    vi.mocked(isLinkedInConfigured).mockReturnValue(false);
   });
 });

@@ -18,10 +18,17 @@ const adminClaims = {
   role: "admin" as const,
 };
 
-function jsonRequest(body: unknown): Request {
+function jsonRequest(
+  body: unknown,
+  headers: Record<string, string> = {},
+): Request {
   return new Request("http://localhost/api/curation/notifications/action", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "sec-fetch-site": "same-origin",
+      ...headers,
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -152,5 +159,21 @@ describe("Dado o POST /api/curation/notifications/action", () => {
 
     // Assert
     expect(response.status).toBe(400);
+  });
+
+  it("Deve responder 403 quando a requisição não é same-origin (S3)", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(adminClaims);
+
+    // Act
+    const response = await POST(
+      jsonRequest(
+        { kind: "proposal", id: adminClaims.sub, action: "approve" },
+        { "sec-fetch-site": "cross-site" },
+      ),
+    );
+
+    // Assert
+    expect(response.status).toBe(403);
   });
 });

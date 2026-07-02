@@ -12,7 +12,7 @@ import type { InMemoryDatabase } from "./in-memory-database";
 import { type PostInsert, posts as postsTable } from "./schema/posts";
 import { users as usersTable } from "./schema/users";
 
-const FAKER_EXTRAS = 6;
+const GENERATED_EXTRAS = 6;
 
 function buildAdminUser(): User {
   const email = process.env.AUTH_ADMIN_EMAIL ?? "admin@blog.dev";
@@ -32,13 +32,13 @@ export interface SeedData {
 }
 
 /**
- * Builds the seed data once (curated posts promoted to entities, a few faker
+ * Builds the seed data once (curated posts promoted to entities, a few generated
  * posts for volume, and the admin user). Stable ids via `deterministicUuid`
  * keep reseeds idempotent across backends and reruns.
  */
 export function buildSeedData(): SeedData {
   const curated = CURATED_POSTS.map(toPost);
-  const extras = seedPosts(FAKER_EXTRAS).map((post) => ({
+  const extras = seedPosts(GENERATED_EXTRAS).map((post) => ({
     ...post,
     featured: false,
   }));

@@ -33,6 +33,7 @@ const row: PostRow = {
   featured: true,
   coverImageUrl: null,
   tags: ["React", "Next.js"],
+  linkedinCrossPostedAt: null,
   createdAt: new Date("2026-05-12T10:00:00.000Z"),
   updatedAt: new Date("2026-05-12T11:00:00.000Z"),
 };
@@ -131,6 +132,7 @@ describe("Dado o toPostEntity", () => {
       featured: row.featured,
       coverImageUrl: null,
       tags: row.tags,
+      linkedinCrossPostedAt: null,
       createdAt: "2026-05-12T10:00:00.000Z",
       updatedAt: "2026-05-12T11:00:00.000Z",
     });
@@ -243,6 +245,30 @@ describe("Dado o PostgresPostRepository", () => {
   it("Deve retornar false ao remover id inexistente", async () => {
     const { db } = spyDb([]);
     expect(await new PostgresPostRepository(db).remove("missing")).toBe(false);
+  });
+
+  it("Deve marcar linkedinCrossPostedAt renovando updatedAt", async () => {
+    // Arrange
+    const { db, calls } = spyDb([row]);
+
+    // Act
+    const marked = await new PostgresPostRepository(db).markLinkedInCrossPosted(
+      row.id,
+    );
+
+    // Assert
+    expect(calls.updateTable).toBe(posts);
+    expect(eq).toHaveBeenCalledWith(posts.id, row.id);
+    expect(calls.setValue?.linkedinCrossPostedAt).toBeInstanceOf(Date);
+    expect(calls.setValue?.updatedAt).toBeInstanceOf(Date);
+    expect(marked?.id).toBe(row.id);
+  });
+
+  it("Deve retornar undefined ao marcar linkedinCrossPostedAt de id inexistente", async () => {
+    const { db } = spyDb([]);
+    expect(
+      await new PostgresPostRepository(db).markLinkedInCrossPosted("missing"),
+    ).toBeUndefined();
   });
 });
 

@@ -1,18 +1,16 @@
 import { publishDraft } from "@/modules/curation/api/curation.controller";
 import { withPublishTransaction } from "@/modules/curation/data/publish.transaction";
 import { publishDraftInputSchema } from "@/modules/curation/domain/publish-draft.schema";
-import {
-  type DraftPublishedSummary,
-  notifyDraftPublished,
-} from "@/modules/notifications/services/notify";
+import { runPublishSideEffects } from "@/modules/curation/services/publish-side-effects";
 import { runRoutinePost } from "@/modules/routines/api/routine-post";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Publish-draft routine endpoint (spec §2.5). Atomically creates the Post and
- * transitions the Draft (`approved → published`, G2), then best-effort notifies
- * for cover-image generation and LinkedIn (G6-style fire-and-forget).
+ * transitions the Draft (`approved → published`, G2), then runs the same
+ * best-effort side effects (cover-image, LinkedIn, notification) as the admin
+ * publish action (Fase 1) so both paths stay in sync.
  */
 export async function POST(request: Request): Promise<Response> {
   return runRoutinePost(request, {
@@ -29,12 +27,7 @@ export async function POST(request: Request): Promise<Response> {
               : "Draft is not in approved state";
         return { status: 409, body: { success: false, error: { message } } };
       }
-      // Best-effort post-publish notifications (cover-image + LinkedIn stubs).
-      void safeNotifyPublished({
-        postId: result.post.id,
-        title: result.post.title,
-        slug: result.post.slug,
-      });
+      await runPublishSideEffects({ post: result.post, draft: result.draft });
       return {
         status: 201,
         body: {
@@ -44,14 +37,4 @@ export async function POST(request: Request): Promise<Response> {
       };
     },
   });
-}
-
-async function safeNotifyPublished(
-  summary: DraftPublishedSummary,
-): Promise<void> {
-  try {
-    await notifyDraftPublished(summary);
-  } catch {
-    // best-effort: a notification failure must never fail the publish
-  }
 }

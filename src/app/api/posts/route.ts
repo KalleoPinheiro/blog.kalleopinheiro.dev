@@ -7,6 +7,7 @@ import {
   listPostsQuerySchema,
 } from "@/modules/posts/domain/post.schema";
 import {
+  jsonBodyError,
   jsonError,
   jsonOk,
   readJsonBody,
@@ -32,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
   const parsed = createPostSchema.safeParse(body.value);
   if (!parsed.success) {

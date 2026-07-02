@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveDraft,
   approveProposal,
+  discardRawItem,
+  formatPublishDate,
   getDraft,
   getProposal,
   ingestRawItem,
@@ -234,14 +236,25 @@ const rawItemInput: CreateRawItemInput = {
 
 describe("Dado o ingestRawItem", () => {
   let repository: InMemoryRawItemRepository;
+  let rawStore: Map<string, RawItem>;
+  let runTransaction: <T>(
+    work: (tx: CurationTransaction) => Promise<T>,
+  ) => Promise<T>;
 
   beforeEach(() => {
-    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+    rawStore = new Map<string, RawItem>();
+    repository = new InMemoryRawItemRepository(rawStore);
+    const tx: CurationTransaction = {
+      rawItems: repository,
+      proposals: new InMemoryProposalRepository(new Map<string, Proposal>()),
+      drafts: new InMemoryDraftRepository(new Map<string, Draft>()),
+    };
+    runTransaction = (work) => work(tx);
   });
 
   it("Deve canonicalizar o sourceUrl, criar e auto-enfileirar o item", async () => {
     // Act
-    const result = await ingestRawItem(repository, rawItemInput);
+    const result = await ingestRawItem(runTransaction, rawItemInput);
 
     // Assert: created and transitioned new → queued so Ideate can consume it
     expect(result).toEqual({
@@ -259,10 +272,10 @@ describe("Dado o ingestRawItem", () => {
 
   it("Deve deduplicar (created undefined) quando o sourceUrl canônico já existe", async () => {
     // Arrange
-    await ingestRawItem(repository, rawItemInput);
+    await ingestRawItem(runTransaction, rawItemInput);
 
     // Act: mesma URL após canonicalização (variação equivalente)
-    const result = await ingestRawItem(repository, {
+    const result = await ingestRawItem(runTransaction, {
       ...rawItemInput,
       sourceUrl: "https://example.com/a",
     });
@@ -273,13 +286,28 @@ describe("Dado o ingestRawItem", () => {
 
   it("Deve retornar invalid_url quando o esquema não é http/https", async () => {
     // Act
-    const result = await ingestRawItem(repository, {
+    const result = await ingestRawItem(runTransaction, {
       ...rawItemInput,
       sourceUrl: "ftp://example.com/x",
     });
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "invalid_url" });
+  });
+
+  it("Deve propagar (não engolir) uma falha no queue, para o runner poder rollback ambos os writes", async () => {
+    // Arrange: `queue` throws mid-transaction. `ingestRawItem` must let this
+    // propagate to `runTransaction` uncaught — that's what lets the real
+    // Postgres runner roll back the `ingest` write too, so the item never
+    // commits stuck in `new` (spec B2).
+    vi.spyOn(repository, "queue").mockRejectedValueOnce(
+      new Error("boom mid-transaction"),
+    );
+
+    // Act & Assert
+    await expect(ingestRawItem(runTransaction, rawItemInput)).rejects.toThrow(
+      "boom mid-transaction",
+    );
   });
 });
 
@@ -320,6 +348,55 @@ describe("Dado o listRawItems", () => {
     const queued = await listRawItems(repository, "queued");
     expect(queued).toHaveLength(1);
     expect(queued[0].status).toBe("queued");
+  });
+});
+
+describe("Dado o discardRawItem", () => {
+  let repository: InMemoryRawItemRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+  });
+
+  const seedInput = {
+    sourceType: "rss" as const,
+    sourceUrl: "https://example.com/discard",
+    title: "Descartável",
+    summary: null,
+    publishedAt: null,
+    tags: [],
+  };
+
+  it("Deve descartar retornando ok quando o item está 'new'", async () => {
+    const created = await repository.create(seedInput);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({
+      ok: true,
+      entity: expect.objectContaining({ status: "discarded" }),
+    });
+  });
+
+  it("Deve descartar retornando ok quando o item está 'queued'", async () => {
+    const created = await repository.create(seedInput);
+    await repository.queue(created.id);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({
+      ok: true,
+      entity: expect.objectContaining({ status: "discarded" }),
+    });
+  });
+
+  it("Deve retornar conflito quando o item já foi descartado", async () => {
+    const created = await repository.create(seedInput);
+    await repository.discard(created.id);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });
 
@@ -704,5 +781,29 @@ describe("Dado o publishDraft (§2.5 G7)", () => {
     await expect(
       publishDraft((work) => work(failingTx), draftId),
     ).rejects.toThrow("db down");
+  });
+});
+
+describe("Dado formatPublishDate", () => {
+  it("Deve formatar publicação de madrugada UTC como o dia anterior no fuso de São Paulo", () => {
+    // Arrange
+    const utcDate = new Date("2026-07-02T02:30:00Z");
+
+    // Act
+    const result = formatPublishDate(utcDate);
+
+    // Assert
+    expect(result).toBe("01 Jul 2026");
+  });
+
+  it("Deve manter o formato original quando não há troca de dia", () => {
+    // Arrange
+    const utcDate = new Date("2026-07-01T15:00:00Z");
+
+    // Act
+    const result = formatPublishDate(utcDate);
+
+    // Assert
+    expect(result).toBe("01 Jul 2026");
   });
 });

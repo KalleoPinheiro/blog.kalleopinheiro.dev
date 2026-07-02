@@ -124,6 +124,30 @@ describe("Dado o InMemoryPostRepository", () => {
     // Act & Assert
     expect(await seeded.findAll()).toHaveLength(2);
   });
+
+  it("Deve criar um post com linkedinCrossPostedAt nulo", async () => {
+    // Act
+    const created = await repository.create(createInput);
+
+    // Assert
+    expect(created.linkedinCrossPostedAt).toBeNull();
+  });
+
+  it("Deve marcar linkedinCrossPostedAt (Fase 5, B6)", async () => {
+    // Arrange
+    const created = await repository.create(createInput);
+
+    // Act
+    const marked = await repository.markLinkedInCrossPosted(created.id);
+
+    // Assert
+    expect(marked?.linkedinCrossPostedAt).not.toBeNull();
+  });
+
+  it("Deve retornar undefined ao marcar linkedinCrossPostedAt de um id inexistente", async () => {
+    // Act & Assert
+    expect(await repository.markLinkedInCrossPosted("missing")).toBeUndefined();
+  });
 });
 
 describe("Dado o getPostRepository", () => {

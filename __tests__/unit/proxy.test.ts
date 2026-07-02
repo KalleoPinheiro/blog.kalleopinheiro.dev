@@ -7,7 +7,7 @@ vi.mock("@/modules/auth/services/jwt", () => ({
 
 import { SESSION_COOKIE_NAME } from "@/modules/auth/services/constants";
 import { verifySession } from "@/modules/auth/services/jwt";
-import { proxy } from "@/proxy";
+import { proxy } from "../../proxy";
 
 const verifyMock = vi.mocked(verifySession);
 

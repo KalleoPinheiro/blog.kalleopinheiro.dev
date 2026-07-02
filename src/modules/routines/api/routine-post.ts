@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 import { requireBearerToken } from "@/modules/auth/services/routine-auth";
 import {
+  jsonBodyError,
   jsonError,
   readJsonBody,
   zodErrorResponse,
@@ -49,7 +50,7 @@ export async function runRoutinePost<T>(
 
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
 
   const parsed = config.schema.safeParse(body.value);

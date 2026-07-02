@@ -1,3 +1,4 @@
+import type { PostRepository } from "@/modules/posts/data/post.repository";
 import type { Post } from "@/modules/posts/domain/post.types";
 
 /** The article share posted to LinkedIn. */
@@ -41,19 +42,24 @@ export interface CrossPostDeps {
   /** Canonical public URL of the published post. */
   readonly postUrl: string;
   readonly share: LinkedInPoster;
+  readonly posts: PostRepository;
   readonly logger?: LinkedInLogger;
   /** Aborts the in-flight request when the publish deadline fires. */
   readonly signal?: AbortSignal;
 }
 
 /**
- * Best-effort, post-commit LinkedIn cross-post (spec §2.5, Phase 6). Fires once
- * per successful publish — a re-publish is rejected upstream (409) and never
- * re-triggers it, so there is one LinkedIn post per Post. Never throws: a share
- * failure must not revert the committed publication, only skip the cross-post.
+ * Best-effort, post-commit LinkedIn cross-post (spec §2.5 / B6, Phase 6).
+ * Keyed by the Post (`linkedinCrossPostedAt`): a no-op when already
+ * cross-posted, so a retry never reposts — mirrors the cover-image guard. On
+ * success it records the timestamp. Never throws: a share failure must not
+ * revert the committed publication, only skip the cross-post.
  */
 export async function crossPostToLinkedIn(deps: CrossPostDeps): Promise<void> {
   const logger = deps.logger ?? console;
+  if (deps.post.linkedinCrossPostedAt) {
+    return;
+  }
   try {
     await deps.share(
       {
@@ -63,6 +69,7 @@ export async function crossPostToLinkedIn(deps: CrossPostDeps): Promise<void> {
       },
       deps.signal,
     );
+    await deps.posts.markLinkedInCrossPosted(deps.post.id);
   } catch (error) {
     // Best-effort (spec §2.5): never revert a committed publication.
     logger.error(

@@ -48,15 +48,20 @@ export type IngestResult =
 /**
  * Canonicalizes the source URL (spec §1.1), ingests the item with dedup, and
  * auto-queues it for ideation. Canonicalization is the URL validation boundary:
- * a throw becomes `invalid_url` rather than a 500.
+ * a throw becomes `invalid_url` rather than a 500 (checked before opening the
+ * transaction, so an invalid URL never starts one).
  *
  * Auto-queue (gaps-and-roadmap Phase A): the Ingest routine is the triage actor,
  * so a freshly discovered item transitions `new → queued` immediately —
  * otherwise it would sit in `new` and Ideate, which reads `queued`, would never
  * pick it up. Trend-based selection is applied later, at ideation.
+ *
+ * The create + queue pair runs inside one transaction (spec B2): without it, a
+ * crash between the two writes leaves the item stuck in `new` forever — no
+ * other path performs `new → queued`, so it would never be picked up by Ideate.
  */
 export async function ingestRawItem(
-  repository: RawItemRepository,
+  runTransaction: CurationTransactionRunner,
   input: CreateRawItemInput,
 ): Promise<IngestResult> {
   let sourceUrl: string;
@@ -65,18 +70,20 @@ export async function ingestRawItem(
   } catch {
     return { ok: false, reason: "invalid_url" };
   }
-  const created = await repository.ingest({ ...input, sourceUrl });
-  if (!created) {
-    // Dedup no-op: a known canonical sourceUrl was re-ingested.
-    return { ok: true, created: undefined };
-  }
-  const queued = await repository.queue(created.id);
-  // `queue` is a compare-and-set on `new → queued`; it only returns undefined if
-  // the row is no longer `new`. We just created it as `new`, so this is
-  // effectively unreachable — the fallback is a defensive guard that returns the
-  // freshly-created (still `new`) item rather than throwing, so ingestion never
-  // fails on this edge.
-  return { ok: true, created: queued ?? created };
+  return runTransaction(async (tx) => {
+    const created = await tx.rawItems.ingest({ ...input, sourceUrl });
+    if (!created) {
+      // Dedup no-op: a known canonical sourceUrl was re-ingested.
+      return { ok: true, created: undefined };
+    }
+    const queued = await tx.rawItems.queue(created.id);
+    // `queue` is a compare-and-set on `new → queued`; it only returns undefined if
+    // the row is no longer `new`. We just created it as `new`, so this is
+    // effectively unreachable — the fallback is a defensive guard that returns the
+    // freshly-created (still `new`) item rather than throwing, so ingestion never
+    // fails on this edge.
+    return { ok: true, created: queued ?? created };
+  });
 }
 
 /** Lists raw items, optionally narrowed to a single status (e.g. the queue). */
@@ -87,6 +94,14 @@ export async function listRawItems(
   return status === undefined
     ? repository.findAll()
     : repository.findByStatus(status);
+}
+
+/** Discards a RawItem (`new|queued → discarded`, spec §2.1). */
+export async function discardRawItem(
+  repository: RawItemRepository,
+  id: string,
+): Promise<TransitionResult<RawItem>> {
+  return toTransitionResult(await repository.discard(id));
 }
 
 /**
@@ -314,10 +329,20 @@ const PT_MONTHS = [
   "Dez",
 ] as const;
 
-function formatPublishDate(): string {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${day} ${PT_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+export function formatPublishDate(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "numeric",
+    year: "numeric",
+  }).formatToParts(now);
+
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "1";
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const monthIndex = Number(month) - 1;
+
+  return `${day} ${PT_MONTHS[monthIndex]} ${year}`;
 }
 
 function estimateReadMin(content: string): number {

@@ -20,6 +20,12 @@ export interface PostRepository {
   create(input: CreatePostInput): Promise<Post>;
   update(id: string, patch: UpdatePostInput): Promise<Post | undefined>;
   remove(id: string): Promise<boolean>;
+  /**
+   * Marks the Post as cross-posted to LinkedIn (Fase 5, B6) — keyed by Post,
+   * so a retry never reposts. Not part of `UpdatePostInput`: it is
+   * server-managed, never author-editable.
+   */
+  markLinkedInCrossPosted(id: string): Promise<Post | undefined>;
 }
 
 /** In-memory adapter backed by a Map (one of the database "tables"). */
@@ -43,6 +49,7 @@ export class InMemoryPostRepository implements PostRepository {
     const post: Post = {
       ...input,
       id: crypto.randomUUID(),
+      linkedinCrossPostedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -67,6 +74,20 @@ export class InMemoryPostRepository implements PostRepository {
   async remove(id: string): Promise<boolean> {
     return this.store.delete(id);
   }
+
+  async markLinkedInCrossPosted(id: string): Promise<Post | undefined> {
+    const existing = this.store.get(id);
+    if (!existing) {
+      return undefined;
+    }
+    const updated: Post = {
+      ...existing,
+      linkedinCrossPostedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.store.set(id, updated);
+    return updated;
+  }
 }
 
 /** Maps a persisted Postgres row to the `Post` domain entity (timestamps → ISO). */
@@ -83,6 +104,7 @@ export function toPostEntity(row: PostRow): Post {
     featured: row.featured,
     coverImageUrl: row.coverImageUrl,
     tags: row.tags,
+    linkedinCrossPostedAt: row.linkedinCrossPostedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -127,6 +149,15 @@ export class PostgresPostRepository implements PostRepository {
       .where(eq(posts.id, id))
       .returning({ id: posts.id });
     return rows.length > 0;
+  }
+
+  async markLinkedInCrossPosted(id: string): Promise<Post | undefined> {
+    const rows = await this.db
+      .update(posts)
+      .set({ linkedinCrossPostedAt: new Date(), updatedAt: new Date() })
+      .where(eq(posts.id, id))
+      .returning();
+    return rows[0] ? toPostEntity(rows[0]) : undefined;
   }
 }
 

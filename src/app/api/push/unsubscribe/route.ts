@@ -2,11 +2,13 @@ import { requireApiSession } from "@/modules/auth/services/session";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
 import { unsubscribePushSchema } from "@/modules/curation/domain/push-subscription.schema";
 import {
+  jsonBodyError,
   jsonError,
   jsonOk,
   readJsonBody,
   zodErrorResponse,
 } from "@/modules/shared/http/http";
+import { isSameOriginRequest } from "@/modules/shared/http/origin-check";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +22,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!session) {
     return jsonError("Unauthorized", 401);
   }
+  if (!isSameOriginRequest(request)) {
+    return jsonError("Cross-site request rejected", 403);
+  }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
   const parsed = unsubscribePushSchema.safeParse(body.value);
   if (!parsed.success) {

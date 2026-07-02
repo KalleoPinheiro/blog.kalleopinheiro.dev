@@ -2,25 +2,74 @@ import Link from "next/link";
 import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
 import { DraftReviewActions } from "@/components/admin/DraftReviewActions";
 import { ProposalReviewActions } from "@/components/admin/ProposalReviewActions";
+import { RawItemReviewActions } from "@/components/admin/RawItemReviewActions";
+import { RetrySideEffectsAction } from "@/components/admin/RetrySideEffectsAction";
 import {
   listDrafts,
   listProposals,
+  listRawItems,
 } from "@/modules/curation/api/curation.controller";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
+  Draft,
   DraftStatus,
   ProposalStatus,
 } from "@/modules/curation/domain/curation.types";
+import { isLinkedInConfigured } from "@/modules/curation/services/linkedin.service";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
+import type { Post } from "@/modules/posts/domain/post.types";
 
 // Curation data is database-backed and mutable; render per request.
 export const dynamic = "force-dynamic";
 
+/** A published Post whose draft still has a side effect pending (Fase 5, B6/B7). */
+interface PendingSideEffectPost {
+  readonly post: Post;
+  readonly missingCoverImage: boolean;
+  readonly missingLinkedIn: boolean;
+}
+
+/**
+ * Published drafts whose Post is still missing an expected side effect: a
+ * cover image the draft's prompt should have produced, or a LinkedIn
+ * cross-post when LinkedIn is configured. Keyed guards (`coverImageUrl`,
+ * `linkedinCrossPostedAt`) make the retry action idempotent.
+ */
+function findPendingSideEffectPosts(
+  drafts: readonly Draft[],
+  posts: readonly Post[],
+): PendingSideEffectPost[] {
+  const linkedInConfigured = isLinkedInConfigured();
+  const postsById = new Map(posts.map((post) => [post.id, post]));
+  const pending: PendingSideEffectPost[] = [];
+  for (const draft of drafts) {
+    if (draft.status !== "published" || !draft.publishedPostId) {
+      continue;
+    }
+    const post = postsById.get(draft.publishedPostId);
+    if (!post) {
+      continue;
+    }
+    const missingCoverImage = Boolean(
+      draft.coverImagePrompt && !post.coverImageUrl,
+    );
+    const missingLinkedIn = linkedInConfigured && !post.linkedinCrossPostedAt;
+    if (missingCoverImage || missingLinkedIn) {
+      pending.push({ post, missingCoverImage, missingLinkedIn });
+    }
+  }
+  return pending;
+}
+
 export default async function CurationQueuePage() {
   // One findAll per entity; the sections below are derived in memory.
-  const [proposals, drafts] = await Promise.all([
+  const [proposals, drafts, rawItems, posts] = await Promise.all([
     listProposals(getProposalRepository()),
     listDrafts(getDraftRepository()),
+    listRawItems(getRawItemRepository()),
+    getPostRepository().findAll(),
   ]);
 
   const pendingProposals = proposals.filter((p) => p.status === "pending");
@@ -29,6 +78,12 @@ export default async function CurationQueuePage() {
   );
   const pendingDrafts = drafts.filter((d) => d.status === "pending");
   const editDrafts = drafts.filter((d) => d.status === "edit_requested");
+  // Discardable RawItems (spec §2.1): still `new` or `queued`, not yet
+  // consumed by ideation.
+  const discardableRawItems = rawItems.filter(
+    (item) => item.status === "new" || item.status === "queued",
+  );
+  const pendingSideEffectPosts = findPendingSideEffectPosts(drafts, posts);
 
   return (
     <section className="flex flex-col gap-10">
@@ -44,6 +99,46 @@ export default async function CurationQueuePage() {
           aguardando revisão
         </p>
       </div>
+
+      <Section
+        title="Itens brutos"
+        empty="Nenhum item bruto aguardando triagem."
+      >
+        {discardableRawItems.map((item) => (
+          <li
+            key={item.id}
+            className="rounded-lg gradient-border p-5 flex flex-col gap-3"
+            style={{ background: "var(--surface)" }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p
+                  className="font-display font-medium text-[16px]"
+                  style={{ color: "var(--text)" }}
+                >
+                  {item.title}
+                </p>
+                <p
+                  className="text-[13px] mt-1 font-mono"
+                  style={{ color: "var(--text-2)" }}
+                >
+                  {item.sourceUrl}
+                </p>
+              </div>
+              <span
+                className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider"
+                style={{
+                  color: "var(--text-2)",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                {item.status}
+              </span>
+            </div>
+            <RawItemReviewActions id={item.id} />
+          </li>
+        ))}
+      </Section>
 
       <Section title="Propostas pendentes" empty="Nenhuma proposta pendente.">
         {pendingProposals.map((proposal) => (
@@ -100,6 +195,43 @@ export default async function CurationQueuePage() {
               notes={draft.editNotes}
             />
           ))}
+        </Section>
+      ) : null}
+
+      {pendingSideEffectPosts.length > 0 ? (
+        <Section title="Publicados com efeitos pendentes" empty="">
+          {pendingSideEffectPosts.map(
+            ({ post, missingCoverImage, missingLinkedIn }) => (
+              <li
+                key={post.id}
+                className="rounded-lg gradient-border p-5 flex flex-col gap-3"
+                style={{ background: "var(--surface)" }}
+              >
+                <div>
+                  <p
+                    className="font-display font-medium text-[16px]"
+                    style={{ color: "var(--text)" }}
+                  >
+                    {post.title}
+                  </p>
+                  <p
+                    className="text-[13px] mt-1"
+                    style={{ color: "var(--text-3)" }}
+                  >
+                    {[
+                      missingCoverImage ? "imagem de capa pendente" : null,
+                      missingLinkedIn
+                        ? "cross-post do LinkedIn pendente"
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <RetrySideEffectsAction postId={post.id} />
+              </li>
+            ),
+          )}
         </Section>
       ) : null}
     </section>

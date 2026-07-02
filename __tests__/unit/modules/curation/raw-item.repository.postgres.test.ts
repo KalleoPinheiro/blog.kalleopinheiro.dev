@@ -53,12 +53,16 @@ interface Calls {
   setValue?: Record<string, unknown>;
 }
 
-function spyDb(rows: RawItemRow[]): {
+function spyDb(
+  rows: RawItemRow[],
+  options: { selectRows?: RawItemRow[] } = {},
+): {
   db: Database;
   calls: Calls;
   onConflictDoNothing: ReturnType<typeof vi.fn>;
 } {
   const calls: Calls = {};
+  const selectRows = options.selectRows ?? rows;
   // Spy so the ingest tests can assert the UPSERT branch was actually taken.
   const onConflictDoNothing = vi.fn((target?: unknown) => {
     calls.onConflictTarget = target;
@@ -68,10 +72,10 @@ function spyDb(rows: RawItemRow[]): {
     select: () => ({
       from: (table: unknown) => {
         calls.fromTable = table;
-        const result = Promise.resolve(rows) as Promise<RawItemRow[]> & {
+        const result = Promise.resolve(selectRows) as Promise<RawItemRow[]> & {
           where: () => Promise<RawItemRow[]>;
         };
-        result.where = () => Promise.resolve(rows);
+        result.where = () => Promise.resolve(selectRows);
         return result;
       },
     }),
@@ -183,11 +187,41 @@ describe("Dado o PostgresRawItemRepository", () => {
     expect(result?.status).toBe("queued");
   });
 
-  it("Deve fazer CAS de discard a partir de new|queued", async () => {
-    const { db, calls } = spyDb([{ ...row, status: "discarded" }]);
-    await new PostgresRawItemRepository(db).discard(row.id);
+  it("Deve fazer CAS de discard a partir de new (lendo o status real antes de aplicar)", async () => {
+    const { db, calls } = spyDb([{ ...row, status: "discarded" }], {
+      selectRows: [{ ...row, status: "new" }],
+    });
+    const result = await new PostgresRawItemRepository(db).discard(row.id);
     expect(calls.setValue?.status).toBe("discarded");
-    expect(inArray).toHaveBeenCalledWith(rawItems.status, ["new", "queued"]);
+    expect(inArray).toHaveBeenCalledWith(rawItems.status, ["new"]);
+    expect(result?.status).toBe("discarded");
+  });
+
+  it("Deve fazer CAS de discard a partir de queued (lendo o status real antes de aplicar)", async () => {
+    const { db, calls } = spyDb([{ ...row, status: "discarded" }], {
+      selectRows: [{ ...row, status: "queued" }],
+    });
+    const result = await new PostgresRawItemRepository(db).discard(row.id);
+    expect(calls.setValue?.status).toBe("discarded");
+    expect(inArray).toHaveBeenCalledWith(rawItems.status, ["queued"]);
+    expect(result?.status).toBe("discarded");
+  });
+
+  it("Deve retornar undefined ao descartar um item inexistente", async () => {
+    const { db } = spyDb([], { selectRows: [] });
+    expect(
+      await new PostgresRawItemRepository(db).discard(row.id),
+    ).toBeUndefined();
+  });
+
+  it("Deve retornar undefined ao descartar a partir de um estado ilegal (ideated)", async () => {
+    const { db, calls } = spyDb([row], {
+      selectRows: [{ ...row, status: "ideated" }],
+    });
+    const result = await new PostgresRawItemRepository(db).discard(row.id);
+    expect(result).toBeUndefined();
+    // No UPDATE was attempted: the illegal-state check short-circuits before it.
+    expect(calls.updateTable).toBeUndefined();
   });
 
   it("Deve retornar undefined quando o CAS não casa (0 linhas)", async () => {

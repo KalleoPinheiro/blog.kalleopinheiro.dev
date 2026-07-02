@@ -20,9 +20,13 @@ const adminClaims = {
 
 const ENDPOINT = "https://push.example.com/abc";
 
-function jsonRequest(body: unknown): Request {
+function jsonRequest(
+  body: unknown,
+  headers: Record<string, string> = {},
+): Request {
   return new Request("http://localhost/api/push/unsubscribe", {
     method: "POST",
+    headers: { "sec-fetch-site": "same-origin", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -96,5 +100,13 @@ describe("Dado o POST /api/push/unsubscribe", () => {
   it("Deve responder 400 quando o corpo é JSON malformado", async () => {
     sessionMock.mockResolvedValue(adminClaims);
     expect((await POST(jsonRequest("{not json"))).status).toBe(400);
+  });
+
+  it("Deve responder 403 quando a requisição não é same-origin (S3)", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const response = await POST(
+      jsonRequest({ endpoint: ENDPOINT }, { "sec-fetch-site": "cross-site" }),
+    );
+    expect(response.status).toBe(403);
   });
 });
