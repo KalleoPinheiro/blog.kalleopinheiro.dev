@@ -10,13 +10,13 @@ import {
   listRawItems,
 } from "@/modules/curation/api/curation.controller";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
   Draft,
   DraftStatus,
   ProposalStatus,
 } from "@/modules/curation/domain/curation.types";
-import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
-import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import { isLinkedInConfigured } from "@/modules/curation/services/linkedin.service";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 import type { Post } from "@/modules/posts/domain/post.types";
@@ -220,7 +220,9 @@ export default async function CurationQueuePage() {
                   >
                     {[
                       missingCoverImage ? "cover image pendente" : null,
-                      missingLinkedIn ? "cross-post do LinkedIn pendente" : null,
+                      missingLinkedIn
+                        ? "cross-post do LinkedIn pendente"
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

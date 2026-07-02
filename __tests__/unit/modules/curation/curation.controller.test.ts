@@ -305,9 +305,9 @@ describe("Dado o ingestRawItem", () => {
     );
 
     // Act & Assert
-    await expect(
-      ingestRawItem(runTransaction, rawItemInput),
-    ).rejects.toThrow("boom mid-transaction");
+    await expect(ingestRawItem(runTransaction, rawItemInput)).rejects.toThrow(
+      "boom mid-transaction",
+    );
   });
 });
 

@@ -209,7 +209,9 @@ describe("Dado o PostgresRawItemRepository", () => {
 
   it("Deve retornar undefined ao descartar um item inexistente", async () => {
     const { db } = spyDb([], { selectRows: [] });
-    expect(await new PostgresRawItemRepository(db).discard(row.id)).toBeUndefined();
+    expect(
+      await new PostgresRawItemRepository(db).discard(row.id),
+    ).toBeUndefined();
   });
 
   it("Deve retornar undefined ao descartar a partir de um estado ilegal (ideated)", async () => {

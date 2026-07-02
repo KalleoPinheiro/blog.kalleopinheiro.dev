@@ -5,8 +5,8 @@ import {
   isLinkedInConfigured,
   type LinkedInPoster,
 } from "@/modules/curation/services/linkedin.service";
-import type { PostRepository } from "@/modules/posts/data/post.repository";
 import { createMockPost } from "@/modules/posts/data/post.mock";
+import type { PostRepository } from "@/modules/posts/data/post.repository";
 
 const silentLogger = { error: vi.fn() };
 

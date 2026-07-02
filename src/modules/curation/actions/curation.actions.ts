@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { readSession } from "@/modules/auth/services/session";
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 import {
   approveDraft,
   approveProposal,
@@ -13,7 +14,6 @@ import {
   requestProposalRevision,
   type TransitionResult,
 } from "../api/curation.controller";
-import { getPostRepository } from "@/modules/posts/data/post.repository";
 import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
 import { withPublishTransaction } from "../data/publish.transaction";

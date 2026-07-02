@@ -146,9 +146,7 @@ describe("Dado o InMemoryPostRepository", () => {
 
   it("Deve retornar undefined ao marcar linkedinCrossPostedAt de um id inexistente", async () => {
     // Act & Assert
-    expect(
-      await repository.markLinkedInCrossPosted("missing"),
-    ).toBeUndefined();
+    expect(await repository.markLinkedInCrossPosted("missing")).toBeUndefined();
   });
 });
 

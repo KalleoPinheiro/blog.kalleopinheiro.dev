@@ -77,7 +77,10 @@ describe("Dado o runPublishSideEffects", () => {
     await runPublishSideEffects({ post, draft });
 
     expect(generateCoverImage).toHaveBeenCalledWith(
-      expect.objectContaining({ post, coverImagePrompt: draft.coverImagePrompt }),
+      expect.objectContaining({
+        post,
+        coverImagePrompt: draft.coverImagePrompt,
+      }),
     );
     expect(crossPostToLinkedIn).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -99,7 +102,9 @@ describe("Dado o runPublishSideEffects", () => {
     vi.mocked(crossPostToLinkedIn).mockRejectedValueOnce(new Error("boom"));
     vi.mocked(notifyDraftPublished).mockRejectedValueOnce(new Error("boom"));
 
-    await expect(runPublishSideEffects({ post, draft })).resolves.toBeUndefined();
+    await expect(
+      runPublishSideEffects({ post, draft }),
+    ).resolves.toBeUndefined();
   });
 
   it("Deve pular o cross-post quando SITE_URL não está definido", async () => {

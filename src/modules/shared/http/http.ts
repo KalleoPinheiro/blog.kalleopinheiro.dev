@@ -96,7 +96,10 @@ export async function readJsonBody(
 }
 
 /** Joins streamed body chunks into a single buffer for decoding. */
-function concatChunks(chunks: readonly Uint8Array[], total: number): Uint8Array {
+function concatChunks(
+  chunks: readonly Uint8Array[],
+  total: number,
+): Uint8Array {
   const merged = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {

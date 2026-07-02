@@ -39,7 +39,11 @@ export async function runPublishSideEffects({
     crossPostPublishedPost(post, signal),
   );
   await withDeadline("notify", () =>
-    notifyDraftPublished({ postId: post.id, title: post.title, slug: post.slug }),
+    notifyDraftPublished({
+      postId: post.id,
+      title: post.title,
+      slug: post.slug,
+    }),
   );
 }
 

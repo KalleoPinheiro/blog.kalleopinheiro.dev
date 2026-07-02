@@ -73,10 +73,16 @@ function buildPost(rand: () => number, overrides: Partial<Post>): Post {
   const title = `${pick(rand, TITLE_WORDS)} ${topic}`;
   const slugSuffix = Math.floor(rand() * 1_000_000).toString(36);
   const tags = pickMany(rand, TAG_POOL);
+  const topicSlug = topic
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
   return {
     id: crypto.randomUUID(),
-    slug: `${topic.replace(/[^a-z0-9]+/g, "-")}-${slugSuffix}`,
+    slug: `${topicSlug}-${slugSuffix}`,
     category: pick(rand, CATEGORY_KEYS),
     title,
     excerpt: `${title} — um resumo gerado para preencher a listagem.`,

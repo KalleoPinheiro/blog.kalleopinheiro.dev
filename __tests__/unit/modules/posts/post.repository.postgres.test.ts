@@ -252,9 +252,9 @@ describe("Dado o PostgresPostRepository", () => {
     const { db, calls } = spyDb([row]);
 
     // Act
-    const marked = await new PostgresPostRepository(
-      db,
-    ).markLinkedInCrossPosted(row.id);
+    const marked = await new PostgresPostRepository(db).markLinkedInCrossPosted(
+      row.id,
+    );
 
     // Assert
     expect(calls.updateTable).toBe(posts);

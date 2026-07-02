@@ -141,9 +141,9 @@ describe("Dado o PostgresDraftRepository", () => {
 
   it("Deve filtrar no banco por drafts.publishedPostId (Fase 5 retry lookup)", async () => {
     const { db, calls } = spyDb([{ ...row, publishedPostId: POST_ID }]);
-    const result = await new PostgresDraftRepository(
-      db,
-    ).findByPublishedPostId(POST_ID);
+    const result = await new PostgresDraftRepository(db).findByPublishedPostId(
+      POST_ID,
+    );
     expect(calls.fromTable).toBe(drafts);
     expect(eq).toHaveBeenCalledWith(drafts.publishedPostId, POST_ID);
     expect(result?.id).toBe(row.id);
