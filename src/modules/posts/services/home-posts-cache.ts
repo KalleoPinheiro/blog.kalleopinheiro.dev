@@ -5,9 +5,11 @@ import type { Post } from "../domain/post.types";
 
 /**
  * Cache tag for the homepage's post listing (P1, Fase 10). Every mutation
- * that can change what the homepage shows (`post.actions.ts`,
- * `curation.actions.ts` on publish) must call `revalidateTag(HOME_POSTS_CACHE_TAG, "max")`
- * so a stale list is never served past the next write.
+ * that can change what the homepage shows (`admin.actions.ts`,
+ * `curation.actions.ts` on publish/retry) must call
+ * `revalidateTag(HOME_POSTS_CACHE_TAG, "max")`. `"max"` is stale-while-
+ * revalidate, not immediate purge: the next request can still see the
+ * pre-write list while a fresh one is fetched in the background.
  */
 export const HOME_POSTS_CACHE_TAG = "posts:home";
 

@@ -391,4 +391,18 @@ describe("Dado o retryPublishSideEffectsAction", () => {
     expect(crossPostToLinkedIn).toHaveBeenCalledOnce();
     vi.mocked(isLinkedInConfigured).mockReturnValue(false);
   });
+
+  it("Deve invalidar o cache da home (P1, Fase 10) ao reexecutar", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const draftId = await seedApprovedDraft("retry-cache-invalidation");
+    await publishDraftAction(draftId);
+    const post = await getPostRepository().findBySlug(
+      "retry-cache-invalidation",
+    );
+    vi.mocked(revalidateTag).mockClear();
+
+    await retryPublishSideEffectsAction((post as { id: string }).id);
+
+    expect(revalidateTag).toHaveBeenCalledWith(HOME_POSTS_CACHE_TAG, "max");
+  });
 });
