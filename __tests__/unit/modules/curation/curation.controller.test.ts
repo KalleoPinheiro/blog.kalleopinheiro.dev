@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   approveDraft,
   approveProposal,
+  formatPublishDate,
   getDraft,
   getProposal,
   ingestRawItem,
@@ -704,5 +705,29 @@ describe("Dado o publishDraft (§2.5 G7)", () => {
     await expect(
       publishDraft((work) => work(failingTx), draftId),
     ).rejects.toThrow("db down");
+  });
+});
+
+describe("Dado formatPublishDate", () => {
+  it("Deve formatar publicação de madrugada UTC como o dia anterior no fuso de São Paulo", () => {
+    // Arrange
+    const utcDate = new Date("2026-07-02T02:30:00Z");
+
+    // Act
+    const result = formatPublishDate(utcDate);
+
+    // Assert
+    expect(result).toBe("01 Jul 2026");
+  });
+
+  it("Deve manter o formato original quando não há troca de dia", () => {
+    // Arrange
+    const utcDate = new Date("2026-07-01T15:00:00Z");
+
+    // Act
+    const result = formatPublishDate(utcDate);
+
+    // Assert
+    expect(result).toBe("01 Jul 2026");
   });
 });

@@ -314,10 +314,20 @@ const PT_MONTHS = [
   "Dez",
 ] as const;
 
-function formatPublishDate(): string {
-  const now = new Date();
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${day} ${PT_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+export function formatPublishDate(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "numeric",
+    year: "numeric",
+  }).formatToParts(now);
+
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "1";
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const monthIndex = Number(month) - 1;
+
+  return `${day} ${PT_MONTHS[monthIndex]} ${year}`;
 }
 
 function estimateReadMin(content: string): number {
