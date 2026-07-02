@@ -219,7 +219,7 @@ export default async function CurationQueuePage() {
                     style={{ color: "var(--text-3)" }}
                   >
                     {[
-                      missingCoverImage ? "cover image pendente" : null,
+                      missingCoverImage ? "imagem de capa pendente" : null,
                       missingLinkedIn
                         ? "cross-post do LinkedIn pendente"
                         : null,

@@ -115,4 +115,15 @@ describe("Dado o runPublishSideEffects", () => {
 
     expect(crossPostToLinkedIn).not.toHaveBeenCalled();
   });
+
+  it("Deve pular a notificação quando notify=false (retry)", async () => {
+    vi.mocked(isLinkedInConfigured).mockReturnValue(true);
+    vi.stubEnv("SITE_URL", "https://blog.dev/");
+
+    await runPublishSideEffects({ post, draft, notify: false });
+
+    expect(generateCoverImage).toHaveBeenCalled();
+    expect(crossPostToLinkedIn).toHaveBeenCalled();
+    expect(notifyDraftPublished).not.toHaveBeenCalled();
+  });
 });

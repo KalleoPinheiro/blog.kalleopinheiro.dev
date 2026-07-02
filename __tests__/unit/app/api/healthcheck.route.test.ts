@@ -59,9 +59,11 @@ describe("Dado o endpoint GET /api/healthcheck sem Bearer (S6)", () => {
     checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "in-memory" });
 
     // Act
-    const body = await (await GET(request("Bearer wrong"))).json();
+    const response = await GET(request("Bearer wrong"));
+    const body = await response.json();
 
     // Assert
+    expect(response.status).toBe(200);
     expect(body).toEqual({ status: "ok" });
   });
 });

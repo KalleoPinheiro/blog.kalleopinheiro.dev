@@ -168,7 +168,7 @@ export async function retryPublishSideEffectsAction(
   if (!draft) {
     return { success: false, error: "Rascunho de origem não encontrado" };
   }
-  await runPublishSideEffects({ post, draft });
+  await runPublishSideEffects({ post, draft, notify: false });
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };

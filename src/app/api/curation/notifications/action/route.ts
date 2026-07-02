@@ -4,6 +4,7 @@ import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
 import { notificationActionSchema } from "@/modules/curation/domain/notification-action.schema";
 import {
+  jsonBodyError,
   jsonError,
   jsonOk,
   readJsonBody,
@@ -31,9 +32,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return body.reason === "too_large"
-      ? jsonError("Payload too large", 413)
-      : jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
   const parsed = notificationActionSchema.safeParse(body.value);
   if (!parsed.success) {

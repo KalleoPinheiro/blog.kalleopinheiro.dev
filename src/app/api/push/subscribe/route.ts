@@ -2,6 +2,7 @@ import { requireApiSession } from "@/modules/auth/services/session";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
 import { subscribePushSchema } from "@/modules/curation/domain/push-subscription.schema";
 import {
+  jsonBodyError,
   jsonError,
   jsonOk,
   readJsonBody,
@@ -27,9 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return body.reason === "too_large"
-      ? jsonError("Payload too large", 413)
-      : jsonError("Malformed JSON body", 400);
+    return jsonBodyError(body.reason);
   }
   const parsed = subscribePushSchema.safeParse(body.value);
   if (!parsed.success) {

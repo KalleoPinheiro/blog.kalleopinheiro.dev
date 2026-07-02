@@ -48,6 +48,15 @@ export type ReadJsonBodyResult =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly reason: "malformed" | "too_large" };
 
+/** Maps a `readJsonBody` failure to its HTTP error Response. */
+export function jsonBodyError(
+  reason: Extract<ReadJsonBodyResult, { ok: false }>["reason"],
+): Response {
+  return reason === "too_large"
+    ? jsonError("Payload too large", 413)
+    : jsonError("Malformed JSON body", 400);
+}
+
 /**
  * Safely parses a JSON request body, capped at `maxBytes` (spec S2). Rejects
  * with `too_large` up front when `Content-Length` declares an oversized body,

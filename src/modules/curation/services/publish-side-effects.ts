@@ -18,6 +18,10 @@ const SIDE_EFFECT_TIMEOUT_MS = 10_000;
 export interface PublishSideEffectsInput {
   readonly post: Post;
   readonly draft: Draft;
+  /** Skip the push/Telegram notification — only cover-image and LinkedIn are
+   * idempotent (keyed by `coverImageUrl` / `linkedinCrossPostedAt`), so a
+   * retry must not resend "Post publicado". Defaults to `true`. */
+  readonly notify?: boolean;
 }
 
 /**
@@ -31,20 +35,26 @@ export interface PublishSideEffectsInput {
 export async function runPublishSideEffects({
   post,
   draft,
+  notify = true,
 }: PublishSideEffectsInput): Promise<void> {
-  await withDeadline("cover-image", () =>
-    generateCoverImageForPost(post, draft.coverImagePrompt),
-  );
-  await withDeadline("linkedin", (signal) =>
-    crossPostPublishedPost(post, signal),
-  );
-  await withDeadline("notify", () =>
-    notifyDraftPublished({
-      postId: post.id,
-      title: post.title,
-      slug: post.slug,
-    }),
-  );
+  const effects = [
+    withDeadline("cover-image", () =>
+      generateCoverImageForPost(post, draft.coverImagePrompt),
+    ),
+    withDeadline("linkedin", (signal) => crossPostPublishedPost(post, signal)),
+  ];
+  if (notify) {
+    effects.push(
+      withDeadline("notify", () =>
+        notifyDraftPublished({
+          postId: post.id,
+          title: post.title,
+          slug: post.slug,
+        }),
+      ),
+    );
+  }
+  await Promise.all(effects);
 }
 
 /**
