@@ -32,7 +32,9 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = await readJsonBody(request);
   if (!body.ok) {
-    return jsonError("Malformed JSON body", 400);
+    return body.reason === "too_large"
+      ? jsonError("Payload too large", 413)
+      : jsonError("Malformed JSON body", 400);
   }
   const parsed = createPostSchema.safeParse(body.value);
   if (!parsed.success) {

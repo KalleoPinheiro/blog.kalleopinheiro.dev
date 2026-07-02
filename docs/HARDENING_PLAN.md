@@ -22,7 +22,8 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - Fase 3 (B3+B4) — `discardRawItemAction` existe e valida `nextState` contra o status real (já estava feito antes desta branch).
   - Fase 4 (B5) — `formatPublishDate` usa `America/Sao_Paulo` (já estava feito antes desta branch).
   - Fase 5 (B6+B7) — `linkedinCrossPostedAt` (migration `0012_ambitious_zombie.sql`) guarda o cross-post por Post; botão "retry side-effects" no admin (`RetrySideEffectsAction` + `retryPublishSideEffectsAction`).
-- ⏳ **Tier 2 (Segurança)** — próximo: Fase 6 (`sec/http-hardening`, S2+S3).
+- 🔄 **Tier 2 (Segurança)** — em andamento:
+  - Fase 6 (S2+S3) — `readJsonBody` agora aceita `maxBytes` (default 1MB), rejeita `Content-Length` acima do limite e também cobre um header ausente/forjado via cap no streaming (`too_large` → 413); novo `src/modules/shared/http/origin-check.ts` (`isSameOriginRequest`, fail-closed) aplicado nas 3 rotas cookie-only (`/api/curation/notifications/action`, `/api/push/subscribe`, `/api/push/unsubscribe`) → 403 em cross-site.
 - ⏳ **Tier 3 (Performance)** — pendente.
 
 ---
@@ -72,7 +73,7 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 
 ## Tier 2 — Segurança (hardening)
 
-### Fase 6 — `sec/http-hardening` (S2 + S3)
+### ✅ Fase 6 — `sec/http-hardening` (S2 + S3) — concluída
 
 - **S2**: `readJsonBody` (`src/modules/shared/http/http.ts:45`) sem limite de tamanho → adicionar `maxBytes` (default ~1 MB): checar `Content-Length` + cap na leitura; resposta 413.
 - **S3**: rotas POST autenticadas só por cookie (`/api/curation/notifications/action`, `/api/push/subscribe|unsubscribe`) dependem apenas de `SameSite=Lax` → novo `src/modules/shared/http/origin-check.ts` (Origin deve bater com Host; fallback `Sec-Fetch-Site`), aplicado nas 3 rotas.

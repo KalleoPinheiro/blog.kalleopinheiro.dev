@@ -99,6 +99,60 @@ describe("Dado o readJsonBody", () => {
     const result = await readJsonBody(request);
 
     // Assert
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({ ok: false, reason: "malformed" });
+  });
+
+  it("Deve rejeitar (too_large) quando Content-Length excede maxBytes", async () => {
+    // Arrange: Content-Length lies larger than maxBytes — rejected before
+    // reading the body at all.
+    const request = new Request("http://localhost", {
+      method: "POST",
+      headers: { "content-length": "2000" },
+      body: JSON.stringify({ a: 1 }),
+    });
+
+    // Act
+    const result = await readJsonBody(request, 1000);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("Deve rejeitar (too_large) quando o corpo real excede maxBytes mesmo sem Content-Length confiável", async () => {
+    // Arrange: a streamed body larger than maxBytes, capped while reading —
+    // defends against a spoofed/absent Content-Length header.
+    const big = "a".repeat(2000);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(big)));
+        controller.close();
+      },
+    });
+    const request = new Request("http://localhost", {
+      method: "POST",
+      // @ts-expect-error Request requires duplex with a streaming body
+      duplex: "half",
+      body: stream,
+    });
+
+    // Act
+    const result = await readJsonBody(request, 1000);
+
+    // Assert
+    expect(result).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("Deve aceitar um corpo dentro do limite quando maxBytes é informado", async () => {
+    // Arrange
+    const request = new Request("http://localhost", {
+      method: "POST",
+      body: JSON.stringify({ a: 1 }),
+    });
+
+    // Act
+    const result = await readJsonBody(request, 1000);
+
+    // Assert
+    expect(result).toEqual({ ok: true, value: { a: 1 } });
   });
 });

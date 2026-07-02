@@ -23,14 +23,21 @@ const validBody = {
   auth: "auth-secret",
 };
 
-function jsonRequest(body: unknown, userAgent?: string): Request {
-  const headers: Record<string, string> = {};
+function jsonRequest(
+  body: unknown,
+  userAgent?: string,
+  headers: Record<string, string> = {},
+): Request {
+  const allHeaders: Record<string, string> = {
+    "sec-fetch-site": "same-origin",
+    ...headers,
+  };
   if (userAgent !== undefined) {
-    headers["user-agent"] = userAgent;
+    allHeaders["user-agent"] = userAgent;
   }
   return new Request("http://localhost/api/push/subscribe", {
     method: "POST",
-    headers,
+    headers: allHeaders,
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -84,6 +91,14 @@ describe("Dado o POST /api/push/subscribe", () => {
   it("Deve responder 400 quando o corpo é JSON malformado", async () => {
     sessionMock.mockResolvedValue(adminClaims);
     expect((await POST(jsonRequest("{not json"))).status).toBe(400);
+  });
+
+  it("Deve responder 403 quando a requisição não é same-origin (S3)", async () => {
+    sessionMock.mockResolvedValue(adminClaims);
+    const response = await POST(
+      jsonRequest(validBody, undefined, { "sec-fetch-site": "cross-site" }),
+    );
+    expect(response.status).toBe(403);
   });
 
   it("Deve ignorar um userId enviado pelo cliente (não confia no corpo)", async () => {
