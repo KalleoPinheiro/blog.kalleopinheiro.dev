@@ -10,11 +10,26 @@ Auditoria completa (3 frentes: segurança, performance, regras de negócio) do b
 
 Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → implementação (GREEN) → refactor → `pnpm lint && pnpm test:coverage` → rebase em `origin/main` → push → PR.
 
+**Decisão de execução**: todas as fases correm na mesma branch de trabalho (não uma branch por fase), commitadas incrementalmente; rebase em `origin/main` antes do push final.
+
+---
+
+## Status
+
+- ✅ **Tier 1 completo** (Fases 1–5, branch `fix/hardening-tier1-business-rules`):
+  - Fase 1 (B1) — `runPublishSideEffects` unificado (`src/modules/curation/services/publish-side-effects.ts`), usado pela action admin e pela routine.
+  - Fase 2 (B2) — `ingestRawItem` roda `ingest`+`queue` dentro de `withCurationTransaction`.
+  - Fase 3 (B3+B4) — `discardRawItemAction` existe e valida `nextState` contra o status real (já estava feito antes desta branch).
+  - Fase 4 (B5) — `formatPublishDate` usa `America/Sao_Paulo` (já estava feito antes desta branch).
+  - Fase 5 (B6+B7) — `linkedinCrossPostedAt` (migration `0012_ambitious_zombie.sql`) guarda o cross-post por Post; botão "retry side-effects" no admin (`RetrySideEffectsAction` + `retryPublishSideEffectsAction`).
+- ⏳ **Tier 2 (Segurança)** — próximo: Fase 6 (`sec/http-hardening`, S2+S3).
+- ⏳ **Tier 3 (Performance)** — pendente.
+
 ---
 
 ## Tier 1 — Correção (regras de negócio)
 
-### Fase 1 — `fix/unify-publish-side-effects` (B1)
+### ✅ Fase 1 — `fix/unify-publish-side-effects` (B1) — concluída
 
 `src/app/api/routines/publish-draft/route.ts:14-34` publica sem cover-image nem LinkedIn (só notificação); a action admin (`curation.actions.ts:143-182`) tem os três. Viola spec §2.5 (dois caminhos de publish divergentes).
 
@@ -22,7 +37,7 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 - **Mudanças**: extrair `src/modules/curation/services/publish-side-effects.ts` com `runPublishSideEffects({ post, draft })` (deadline-bounded via `withDeadline` existente, never-throw, log por efeito) a partir de `curation.actions.ts:143-182`; route de routine passa a chamar o runner (await — endpoint cron, latência ok, seguro em serverless).
 - **Verificar**: unit + publish manual no admin em dev.
 
-### Fase 2 — `fix/ingest-queue-transactional` (B2)
+### ✅ Fase 2 — `fix/ingest-queue-transactional` (B2) — concluída
 
 `curation.controller.ts:68-79`: `ingest()` + `queue()` são dois writes não-transacionais. Crash no meio deixa item preso em `new` para sempre (re-ingest é `ON CONFLICT DO NOTHING`; nada mais faz `new → queued`).
 
@@ -30,7 +45,7 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 - **Mudanças**: envolver ingest+queue no `CurationTransactionRunner` existente (`curation.transaction.ts`), mesmo padrão do `submitProposal`. Status sempre via `nextState()`.
 - **Verificar**: unit + `pnpm routine:ingest` local contra docker db.
 
-### Fase 3 — `feat/discard-raw-item` (B3 + B4)
+### ✅ Fase 3 — `feat/discard-raw-item` (B3 + B4) — concluída
 
 Spec §2.1 define `new|queued → discarded` (Admin), repo implementa `discard()` (`raw-item.repository.ts:100-106,212-218`), mas **nenhum** controller/action/route/UI o chama — admin não consegue descartar. Bônus: `discard()` chama `nextState("rawItem","new","discard")` mesmo com CAS `["new","queued"]` — funciona por coincidência de targets iguais.
 
@@ -38,14 +53,14 @@ Spec §2.1 define `new|queued → discarded` (Admin), repo implementa `discard()
 - **Mudanças**: corrigir `discard()` nos dois adapters para validar `nextState` contra o status real da linha; novo `discardRawItem` no `curation.controller.ts`; `discardRawItemAction` em `curation.actions.ts` + `revalidatePath("/admin/curation")`; botão de descarte na UI de raw items em `src/app/admin/curation/`.
 - **Verificar**: descartar itens `new` e `queued` via admin em dev; erro para `ideated`.
 
-### Fase 4 — `fix/publish-date-timezone` (B5)
+### ✅ Fase 4 — `fix/publish-date-timezone` (B5) — concluída
 
 `curation.controller.ts:317-321` (`formatPublishDate`) usa hora local do servidor (UTC na Vercel) para blog em pt-BR → post publicado à noite (America/Sao_Paulo, UTC−3) fica com data do dia seguinte.
 
 - **Testes primeiro**: Dado publicação às 23h UTC / Deve formatar data no fuso America/Sao_Paulo (dia anterior).
 - **Mudanças**: `Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ... })`, normalizando mês para o formato atual de `PT_MONTHS`; função pura com `now: Date = new Date()` injetável.
 
-### Fase 5 — `feat/publish-retry-minimal` (B6 + B7) — depende da Fase 1
+### ✅ Fase 5 — `feat/publish-retry-minimal` (B6 + B7) — concluída
 
 Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.service.ts:55-73` posta incondicionalmente) e falhas devem ser "surfaced for manual retry" (hoje só `console.error`). Decisão: escopo mínimo.
 
