@@ -34,17 +34,20 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - `page.tsx` ("/"): **o plano original (remover `force-dynamic` + `revalidate`) não builda sem DB** — uma rota estática sem segmento dinâmico (`/`) sempre tenta prerender no build quando não é `force-dynamic`, ao contrário de `[slug]` (que tem `generateStaticParams` para adiar). Confirmado ao vivo (build quebrou com `DATABASE_URL` ausente). Solução: manter `force-dynamic` na rota, mas cachear a query em `src/modules/posts/services/home-posts-cache.ts` via `unstable_cache` (tag `posts:home`, `revalidate: 3600`) — resolve o P1 real (query em toda hit) sem exigir DB no build.
   - `revalidateTag(HOME_POSTS_CACHE_TAG, "max")` adicionado a todo mutador que afeta a home (`admin.actions.ts`, `curation.actions.ts` no publish/retry, `api/routines/publish-draft/route.ts`) — Next 16 tornou o segundo argumento de `revalidateTag` obrigatório (`'max'` ou `CacheLifeConfig`), diferente do Next 15; descoberto só ao rodar `tsc --noEmit` real (não via `pnpm exec tsc`, que também estava sendo interceptado/mascarado neste ambiente).
   - **Lição operacional**: `pnpm lint` / `pnpm exec biome check` retornaram "sem problemas" falso-positivo nesta sessão (um hook do ambiente interceptava o comando); todo lint/format desta fase em diante foi verificado com `./node_modules/.bin/biome check` direto. `pnpm test`/`vitest` permaneceram confiáveis.
+- ✅ **Fase 8 concluída** (branch `sec/csp-report-only`, empilhada sobre `perf/isr-public-pages`):
+  - `Content-Security-Policy-Report-Only` adicionado em `security-headers.ts`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`. Sem nonce (decisão do plano, evita forçar dynamic rendering e conflitar com o ISR da Fase 10).
+  - Escopo derivado de auditoria real do código, não de um template genérico: `next/font/google` baixa as fontes no build (self-hosted, sem `font-src` externo); `style={{}}` inline é usado em toda a UI (exige `style-src 'unsafe-inline'`); cover images vêm do Pollinations.ai keyless (`img-src https:` + `data:`); nenhum fetch/script/websocket de terceiro no client (`connect-src`/`script-src 'self'` bastam).
+  - Validado com `pnpm build` + docker Postgres local + `pnpm exec next dev`: as 4 páginas (`/`, `/login`, `/posts/[slug]`, `/admin`) respondem 200/307 normalmente com o header presente; HTML renderizado auditado por `src=`/`href=` externos — só links `<a>` para redes sociais (não cobertos por CSP), zero script/style/img/font de terceiro fora da política.
 
 ## Trabalho restante (próxima sessão)
 
 Nesta ordem (ver [Sequência](#sequência)):
 
-1. **Fase 8** — `sec/csp-report-only` (S1): CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
-2. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
-3. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-4. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+1. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
+2. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
+3. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
 
-Fases 1–7, 9 e 10 completas. Retomar direto na Fase 8.
+Fases 1–7, 9, 10 e 8 completas. Retomar direto na Fase 11. Antes de promover o CSP de Report-Only para enforce, validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
 ---
 
@@ -107,14 +110,14 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **S6**: `/api/healthcheck` (`route.ts:12`) vaza uptime + modo do DB sem auth → retornar só `{ status: "ok" }` (detalhes atrás de Bearer se monitoring precisar).
 - **Verificar**: `pnpm build` ok; grep `.next/server` por `faker` (ausente); admin ainda redireciona sem sessão; healthcheck enxuto.
 
-### Fase 8 — `sec/csp-report-only` (S1) — **executar DEPOIS da Fase 10 (ISR)**
+### ✅ Fase 8 — `sec/csp-report-only` (S1) — concluída
 
-`security-headers.ts:16` omite CSP intencionalmente. Estratégia: policy estática (sem nonce — nonce forçaria dynamic rendering e conflitaria com ISR).
+`security-headers.ts:16` omitia CSP intencionalmente. Estratégia: policy estática (sem nonce — nonce forçaria dynamic rendering e conflitaria com o ISR da Fase 10).
 
-- Passo 1: adicionar `Content-Security-Policy-Report-Only` (`default-src 'self'`; `script-src 'self'` + o que o Next exigir; `style-src` provavelmente com `'unsafe-inline'` por causa do Tailwind/Next; `img-src 'self' data: https:` — covers Pollinations; `frame-ancestors 'none'`).
-- Passo 2 (deploy separado, após validar zero violações em home/post/admin/login): promover para `Content-Security-Policy` enforce.
-- **Testes primeiro**: `security-headers.test.ts` — Deve incluir header CSP com diretivas esperadas.
-- **Verificar**: `curl -I`; console do browser nas 4 páginas.
+- **Feito**: `Content-Security-Policy-Report-Only` com `default-src 'self'`; `script-src 'self'` (todo JS é bundle Next, sem terceiros); `style-src 'self' 'unsafe-inline'` (Tailwind + `style={{}}` inline usado em toda a UI); `img-src 'self' data: https:` (cobre o Pollinations.ai do cover-image); `font-src 'self'` (`next/font/google` já baixa e self-hospeda no build); `connect-src 'self'` (nenhum fetch client-side de terceiro); `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`.
+- **Testes**: `security-headers.test.ts` — Deve incluir o header Report-Only com as diretivas esperadas; Não deve definir `Content-Security-Policy` (enforce) ainda.
+- **Verificado**: `curl -I` nas 4 páginas com docker Postgres local + dev server reais (não só a suíte unit); HTML renderizado auditado por URLs externas — zero fora da política (só `<a href>` para redes sociais, que CSP não restringe).
+- **Passo 2 (não neste plano)**: depois de rodar em produção e confirmar zero violações reais no console do browser por um período, promover para `Content-Security-Policy` enforce em deploy separado — decisão pós-deploy, fora do escopo de fases.
 
 ---
 
