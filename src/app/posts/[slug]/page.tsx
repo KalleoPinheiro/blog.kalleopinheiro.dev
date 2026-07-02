@@ -5,7 +5,10 @@ import { CategoryPill } from "@/components/CategoryPill";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { RscMentalModelBody } from "@/content/posts/rsc-mental-model";
 import { RSC_TOC, type TocItem } from "@/lib/posts";
-import { getPostBySlug, listPosts } from "@/modules/posts/api/post.controller";
+import {
+  getPostBySlug,
+  getRelatedPosts,
+} from "@/modules/posts/api/post.controller";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 
 const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
@@ -29,11 +32,8 @@ export default async function PostPage({ params }: PageProps) {
   const post = await getPostBySlug(repository, slug);
   if (!post) notFound();
 
-  const allPosts = await listPosts(repository, {});
+  const related = await getRelatedPosts(repository, slug, 2);
   const body = BODIES[slug];
-  const related = allPosts
-    .filter((p) => p.slug !== slug && !p.featured)
-    .slice(0, 2);
 
   return (
     <div>

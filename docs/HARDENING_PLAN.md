@@ -25,19 +25,22 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 - 🔄 **Tier 2 (Segurança)** — Fase 6 e 7 feitas; Fase 8 (CSP) propositalmente adiada:
   - Fase 6 (S2+S3) — `readJsonBody` agora aceita `maxBytes` (default 1MB), rejeita `Content-Length` acima do limite e também cobre um header ausente/forjado via cap no streaming (`too_large` → 413); novo `src/modules/shared/http/origin-check.ts` (`isSameOriginRequest`, fail-closed) aplicado nas 3 rotas cookie-only (`/api/curation/notifications/action`, `/api/push/subscribe`, `/api/push/unsubscribe`) → 403 em cross-site.
   - Fase 7 (S4+S5+S6) — `@faker-js/faker` removido de `dependencies` (e do repo inteiro): `post.mock.ts` reescrito com um PRNG determinístico local (mulberry32) + `deterministicUuid`, sem dependência externa — build confirmado sem `faker` nos chunks de `.next/server`. Verificado empiricamente (marcador de log em dev) que o Next 16 carrega o `proxy.ts` da **raiz**, não `src/proxy.ts`: a versão mais completa (guard `sec-fetch-dest`) foi promovida para a raiz e `src/proxy.ts` (morto) removido. `/api/healthcheck` sem Bearer agora responde só `{ status }`; com `Authorization: Bearer $ROUTINES_API_KEY` retorna o payload completo (uptime, timestamp, database).
+- ✅ **Fase 9 concluída** (branch `perf/sql-filters-pagination`, a partir de `main` pós-merge do PR 130):
+  - `PostRepository` ganhou `findMany(query)` (where/ilike/arrayContains/limit/offset via `$dynamic()` no Drizzle, espelhado no in-memory) e `findRelated(slug, limit)`; `post.controller.ts` (`listPosts`, novo `getRelatedPosts`) delega, sem mais `findAll()` + filtro/paginação em memória.
+  - `posts/[slug]/page.tsx` troca `listPosts(repo, {})` + `.filter().slice(0,2)` por `getRelatedPosts(repo, slug, 2)`.
+  - Auditadas as 3 listagens de `curation.controller.ts` (`listRawItems`/`listProposals`/`listDrafts`): já delegam a `findByStatus` com `WHERE` no Drizzle quando um status é passado — nenhuma mudança necessária ali (filas administrativas sem paginação por design).
 
 ## Trabalho restante (próxima sessão)
 
 Nesta ordem (ver [Sequência](#sequência)):
 
-1. **Fase 9** — `perf/sql-filters-pagination` (P3+P2): `findMany(query)` com where/ilike/limit/offset no Drizzle (espelhado no in-memory) para `post.controller.ts` e as 3 listagens de `curation.controller.ts`; `findRelated(slug, limit)` para os posts relacionados.
-2. **Fase 10** — `perf/isr-public-pages` (P1): remover `force-dynamic`, `revalidate = 3600`, `generateStaticParams` vazio + `dynamicParams = true`; confirmar `pnpm build` sem `DATABASE_URL`.
-3. **Fase 8** — `sec/csp-report-only` (S1): só **depois** da Fase 10 — CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
-4. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
-5. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-6. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+1. **Fase 10** — `perf/isr-public-pages` (P1): remover `force-dynamic`, `revalidate = 3600`, `generateStaticParams` vazio + `dynamicParams = true`; confirmar `pnpm build` sem `DATABASE_URL`.
+2. **Fase 8** — `sec/csp-report-only` (S1): só **depois** da Fase 10 — CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
+3. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
+4. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
+5. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
 
-Todas as fases de Tier 1 e 2 (exceto a 8, adiada) estão completas nesta branch/PR. Retomar direto na Fase 9.
+Fases 1–7 e 9 completas. Retomar direto na Fase 10.
 
 ---
 
@@ -113,7 +116,7 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 
 ## Tier 3 — Performance
 
-### Fase 9 — `perf/sql-filters-pagination` (P3 + P2)
+### ✅ Fase 9 — `perf/sql-filters-pagination` (P3 + P2) — concluída
 
 - **P3**: `post.controller.ts:42-49` e listas de `curation.controller.ts:82-90,155-163,204-212` fazem `findAll()` (SELECT * sem WHERE/LIMIT) e filtram/paginam em memória → estender ports com `findMany(query)` (where/ilike/limit/offset no Drizzle; in-memory espelha semântica) e delegar nos controllers.
 - **P2**: `posts/[slug]/page.tsx:32` busca TODOS os posts para exibir 2 relacionados → novo `findRelated(slug, limit)` no port.

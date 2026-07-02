@@ -6,47 +6,21 @@ import type {
   UpdatePostInput,
 } from "../domain/post.types";
 
-function matchesCategory(
-  post: Post,
-  category: ListPostsQuery["category"],
-): boolean {
-  return category === undefined || post.category === category;
-}
-
-function matchesTag(post: Post, tag: ListPostsQuery["tag"]): boolean {
-  return tag === undefined || post.tags.includes(tag);
-}
-
-function matchesSearch(post: Post, q: ListPostsQuery["q"]): boolean {
-  if (q === undefined) {
-    return true;
-  }
-  const needle = q.toLowerCase();
-  return (
-    post.title.toLowerCase().includes(needle) ||
-    post.excerpt.toLowerCase().includes(needle)
-  );
-}
-
-function paginate(posts: Post[], query: ListPostsQuery): Post[] {
-  const start = query.offset ?? 0;
-  const end = query.limit === undefined ? undefined : start + query.limit;
-  return posts.slice(start, end);
-}
-
-/** Returns posts filtered by the supplied query and paginated. */
+/** Returns posts filtered by the supplied query and paginated (P3, Fase 9: pushed down to the repository). */
 export async function listPosts(
   repository: PostRepository,
   query: ListPostsQuery,
 ): Promise<Post[]> {
-  const all = await repository.findAll();
-  const filtered = all.filter(
-    (post) =>
-      matchesCategory(post, query.category) &&
-      matchesTag(post, query.tag) &&
-      matchesSearch(post, query.q),
-  );
-  return paginate(filtered, query);
+  return repository.findMany(query);
+}
+
+/** Returns up to `limit` posts related to `slug` (P2, Fase 9: bounded at the repository, not a full `findAll()`). */
+export async function getRelatedPosts(
+  repository: PostRepository,
+  slug: string,
+  limit: number,
+): Promise<Post[]> {
+  return repository.findRelated(slug, limit);
 }
 
 export async function getPost(

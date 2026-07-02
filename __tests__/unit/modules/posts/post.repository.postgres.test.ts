@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { arrayContains, eq, ilike } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getPostRepository,
@@ -18,7 +18,12 @@ vi.mock("@/modules/shared/database/client", () => ({
 // (which column/value the filter targets) rather than just the returned value.
 vi.mock("drizzle-orm", async (importActual) => {
   const actual = await importActual<typeof import("drizzle-orm")>();
-  return { ...actual, eq: vi.fn(actual.eq) };
+  return {
+    ...actual,
+    eq: vi.fn(actual.eq),
+    ilike: vi.fn(actual.ilike),
+    arrayContains: vi.fn(actual.arrayContains),
+  };
 });
 
 const row: PostRow = {
@@ -57,6 +62,47 @@ interface RecordedCalls {
   setValue?: Record<string, unknown>;
   deleteTable?: unknown;
   returningArg?: unknown;
+  whereArg?: unknown;
+  limitArg?: number;
+  offsetArg?: number;
+}
+
+/**
+ * Thenable, chainable query-builder stand-in for Drizzle's `$dynamic()` shape
+ * (`.where()` / `.limit()` / `.offset()` reassignable and awaitable at any
+ * point), so `findMany`/`findRelated` can be exercised without a real driver.
+ */
+function makeDynamicChain(
+  rows: PostRow[],
+  calls: RecordedCalls,
+): Promise<PostRow[]> & {
+  $dynamic: () => unknown;
+  where: (cond: unknown) => unknown;
+  limit: (n: number) => unknown;
+  offset: (n: number) => unknown;
+} {
+  const chain = {
+    $dynamic: () => chain,
+    where: (cond: unknown) => {
+      calls.whereArg = cond;
+      return chain;
+    },
+    limit: (n: number) => {
+      calls.limitArg = n;
+      return chain;
+    },
+    offset: (n: number) => {
+      calls.offsetArg = n;
+      return chain;
+    },
+    // biome-ignore lint/suspicious/noThenProperty: mirrors Drizzle's thenable query-builder shape
+    then: (
+      resolve: (value: PostRow[]) => void,
+      reject?: (reason: unknown) => void,
+    ) => Promise.resolve(rows).then(resolve, reject),
+    // biome-ignore lint/suspicious/noExplicitAny: mirrors the Drizzle thenable builder shape
+  } as any;
+  return chain;
 }
 
 /**
@@ -70,10 +116,24 @@ function spyDb(rows: PostRow[]): { db: Database; calls: RecordedCalls } {
     select: () => ({
       from: (table: unknown) => {
         calls.fromTable = table;
+        const chain = makeDynamicChain(rows, calls);
         const result = Promise.resolve(rows) as Promise<PostRow[]> & {
-          where: () => Promise<PostRow[]>;
+          where: () => Promise<PostRow[]> & {
+            limit: (n: number) => Promise<PostRow[]>;
+          };
+          $dynamic: () => typeof chain;
         };
-        result.where = () => Promise.resolve(rows);
+        result.where = () => {
+          const whereResult = Promise.resolve(rows) as Promise<PostRow[]> & {
+            limit: (n: number) => Promise<PostRow[]>;
+          };
+          whereResult.limit = (n: number) => {
+            calls.limitArg = n;
+            return Promise.resolve(rows);
+          };
+          return whereResult;
+        };
+        result.$dynamic = () => chain;
         return result;
       },
     }),
@@ -269,6 +329,85 @@ describe("Dado o PostgresPostRepository", () => {
     expect(
       await new PostgresPostRepository(db).markLinkedInCrossPosted("missing"),
     ).toBeUndefined();
+  });
+});
+
+describe("Dado o findMany do PostgresPostRepository", () => {
+  it("Deve consultar sem WHERE quando não há filtros", async () => {
+    // Arrange
+    const { db, calls } = spyDb([row]);
+
+    // Act
+    const result = await new PostgresPostRepository(db).findMany({});
+
+    // Assert
+    expect(calls.fromTable).toBe(posts);
+    expect(calls.whereArg).toBeUndefined();
+    expect(result).toHaveLength(1);
+  });
+
+  it("Deve filtrar por posts.category", async () => {
+    // Arrange
+    const { db } = spyDb([row]);
+
+    // Act
+    await new PostgresPostRepository(db).findMany({ category: "dev" });
+
+    // Assert
+    expect(eq).toHaveBeenCalledWith(posts.category, "dev");
+  });
+
+  it("Deve filtrar por tag usando arrayContains", async () => {
+    // Arrange
+    const { db } = spyDb([row]);
+
+    // Act
+    await new PostgresPostRepository(db).findMany({ tag: "React" });
+
+    // Assert
+    expect(arrayContains).toHaveBeenCalledWith(posts.tags, ["React"]);
+  });
+
+  it("Deve filtrar por busca textual usando ilike em título e excerpt", async () => {
+    // Arrange
+    const { db } = spyDb([row]);
+
+    // Act
+    await new PostgresPostRepository(db).findMany({ q: "rsc" });
+
+    // Assert
+    expect(ilike).toHaveBeenCalledWith(posts.title, "%rsc%");
+    expect(ilike).toHaveBeenCalledWith(posts.excerpt, "%rsc%");
+  });
+
+  it("Deve aplicar limit e offset no WHERE/paginação", async () => {
+    // Arrange
+    const { db, calls } = spyDb([row]);
+
+    // Act
+    await new PostgresPostRepository(db).findMany({ limit: 5, offset: 10 });
+
+    // Assert
+    expect(calls.limitArg).toBe(5);
+    expect(calls.offsetArg).toBe(10);
+  });
+});
+
+describe("Dado o findRelated do PostgresPostRepository", () => {
+  it("Deve excluir o próprio slug, posts em destaque, e aplicar o limite", async () => {
+    // Arrange
+    const { db, calls } = spyDb([row]);
+
+    // Act
+    const result = await new PostgresPostRepository(db).findRelated(
+      "outro-slug",
+      2,
+    );
+
+    // Assert
+    expect(calls.fromTable).toBe(posts);
+    expect(calls.limitArg).toBe(2);
+    expect(result).toHaveLength(1);
   });
 });
 
