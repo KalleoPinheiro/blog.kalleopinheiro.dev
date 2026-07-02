@@ -19,6 +19,7 @@ import { readSession } from "@/modules/auth/services/session";
 import {
   approveDraftAction,
   approveProposalAction,
+  discardRawItemAction,
   publishDraftAction,
   rejectProposalAction,
   requestDraftEditAction,
@@ -26,9 +27,11 @@ import {
 } from "@/modules/curation/actions/curation.actions";
 import { getDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
 import type {
   CreateDraftInput,
   CreateProposalInput,
+  CreateRawItemInput,
 } from "@/modules/curation/domain/curation.types";
 import { generateCoverImage } from "@/modules/curation/services/cover-image.service";
 import {
@@ -102,6 +105,15 @@ describe("Dado o approveProposalAction", () => {
   });
 });
 
+const rawItemInput: CreateRawItemInput = {
+  sourceType: "rss",
+  sourceUrl: "https://example.com/discard-action",
+  title: "Item para descartar",
+  summary: null,
+  publishedAt: null,
+  tags: [],
+};
+
 describe("Dado o rejectProposalAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
     sessionMock.mockResolvedValue(null);
@@ -120,6 +132,28 @@ describe("Dado o rejectProposalAction", () => {
   it("Deve retornar conflito quando a proposta não está no estado esperado", async () => {
     sessionMock.mockResolvedValue(admin);
     expect((await rejectProposalAction(MISSING_ID)).success).toBe(false);
+  });
+});
+
+describe("Dado o discardRawItemAction", () => {
+  it("Deve negar quando não há sessão admin", async () => {
+    sessionMock.mockResolvedValue(null);
+    expect(await discardRawItemAction(MISSING_ID)).toEqual({
+      success: false,
+      error: "Não autorizado",
+    });
+  });
+
+  it("Deve descartar quando admin e o item está 'new'", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const created = await getRawItemRepository().create(rawItemInput);
+    expect(await discardRawItemAction(created.id)).toEqual({ success: true });
+  });
+
+  it("Deve retornar conflito quando o item não está no estado esperado", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const result = await discardRawItemAction(MISSING_ID);
+    expect(result.success).toBe(false);
   });
 });
 

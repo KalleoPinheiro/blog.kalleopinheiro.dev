@@ -8,6 +8,7 @@ import type { Post } from "@/modules/posts/domain/post.types";
 import {
   approveDraft,
   approveProposal,
+  discardRawItem,
   publishDraft,
   rejectProposal,
   requestDraftEdit,
@@ -17,6 +18,7 @@ import {
 import { getDraftRepository } from "../data/draft.repository";
 import { getProposalRepository } from "../data/proposal.repository";
 import { withPublishTransaction } from "../data/publish.transaction";
+import { getRawItemRepository } from "../data/raw-item.repository";
 import {
   createPollinationsCoverImageGenerator,
   generateCoverImage,
@@ -72,6 +74,16 @@ export async function rejectProposalAction(
     return UNAUTHORIZED;
   }
   return toActionResult(await rejectProposal(getProposalRepository(), id));
+}
+
+/** Discards a RawItem (`new|queued → discarded`, spec §2.1). */
+export async function discardRawItemAction(
+  id: string,
+): Promise<AdminActionResult> {
+  if (!(await isAdmin())) {
+    return UNAUTHORIZED;
+  }
+  return toActionResult(await discardRawItem(getRawItemRepository(), id));
 }
 
 export async function requestProposalRevisionAction(

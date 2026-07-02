@@ -89,6 +89,14 @@ export async function listRawItems(
     : repository.findByStatus(status);
 }
 
+/** Discards a RawItem (`new|queued → discarded`, spec §2.1). */
+export async function discardRawItem(
+  repository: RawItemRepository,
+  id: string,
+): Promise<TransitionResult<RawItem>> {
+  return toTransitionResult(await repository.discard(id));
+}
+
 /**
  * Result of submitting an ideation Proposal. `conflict` means the source RawItem
  * was not `queued` (already consumed / not found) — the §2.4 compare-and-set

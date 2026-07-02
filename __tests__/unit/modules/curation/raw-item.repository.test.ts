@@ -79,6 +79,28 @@ describe("Dado o InMemoryRawItemRepository", () => {
     expect((await repository.discard(b.id))?.status).toBe("discarded");
   });
 
+  it("Deve retornar undefined ao descartar a partir de um estado ilegal (ideated)", async () => {
+    const created = await repository.create({
+      ...input,
+      sourceUrl: "https://e.com/c",
+    });
+    await repository.queue(created.id);
+    await repository.ideate(created.id);
+
+    expect(await repository.discard(created.id)).toBeUndefined();
+    expect((await repository.findById(created.id))?.status).toBe("ideated");
+  });
+
+  it("Deve retornar undefined ao descartar um item já descartado", async () => {
+    const created = await repository.create({
+      ...input,
+      sourceUrl: "https://e.com/d",
+    });
+    await repository.discard(created.id);
+
+    expect(await repository.discard(created.id)).toBeUndefined();
+  });
+
   it("Deve retornar undefined quando o item não está no estado esperado (CAS miss)", async () => {
     const created = await repository.create(input);
     // 'ideate' exige 'queued'; ainda está 'new'

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   approveDraft,
   approveProposal,
+  discardRawItem,
   formatPublishDate,
   getDraft,
   getProposal,
@@ -321,6 +322,55 @@ describe("Dado o listRawItems", () => {
     const queued = await listRawItems(repository, "queued");
     expect(queued).toHaveLength(1);
     expect(queued[0].status).toBe("queued");
+  });
+});
+
+describe("Dado o discardRawItem", () => {
+  let repository: InMemoryRawItemRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryRawItemRepository(new Map<string, RawItem>());
+  });
+
+  const seedInput = {
+    sourceType: "rss" as const,
+    sourceUrl: "https://example.com/discard",
+    title: "Descartável",
+    summary: null,
+    publishedAt: null,
+    tags: [],
+  };
+
+  it("Deve descartar retornando ok quando o item está 'new'", async () => {
+    const created = await repository.create(seedInput);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({
+      ok: true,
+      entity: expect.objectContaining({ status: "discarded" }),
+    });
+  });
+
+  it("Deve descartar retornando ok quando o item está 'queued'", async () => {
+    const created = await repository.create(seedInput);
+    await repository.queue(created.id);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({
+      ok: true,
+      entity: expect.objectContaining({ status: "discarded" }),
+    });
+  });
+
+  it("Deve retornar conflito quando o item já foi descartado", async () => {
+    const created = await repository.create(seedInput);
+    await repository.discard(created.id);
+
+    const result = await discardRawItem(repository, created.id);
+
+    expect(result).toEqual({ ok: false, reason: "conflict" });
   });
 });
 
