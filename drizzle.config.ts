@@ -1,3 +1,4 @@
+import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
 /**
@@ -7,7 +8,11 @@ import { defineConfig } from "drizzle-kit";
  * Migrations need a real session, so `DATABASE_URL` here should point at the
  * **direct** (non-pooled) connection in serverless environments — distinct from
  * the pooled runtime URL used by the app. See persistence.md §8.
+ *
+ * drizzle-kit runs this file directly (not via tsx/next), so it never loads
+ * `.env.local` on its own — load it explicitly here.
  */
+config({ path: ".env.local", quiet: true });
 export default defineConfig({
   dialect: "postgresql",
   schema: "./src/modules/shared/database/schema",

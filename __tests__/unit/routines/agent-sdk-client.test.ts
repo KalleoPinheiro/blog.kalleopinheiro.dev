@@ -53,6 +53,23 @@ describe("Dada a coleta do resultado estruturado do Agent SDK", () => {
     );
   });
 
+  it("Deve lançar um erro específico quando o run conclui com sucesso sem structured_output", async () => {
+    // Arrange — o modelo pode encerrar com resposta em texto puro; o SDK ainda
+    // reporta subtype "success", mas sem structured_output.
+    const stream = streamOf([
+      {
+        type: "result",
+        subtype: "success",
+        usage: { input_tokens: 10, output_tokens: 5 },
+      },
+    ]);
+
+    // Act & Assert
+    await expect(collectStructuredResult(stream)).rejects.toThrow(
+      /without structured_output/,
+    );
+  });
+
   it("Deve lançar quando o stream termina sem uma mensagem result", async () => {
     // Arrange
     const stream = streamOf([{ type: "assistant" }, { type: "system" }]);
@@ -101,5 +118,40 @@ describe("Dada a execução de uma query estruturada isolada", () => {
     expect(captured?.options.allowedTools).toEqual([]);
     expect(captured?.options.settingSources).toEqual([]);
     expect(captured?.options.maxTurns).toBeGreaterThan(0);
+  });
+
+  it("Deve remover a chave $schema do JSON schema antes de enviar ao SDK", async () => {
+    // Arrange — z.toJSONSchema emite "$schema", que faz o CLI ignorar
+    // silenciosamente o output format (run "success" sem structured_output).
+    let captured: { prompt: string; options: AgentQueryOptions } | undefined;
+    const query = (args: { prompt: string; options: AgentQueryOptions }) => {
+      captured = args;
+      return streamOf([
+        {
+          type: "result",
+          subtype: "success",
+          structured_output: { ok: true },
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      ]);
+    };
+
+    // Act
+    await runStructuredQuery(query, {
+      model: "claude-opus-4-8",
+      prompt: { system: "sistema", user: "usuário" },
+      schema: {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        properties: { title: { type: "string" } },
+      },
+    });
+
+    // Assert
+    expect(captured?.options.outputFormat.schema).toEqual({
+      type: "object",
+      properties: { title: { type: "string" } },
+    });
+    expect(captured?.options.outputFormat.schema).not.toHaveProperty("$schema");
   });
 });

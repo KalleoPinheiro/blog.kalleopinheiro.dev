@@ -21,6 +21,41 @@ interface Enveloped<T> {
   data: T;
 }
 
+/**
+ * Admin review/publish buttons are plain `onClick` handlers on client
+ * components (no native `<form>` fallback), so a click that lands before
+ * React finishes hydrating is silently swallowed — the button gets focus but
+ * no request ever fires. Retry the click until the `curationAction` alias
+ * observes a new match, rather than assuming the first click always lands
+ * after hydration.
+ */
+function clickUntilRequestFires(buttonText: string, attemptsLeft = 8): void {
+  cy.get("@curationAction.all")
+    .its("length")
+    .then((before) => {
+      cy.contains("button", buttonText).click();
+      cy.wait(250);
+      cy.get("@curationAction.all")
+        .its("length")
+        .then((after) => {
+          if (after > before) {
+            return;
+          }
+          expect(
+            attemptsLeft,
+            `click on "${buttonText}" never triggered a curationAction request (hydration never completed)`,
+          ).to.be.greaterThan(0);
+          clickUntilRequestFires(buttonText, attemptsLeft - 1);
+        });
+    });
+}
+
+/** Retries the click until it registers, then waits on the single request it triggered. */
+function clickAndWaitForAction(buttonText: string): void {
+  clickUntilRequestFires(buttonText);
+  cy.wait("@curationAction");
+}
+
 /** POSTs to a routine endpoint with the Bearer token + a fresh Idempotency-Key. */
 function routinePost<T>(
   path: string,
@@ -61,8 +96,7 @@ function createAndApproveProposal(apiKey: string): Cypress.Chainable<string> {
     // 2. Admin approves the proposal on its detail page.
     cy.visit(`/admin/curation/proposals/${proposal.id}`);
     cy.contains(PROPOSAL_TITLE).should("be.visible");
-    cy.contains("button", "aprovar").click();
-    cy.wait("@curationAction"); // proposal is approved server-side
+    clickAndWaitForAction("aprovar"); // proposal is approved server-side
     return cy.wrap(proposal.id as string);
   });
 }
@@ -90,12 +124,10 @@ function createApproveAndPublishDraft(apiKey: string, proposalId: string) {
     // 4. Admin approves the draft, then publishes it.
     cy.visit(`/admin/curation/drafts/${draft.id}`);
     cy.contains(DRAFT_TITLE).should("be.visible");
-    cy.contains("button", "aprovar").click();
-    cy.wait("@curationAction"); // draft is approved server-side
+    clickAndWaitForAction("aprovar"); // draft is approved server-side
     // Re-visit for a fresh render that shows the publish control.
     cy.visit(`/admin/curation/drafts/${draft.id}`);
-    cy.contains("button", "publicar").click();
-    cy.wait("@curationAction"); // draft is published, Post created
+    clickAndWaitForAction("publicar"); // draft is published, Post created
   });
 }
 

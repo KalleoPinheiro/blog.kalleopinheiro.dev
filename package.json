@@ -2,6 +2,7 @@
   "name": "blog",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.9.0",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -14,12 +15,12 @@
     "db:down": "docker compose down",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx scripts/db-seed.ts",
+    "db:seed": "tsx --env-file-if-exists=.env.local scripts/db-seed.ts",
     "db:reset": "echo '⚠️  DESTRUCTIVE: drops the local DB volume (docker compose down -v) and all its data. Ctrl-C within 5s to abort…' && sleep 5 && docker compose down -v && docker compose up -d --wait db && pnpm db:migrate && pnpm db:seed",
-    "routine:ingest": "tsx routines/ingest.ts",
-    "routine:ideate": "tsx routines/ideate.ts",
-    "routine:enrich": "tsx routines/enrich.ts",
-    "routine:ideate:smoke": "tsx --env-file=.env.local routines/agent-sdk-smoke.ts",
+    "routine:ingest": "tsx --env-file-if-exists=.env.local routines/ingest.ts",
+    "routine:ideate": "tsx --env-file-if-exists=.env.local routines/ideate.ts",
+    "routine:enrich": "tsx --env-file-if-exists=.env.local routines/enrich.ts",
+    "routine:ideate:smoke": "tsx --env-file-if-exists=.env.local routines/agent-sdk-smoke.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "cypress run",
@@ -60,6 +61,7 @@
     "@vitest/ui": "^4.1.7",
     "babel-plugin-react-compiler": "1.0.0",
     "cypress": "^15.16.0",
+    "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
     "jsdom": "^29.1.1",
     "markdownlint-cli2": "^0.22.1",
@@ -67,10 +69,5 @@
     "tsx": "4.22.4",
     "typescript": "^5",
     "vitest": "^4.1.7"
-  },
-  "pnpm": {
-    "overrides": {
-      "postcss": "^8.5.10"
-    }
   }
 }
