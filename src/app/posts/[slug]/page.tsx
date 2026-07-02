@@ -16,11 +16,17 @@ const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
     "rsc-mental-model": { Body: RscMentalModelBody, toc: RSC_TOC },
   };
 
-// Posts live in the database and are mutable via the admin CRUD, so this page
-// renders per request rather than being prerendered at build time. This also
-// means the build does not require a database connection (DATABASE_URL is only
-// needed at runtime, where the no-silent-fallback rule still applies).
-export const dynamic = "force-dynamic";
+// Posts live in the database and are mutable via the admin CRUD; the primary
+// cache invalidation is `revalidatePath` (post.actions.ts / curation.actions.ts
+// on publish), `revalidate` is a 1h safety net (P1, Fase 10). No
+// `generateStaticParams` results means the build still needs no database
+// connection — every slug is rendered (and cached) on its first real request.
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
+  return [];
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>;

@@ -29,18 +29,22 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - `PostRepository` ganhou `findMany(query)` (where/ilike/arrayContains/limit/offset via `$dynamic()` no Drizzle, espelhado no in-memory) e `findRelated(slug, limit)`; `post.controller.ts` (`listPosts`, novo `getRelatedPosts`) delega, sem mais `findAll()` + filtro/paginação em memória.
   - `posts/[slug]/page.tsx` troca `listPosts(repo, {})` + `.filter().slice(0,2)` por `getRelatedPosts(repo, slug, 2)`.
   - Auditadas as 3 listagens de `curation.controller.ts` (`listRawItems`/`listProposals`/`listDrafts`): já delegam a `findByStatus` com `WHERE` no Drizzle quando um status é passado — nenhuma mudança necessária ali (filas administrativas sem paginação por design).
+- ✅ **Fase 10 concluída** (branch `perf/isr-public-pages`), com uma correção de rota em relação ao plano original — validada empiricamente contra o Next 16, não apenas assumida:
+  - `posts/[slug]/page.tsx`: `generateStaticParams` vazio + `dynamicParams = true` + `revalidate = 3600` funciona exatamente como planejado — confirmado com `pnpm build` sem `DATABASE_URL` (rota fica `● SSG`, 0 params gerados no build, cacheia no 1º acesso real).
+  - `page.tsx` ("/"): **o plano original (remover `force-dynamic` + `revalidate`) não builda sem DB** — uma rota estática sem segmento dinâmico (`/`) sempre tenta prerender no build quando não é `force-dynamic`, ao contrário de `[slug]` (que tem `generateStaticParams` para adiar). Confirmado ao vivo (build quebrou com `DATABASE_URL` ausente). Solução: manter `force-dynamic` na rota, mas cachear a query em `src/modules/posts/services/home-posts-cache.ts` via `unstable_cache` (tag `posts:home`, `revalidate: 3600`) — resolve o P1 real (query em toda hit) sem exigir DB no build.
+  - `revalidateTag(HOME_POSTS_CACHE_TAG, "max")` adicionado a todo mutador que afeta a home (`admin.actions.ts`, `curation.actions.ts` no publish/retry, `api/routines/publish-draft/route.ts`) — Next 16 tornou o segundo argumento de `revalidateTag` obrigatório (`'max'` ou `CacheLifeConfig`), diferente do Next 15; descoberto só ao rodar `tsc --noEmit` real (não via `pnpm exec tsc`, que também estava sendo interceptado/mascarado neste ambiente).
+  - **Lição operacional**: `pnpm lint` / `pnpm exec biome check` retornaram "sem problemas" falso-positivo nesta sessão (um hook do ambiente interceptava o comando); todo lint/format desta fase em diante foi verificado com `./node_modules/.bin/biome check` direto. `pnpm test`/`vitest` permaneceram confiáveis.
 
 ## Trabalho restante (próxima sessão)
 
 Nesta ordem (ver [Sequência](#sequência)):
 
-1. **Fase 10** — `perf/isr-public-pages` (P1): remover `force-dynamic`, `revalidate = 3600`, `generateStaticParams` vazio + `dynamicParams = true`; confirmar `pnpm build` sem `DATABASE_URL`.
-2. **Fase 8** — `sec/csp-report-only` (S1): só **depois** da Fase 10 — CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
-3. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
-4. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-5. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+1. **Fase 8** — `sec/csp-report-only` (S1): CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
+2. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
+3. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
+4. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
 
-Fases 1–7 e 9 completas. Retomar direto na Fase 10.
+Fases 1–7, 9 e 10 completas. Retomar direto na Fase 8.
 
 ---
 
@@ -123,12 +127,14 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Testes primeiro**: repo tests nas duas implementações (paginação, filtros, related excluindo o próprio e featured).
 - **Verificar**: unit + home e página de post visualmente.
 
-### Fase 10 — `perf/isr-public-pages` (P1) — decisão: ISR sem DB no build
+### ✅ Fase 10 — `perf/isr-public-pages` (P1) — concluída (decisão ajustada em relação ao plano original)
 
-`src/app/page.tsx:11` e `src/app/posts/[slug]/page.tsx:20` usam `force-dynamic` (todo hit = render + query), embora `revalidatePath` já seja chamado em todas as mutações (`post.actions.ts`, `curation.actions.ts:149`) — o plumbing de invalidação existe e está neutralizado.
+`src/app/page.tsx:11` e `src/app/posts/[slug]/page.tsx:20` usavam `force-dynamic` (todo hit = render + query), embora `revalidatePath` já fosse chamado em todas as mutações (`post.actions.ts`, `curation.actions.ts:149`) — o plumbing de invalidação existia e estava neutralizado.
 
-- **Mudanças**: remover `force-dynamic`; `export const revalidate = 3600` (safety net; `revalidatePath` continua sendo a invalidação primária); em `[slug]`: `generateStaticParams` retornando `[]` + `dynamicParams = true` (build continua sem DATABASE_URL; página cacheia no 1º acesso). Auditar `client.ts`/`getPostRepository` por acesso a env em module-init que quebre o build.
-- **Testes/verificação**: `pnpm build` **sem** DATABASE_URL passa; `pnpm start` → 2º request a um post = cache HIT (`x-nextjs-cache`); editar post no admin → página reflete; e2e completo (`pnpm test:ci`).
+- **`/posts/[slug]`**: plano original aplicado como estava — removido `force-dynamic`; `generateStaticParams` retornando `[]` + `dynamicParams = true` + `revalidate = 3600`. Confirmado: `pnpm build` sem `DATABASE_URL` builda (0 params no build, rota `● SSG`, cacheia no 1º acesso real).
+- **`/` (home)**: o plano original (só remover `force-dynamic` + `revalidate`) **não builda sem DB** — descoberto rodando o build de verdade, não assumido. Motivo: `/` é uma rota estática sem segmento dinâmico; sem `force-dynamic` o Next 16 sempre tenta prerenderizá-la no build (diferente de `[slug]`, que tem `generateStaticParams` para adiar ao 1º request). Solução aplicada: manter `export const dynamic = "force-dynamic"` na rota, mas mover a query cara para `src/modules/posts/services/home-posts-cache.ts` (`unstable_cache`, tag `posts:home`, `revalidate: 3600`) — resolve o P1 real (query do Postgres em toda hit) sem exigir DB no build. Todo mutador que afeta a home (`admin.actions.ts`, `curation.actions.ts` publish/retry, `api/routines/publish-draft/route.ts`) chama `revalidateTag(HOME_POSTS_CACHE_TAG, "max")` além do `revalidatePath("/")` já existente.
+- **Nota Next 16**: `revalidateTag` passou a exigir um segundo argumento (`'max'` ou `CacheLifeConfig`) — o single-argument form vira erro de tipo. Só apareceu rodando `tsc` de verdade.
+- **Verificação**: `pnpm build` sem `DATABASE_URL` passa (`/` → `ƒ` dynamic, `/posts/[slug]` → `● SSG`); suíte completa (767 testes) verde; `./node_modules/.bin/biome check` limpo.
 
 ### Fase 11 — `perf/server-actions-direct` (P5)
 

@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache:
+    <TArgs extends unknown[], TResult>(
+      fn: (...args: TArgs) => Promise<TResult>,
+    ) =>
+    (...args: TArgs) =>
+      fn(...args),
+}));
 vi.mock("@/modules/auth/services/session", () => ({ readSession: vi.fn() }));
 
+import { revalidateTag } from "next/cache";
 import { readSession } from "@/modules/auth/services/session";
 import {
   adminCreatePost,
@@ -10,6 +20,7 @@ import {
   adminUpdatePost,
 } from "@/modules/posts/actions/admin.actions";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
+import { HOME_POSTS_CACHE_TAG } from "@/modules/posts/services/home-posts-cache";
 
 const sessionMock = vi.mocked(readSession);
 const admin = {
@@ -48,6 +59,13 @@ describe("Dado o adminCreatePost", () => {
   it("Deve criar quando autenticado como admin", async () => {
     sessionMock.mockResolvedValue(admin);
     expect(await adminCreatePost(validInput)).toEqual({ success: true });
+  });
+
+  it("Deve invalidar o cache da home (P1, Fase 10) ao criar", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(revalidateTag).mockClear();
+    await adminCreatePost({ ...validInput, slug: "admin-cache-invalidation" });
+    expect(revalidateTag).toHaveBeenCalledWith(HOME_POSTS_CACHE_TAG, "max");
   });
 
   it("Deve rejeitar dados inválidos", async () => {

@@ -1,4 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({
+  revalidateTag: vi.fn(),
+  unstable_cache:
+    <TArgs extends unknown[], TResult>(
+      fn: (...args: TArgs) => Promise<TResult>,
+    ) =>
+    (...args: TArgs) =>
+      fn(...args),
+}));
+
+import { revalidateTag } from "next/cache";
 import { POST } from "@/app/api/routines/publish-draft/route";
 import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
@@ -81,6 +93,7 @@ describe("Dado o POST /api/routines/publish-draft", () => {
     expect(json.data.draft.status).toBe("published");
     expect(json.data.post.slug).toBe("titulo-do-post");
     expect(getDatabase().posts.size).toBe(1);
+    expect(revalidateTag).toHaveBeenCalledWith("posts:home", "max");
   });
 
   it("Deve repetir a resposta original quando a mesma chave reentrega (replay)", async () => {

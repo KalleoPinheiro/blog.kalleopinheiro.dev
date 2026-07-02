@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { publishDraft } from "@/modules/curation/api/curation.controller";
 import { withPublishTransaction } from "@/modules/curation/data/publish.transaction";
 import { publishDraftInputSchema } from "@/modules/curation/domain/publish-draft.schema";
 import { runPublishSideEffects } from "@/modules/curation/services/publish-side-effects";
+import { HOME_POSTS_CACHE_TAG } from "@/modules/posts/services/home-posts-cache";
 import { runRoutinePost } from "@/modules/routines/api/routine-post";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +30,7 @@ export async function POST(request: Request): Promise<Response> {
         return { status: 409, body: { success: false, error: { message } } };
       }
       await runPublishSideEffects({ post: result.post, draft: result.draft });
+      revalidateTag(HOME_POSTS_CACHE_TAG, "max");
       return {
         status: 201,
         body: {

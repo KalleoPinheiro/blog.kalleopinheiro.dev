@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { readSession } from "@/modules/auth/services/session";
 import { createPost, removePost, updatePost } from "../api/post.controller";
 import { getPostRepository } from "../data/post.repository";
 import { createPostSchema, updatePostSchema } from "../domain/post.schema";
+import { HOME_POSTS_CACHE_TAG } from "../services/home-posts-cache";
 
 export type AdminActionResult =
   | { success: true }
@@ -16,6 +17,7 @@ async function isAdmin(): Promise<boolean> {
 }
 
 function revalidatePosts(): void {
+  revalidateTag(HOME_POSTS_CACHE_TAG, "max");
   revalidatePath("/");
   revalidatePath("/admin");
 }
