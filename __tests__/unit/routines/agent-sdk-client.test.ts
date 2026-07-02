@@ -53,6 +53,23 @@ describe("Dada a coleta do resultado estruturado do Agent SDK", () => {
     );
   });
 
+  it("Deve lançar um erro específico quando o run conclui com sucesso sem structured_output", async () => {
+    // Arrange — o modelo pode encerrar com resposta em texto puro; o SDK ainda
+    // reporta subtype "success", mas sem structured_output.
+    const stream = streamOf([
+      {
+        type: "result",
+        subtype: "success",
+        usage: { input_tokens: 10, output_tokens: 5 },
+      },
+    ]);
+
+    // Act & Assert
+    await expect(collectStructuredResult(stream)).rejects.toThrow(
+      /without structured_output/,
+    );
+  });
+
   it("Deve lançar quando o stream termina sem uma mensagem result", async () => {
     // Arrange
     const stream = streamOf([{ type: "assistant" }, { type: "system" }]);
