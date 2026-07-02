@@ -95,6 +95,7 @@ function makeDynamicChain(
       calls.offsetArg = n;
       return chain;
     },
+    // biome-ignore lint/suspicious/noThenProperty: mirrors Drizzle's thenable query-builder shape
     then: (
       resolve: (value: PostRow[]) => void,
       reject?: (reason: unknown) => void,
