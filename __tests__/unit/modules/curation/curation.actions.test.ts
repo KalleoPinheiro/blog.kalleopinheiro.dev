@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache:
+    <TArgs extends unknown[], TResult>(
+      fn: (...args: TArgs) => Promise<TResult>,
+    ) =>
+    (...args: TArgs) =>
+      fn(...args),
+}));
 vi.mock("@/modules/auth/services/session", () => ({ readSession: vi.fn() }));
 // Mock the cover-image service so the post-commit side effect never hits the
 // network. generateCoverImage is a no-op stub for every publish test.
@@ -15,6 +24,7 @@ vi.mock("@/modules/curation/services/linkedin.service", () => ({
   crossPostToLinkedIn: vi.fn(),
 }));
 
+import { revalidateTag } from "next/cache";
 import { readSession } from "@/modules/auth/services/session";
 import {
   approveDraftAction,
@@ -40,6 +50,7 @@ import {
   isLinkedInConfigured,
 } from "@/modules/curation/services/linkedin.service";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
+import { HOME_POSTS_CACHE_TAG } from "@/modules/posts/services/home-posts-cache";
 
 const sessionMock = vi.mocked(readSession);
 const admin = {
@@ -250,6 +261,14 @@ describe("Dado o publishDraftAction", () => {
     expect(await publishDraftAction(id)).toEqual({ success: true });
   });
 
+  it("Deve invalidar o cache da home (P1, Fase 10) ao publicar", async () => {
+    sessionMock.mockResolvedValue(admin);
+    vi.mocked(revalidateTag).mockClear();
+    const id = await seedApprovedDraft("publicar-acao-cache");
+    await publishDraftAction(id);
+    expect(revalidateTag).toHaveBeenCalledWith(HOME_POSTS_CACHE_TAG, "max");
+  });
+
   it("Deve disparar a geração de cover image ao publicar", async () => {
     sessionMock.mockResolvedValue(admin);
     const id = await seedApprovedDraft("publicar-acao-cover");
@@ -371,5 +390,19 @@ describe("Dado o retryPublishSideEffectsAction", () => {
     expect(generateCoverImage).toHaveBeenCalledOnce();
     expect(crossPostToLinkedIn).toHaveBeenCalledOnce();
     vi.mocked(isLinkedInConfigured).mockReturnValue(false);
+  });
+
+  it("Deve invalidar o cache da home (P1, Fase 10) ao reexecutar", async () => {
+    sessionMock.mockResolvedValue(admin);
+    const draftId = await seedApprovedDraft("retry-cache-invalidation");
+    await publishDraftAction(draftId);
+    const post = await getPostRepository().findBySlug(
+      "retry-cache-invalidation",
+    );
+    vi.mocked(revalidateTag).mockClear();
+
+    await retryPublishSideEffectsAction((post as { id: string }).id);
+
+    expect(revalidateTag).toHaveBeenCalledWith(HOME_POSTS_CACHE_TAG, "max");
   });
 });

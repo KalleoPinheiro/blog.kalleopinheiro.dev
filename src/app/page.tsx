@@ -2,16 +2,19 @@ import { FeaturedCard } from "@/components/FeaturedCard";
 import { Hero } from "@/components/Hero";
 import { PostCard } from "@/components/PostCard";
 import { Sidebar } from "@/components/Sidebar";
-import { listPosts } from "@/modules/posts/api/post.controller";
-import { getPostRepository } from "@/modules/posts/data/post.repository";
+import { getCachedHomePosts } from "@/modules/posts/services/home-posts-cache";
 
-// Posts are database-backed and mutable via the admin CRUD, so the homepage
-// renders per request instead of being prerendered at build time — keeping the
-// build free of any database dependency (DATABASE_URL is a runtime concern).
+// "/" is a param-less top-level route: it always prerenders eagerly at build
+// (verified empirically — Next 16 has no deferred-first-request mechanism for
+// it, unlike a dynamic segment with an empty `generateStaticParams`), so it
+// cannot be made static without a live DB at build time. `force-dynamic`
+// stays; the query itself is cached (see home-posts-cache.ts, P1, Fase 10) so
+// only a cache miss or an explicit `revalidateTag`/`revalidatePath("/")` hits
+// Postgres — not every request.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const posts = await listPosts(getPostRepository(), {});
+  const posts = await getCachedHomePosts();
   const featured = posts.find((p) => p.featured);
   const rest = posts.filter((p) => !p.featured);
 

@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { readSession } from "@/modules/auth/services/session";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
+import { HOME_POSTS_CACHE_TAG } from "@/modules/posts/services/home-posts-cache";
 import {
   approveDraft,
   approveProposal,
@@ -143,6 +144,7 @@ export async function publishDraftAction(
   // Best-effort, post-commit (spec §2.5); shared runner keeps this path in
   // sync with the publish-draft routine (Fase 1).
   await runPublishSideEffects({ post: result.post, draft: result.draft });
+  revalidateTag(HOME_POSTS_CACHE_TAG, "max");
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
@@ -169,6 +171,7 @@ export async function retryPublishSideEffectsAction(
     return { success: false, error: "Rascunho de origem não encontrado" };
   }
   await runPublishSideEffects({ post, draft, notify: false });
+  revalidateTag(HOME_POSTS_CACHE_TAG, "max");
   revalidatePath("/");
   revalidatePath("/admin/curation");
   return { success: true };
