@@ -51,15 +51,7 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 
 ## Trabalho restante (próxima sessão)
 
-**Única fase que falta: Fase 13** — `perf/db-pool` (P6). Todas as demais (1–12) estão completas, commitadas e com PR aberto (ver [PRs abertos](#prs-abertos-nesta-sessão) abaixo).
-
-**Bloqueada em uma pergunta ao usuário** (não é algo que dá pra inspecionar com segurança a partir do código ou do MCP da Vercel — só o valor de `DATABASE_URL` de produção, que é um segredo, não deve ser impresso/lido no chat): o Postgres de produção passa por um pooler transaction-mode (Supabase na porta 6543 / `pooler.supabase.com`, ou Neon com sufixo `-pooler` no host) ou é conexão direta?
-
-- Se pooler → `client.ts:42` (`postgres(url, { max: 1, prepare: false })`) já está correto, **nenhuma mudança de código** — só documentar a decisão e fechar a fase.
-- Se conexão direta em ambiente serverless (Vercel) → `max: 1` por instância continua correto (múltiplas instâncias já paralelizam) — mesma conclusão.
-- Se servidor long-lived com conexão direta (não é o caso da Vercel, mas checar) → subir `max` para 5–10 e reavaliar `prepare`.
-
-Assim que essa resposta existir, a fase é só confirmar (ou, no caso raro do 3º cenário, um ajuste de uma linha em `client.ts`) — não precisa reabrir nenhuma outra fase.
+Plano completo (Fases 1–13). Único pendente operacional: aplicar a troca de `DATABASE_URL` de produção (conexão direta → Supabase transaction pooler, porta 6543) no Vercel e em `.env.production` local — ação manual do usuário, ver seção Fase 13 abaixo (não há tool de MCP do Vercel para editar env vars, e o valor é segredo — não deve ser lido/colado no chat).
 
 Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
@@ -70,7 +62,7 @@ Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero viola
 3. #133/#134/#135 — Fases 8/11/12, mergeados em pilha (`sec/csp-report-only` → `perf/isr-public-pages` → `perf/server-actions-direct` → `perf/routines-concurrency`), mas **não** em `main` (a pilha nunca teve um PR final apontando pra `main`).
 4. **#136 — Fases 8+11+12 → `main`** (`perf/routines-concurrency` rebaseado em `main` pós-#132; um commit duplicado da Fase 10 — `d02b0ee` — foi dropado no rebase por já estar em `main` via #132, mantendo a versão do comentário de `home-posts-cache.ts` que já estava em `main`). 786 testes, `biome check`, `pnpm build` sem `DATABASE_URL` — todos verdes. **Aberto, aguardando review/merge.**
 
-Só Fase 13 falta depois do merge do #136 (ver seção seguinte).
+Fase 13 fechada (ver seção própria); só falta o merge do #136.
 
 ---
 
@@ -178,13 +170,16 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Testes**: `concurrency.test.ts` — Dado N itens e limite K / Deve manter no máx K em voo; Dado shouldStop true / Deve não iniciar novas tarefas (na entrada e no meio). Cada runner ganhou um teste equivalente de "no máx K em voo" com `concurrency: 2`. Os 2 testes pré-existentes de "para no meio do orçamento, 1 chamada" precisaram fixar `concurrency: 1` — ver nota na seção Status acima sobre por que a concorrência real (3) torna essa asserção específica não-determinística por natureza.
 - **Verificado**: suíte completa + `biome check` + `tsc --noEmit`. Não rodei `pnpm routine:ingest` ao vivo (dependências externas indisponíveis neste ambiente) — ver nota na seção Status.
 
-### ✅ Fase 13 — `perf/db-pool` (P6) — concluída (só investigação, sem mudança de código)
+### ✅ Fase 13 — `perf/db-pool` (P6) — concluída
 
-`client.ts:42` usa `postgres(url, { max: 1, prepare: false })`. Usuário confirmou: prod é Supabase, conexão direta (porta 5432), Vercel serverless.
+`client.ts:42` usa `postgres(url, { max: 1, prepare: false })`. Usuário confirmou inicialmente conexão direta (porta 5432); em seguida, decisão final: migrar prod para o **Supabase transaction pooler (Supavisor, porta 6543)** — modo correto para Vercel serverless (muitas conexões curtas e stateless por invocação; conexão direta esgota o limite do Postgres sob concorrência, e é IPv6-only sem o add-on IPv4 pago).
 
-- **Decisão**: `max:1` por instância já está correto — em serverless cada invocação/instância abre sua própria conexão; múltiplas instâncias paralelizam naturalmente, subir `max` por instância não ajuda e só aumenta risco de esgotar o limite de conexões do Postgres. Cenário do plano que justificaria `max` maior (servidor long-lived com conexão direta) não se aplica — Vercel não é long-lived.
-- **`prepare: false` mantido**: não é requisito de correção (conexão direta suporta prepared statements), mas trocar não traz benefício em serverless (cada invocação é uma conexão nova de vida curta) e evitar prepared statements reduz superfície de cache de plano obsoleto entre cold starts. Sem mudança.
-- **Nenhuma mudança de código necessária.** Plano de Hardening está completo (Fases 1–13).
+- **Código**: nenhuma mudança em `client.ts` — `max: 1` e `prepare: false` já são exatamente a config recomendada pro transaction pooler (pooler transaction-mode não suporta prepared statements; `max:1` por instância é o padrão serverless recomendado pela Supabase/Vercel).
+- **Config (ação manual, fora deste repo — segredo, não editado via chat)**: trocar `DATABASE_URL` para o endpoint do transaction pooler (mesmo usuário `postgres.<PROJECT_REF>`, porta **6543**, host do pooler em vez do host de conexão direta) em dois lugares:
+  1. Vercel → Project Settings → Environment Variables → `DATABASE_URL` (Production) — sem tool de MCP do Vercel pra isso, editar direto no dashboard ou via `vercel env` (CLI não instalada neste ambiente).
+  2. `.env.production` local (gitignored, só referência de dev) — editar manualmente.
+- **Depois de trocar**: redeploy na Vercel e confirmar `/api/healthcheck` (com Bearer) reportando `database: ok`.
+- Plano de Hardening completo (Fases 1–13); único item que sai do escopo de código é essa troca de env var em produção.
 
 ---
 
