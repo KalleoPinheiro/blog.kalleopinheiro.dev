@@ -185,11 +185,13 @@ describe("Dada a orquestração do Ideate", () => {
       .fn()
       .mockResolvedValue(generated({ inputTokens: 60, outputTokens: 60 }));
 
-    // Act
+    // Act: concurrency 1 keeps this deterministic — the budget-stop check
+    // (not the concurrency pool) is what this test exercises.
     const summary = await runIdeate({
       client: clientWith(listRawItems, submitProposal),
       generate,
       budget: createTokenBudget(100),
+      concurrency: 1,
       logger: silentLogger,
     });
 
@@ -244,5 +246,39 @@ describe("Dada a orquestração do Ideate", () => {
     // Assert: the failure is swallowed by the noop logger, not rethrown
     expect(summary.failed).toBe(1);
     expect(DEFAULT_IDEATE_LIMIT).toBeGreaterThan(0);
+  });
+
+  it("Deve processar itens em paralelo, respeitando o limite de concorrência (P4, Fase 12)", async () => {
+    // Arrange: 6 queued items, concurrency capped at 2.
+    const queued = Array.from({ length: 6 }, (_, i) => rawItem(`item-${i}`));
+    const listRawItems = vi
+      .fn<RoutinesClient["listRawItems"]>()
+      .mockResolvedValue(queued);
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const generate = vi.fn(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      inFlight -= 1;
+      return generated();
+    });
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(listRawItems, submitProposal),
+      generate,
+      limit: 6,
+      concurrency: 2,
+      logger: silentLogger,
+    });
+
+    // Assert: never more than 2 in flight, but more than 1 at some point.
+    expect(maxInFlight).toBeLessThanOrEqual(2);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(summary.processed).toBe(6);
   });
 });

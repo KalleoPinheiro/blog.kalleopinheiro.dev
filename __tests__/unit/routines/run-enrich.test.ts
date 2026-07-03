@@ -188,11 +188,13 @@ describe("Dada a orquestração do Enrich", () => {
       .fn()
       .mockResolvedValue(generated({ inputTokens: 5000, outputTokens: 6000 }));
 
-    // Act
+    // Act: concurrency 1 keeps this deterministic — the budget-stop check
+    // (not the concurrency pool) is what this test exercises.
     const summary = await runEnrich({
       client: clientWith(listProposals, submitDraft),
       generate,
       budget: createTokenBudget(10000),
+      concurrency: 1,
       logger: silentLogger,
     });
 
@@ -247,5 +249,39 @@ describe("Dada a orquestração do Enrich", () => {
     // Assert: the failure is swallowed by the noop logger, not rethrown
     expect(summary.failed).toBe(1);
     expect(DEFAULT_ENRICH_LIMIT).toBeGreaterThan(0);
+  });
+
+  it("Deve processar propostas em paralelo, respeitando o limite de concorrência (P4, Fase 12)", async () => {
+    // Arrange: 6 approved proposals, concurrency capped at 2.
+    const approved = Array.from({ length: 6 }, (_, i) => proposal(`p-${i}`));
+    const listProposals = vi
+      .fn<RoutinesClient["listProposals"]>()
+      .mockResolvedValue(approved);
+    const submitDraft = vi
+      .fn<RoutinesClient["submitDraft"]>()
+      .mockResolvedValue(draftResult({ created: true }));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const generate = vi.fn(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      inFlight -= 1;
+      return generated();
+    });
+
+    // Act
+    const summary = await runEnrich({
+      client: clientWith(listProposals, submitDraft),
+      generate,
+      limit: 6,
+      concurrency: 2,
+      logger: silentLogger,
+    });
+
+    // Assert: never more than 2 in flight, but more than 1 at some point.
+    expect(maxInFlight).toBeLessThanOrEqual(2);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(summary.processed).toBe(6);
   });
 });
