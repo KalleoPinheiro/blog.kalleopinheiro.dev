@@ -9,7 +9,6 @@ import {
 import type { Post } from "@/modules/posts/domain/post.types";
 import type { Database } from "./client";
 import type { InMemoryDatabase } from "./in-memory-database";
-import { type PostInsert, posts as postsTable } from "./schema/posts";
 import { users as usersTable } from "./schema/users";
 
 const GENERATED_EXTRAS = 6;
@@ -56,27 +55,11 @@ export function seedDatabase(database: InMemoryDatabase): void {
   }
 }
 
-function toPostInsert(post: Post): PostInsert {
-  return {
-    id: post.id,
-    slug: post.slug,
-    category: post.category,
-    title: post.title,
-    excerpt: post.excerpt,
-    date: post.date,
-    readMin: post.readMin,
-    author: post.author,
-    featured: post.featured ?? false,
-    tags: post.tags,
-    createdAt: new Date(post.createdAt),
-    updatedAt: new Date(post.updatedAt),
-  };
-}
-
 /**
- * Idempotently seeds Postgres. `ON CONFLICT DO NOTHING` on the stable seed ids
- * makes reruns safe in any environment (local, CI, prod). The audit ISO strings
- * are converted back to `Date` for the timestamp columns.
+ * Idempotently seeds Postgres with the admin user only — sample posts stay
+ * exclusive to the in-memory store (`seedDatabase`); real databases get their
+ * content through the curation pipeline. `ON CONFLICT DO NOTHING` on the
+ * stable seed id makes reruns safe in any environment (local, CI, prod).
  *
  * Refuses to seed a real database with the demo admin defaults: explicit
  * `AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD` are required here (unlike the
@@ -90,10 +73,5 @@ export async function seedPostgres(db: Database): Promise<void> {
     );
   }
 
-  const { posts, users } = buildSeedData();
-  await db
-    .insert(postsTable)
-    .values(posts.map(toPostInsert))
-    .onConflictDoNothing();
-  await db.insert(usersTable).values(users).onConflictDoNothing();
+  await db.insert(usersTable).values([buildAdminUser()]).onConflictDoNothing();
 }
