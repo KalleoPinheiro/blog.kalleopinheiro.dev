@@ -29,10 +29,9 @@ describe("Dado o seedPostgres", () => {
     expect(onConflictDoNothing).toHaveBeenCalledTimes(1);
     expect(insert.mock.calls[0][0]).toBe(usersTable);
     expect(insert).not.toHaveBeenCalledWith(postsTable);
-    const batch = values.mock.calls[0][0] as Array<{
-      email: string;
-      role: string;
-    }>;
+    const batch = values.mock.calls[0][0] as Array<
+      Pick<typeof usersTable.$inferInsert, "email" | "role">
+    >;
     expect(batch).toHaveLength(1);
     expect(batch[0].email).toBe("admin@example.com");
     expect(batch[0].role).toBe("admin");
