@@ -38,16 +38,19 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - `Content-Security-Policy-Report-Only` adicionado em `security-headers.ts`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`. Sem nonce (decisão do plano, evita forçar dynamic rendering e conflitar com o ISR da Fase 10).
   - Escopo derivado de auditoria real do código, não de um template genérico: `next/font/google` baixa as fontes no build (self-hosted, sem `font-src` externo); `style={{}}` inline é usado em toda a UI (exige `style-src 'unsafe-inline'`); cover images vêm do Pollinations.ai keyless (`img-src https:` + `data:`); nenhum fetch/script/websocket de terceiro no client (`connect-src`/`script-src 'self'` bastam).
   - Validado com `pnpm build` + docker Postgres local + `pnpm exec next dev`: as 4 páginas (`/`, `/login`, `/posts/[slug]`, `/admin`) respondem 200/307 normalmente com o header presente; HTML renderizado auditado por `src=`/`href=` externos — só links `<a>` para redes sociais (não cobertos por CSP), zero script/style/img/font de terceiro fora da política.
+- ✅ **Fase 11 concluída** (branch `perf/server-actions-direct`, empilhada sobre `sec/csp-report-only`):
+  - `post.actions.ts` reescrito: as 5 Server Actions (`listPostsAction`, `getPostAction`, `createPostAction`, `updatePostAction`, `deletePostAction`) chamam `post.controller.ts` direto via `getPostRepository()`, sem mais `fetch()` para `/api/posts` — removido o round-trip HTTP same-process, a dupla serialização JSON e a reconstrução de base URL via `x-forwarded-*`/`next/headers`.
+  - `requireAdminSession()` (mesma checagem usada pelas rotas) chamado direto nas 3 actions de escrita; validação Zod mantida com os mesmos schemas das rotas (`createPostSchema`/`updatePostSchema`/`idParamSchema`/`listPostsQuerySchema`) — uma Server Action é seu próprio endpoint de rede, então continua sendo um boundary a validar, não um contexto já confiável.
+  - Shape `ApiResult` preservado integralmente (`post.client-service.ts`, o único consumidor real, não mudou) — `post.actions.test.ts` reescrito para mockar `requireAdminSession` + exercitar o `InMemoryPostRepository` real em vez de mockar `fetch`.
 
 ## Trabalho restante (próxima sessão)
 
 Nesta ordem (ver [Sequência](#sequência)):
 
-1. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
-2. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-3. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+1. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
+2. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
 
-Fases 1–7, 9, 10 e 8 completas. Retomar direto na Fase 11. Antes de promover o CSP de Report-Only para enforce, validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
+Fases 1–7, 9, 10, 8 e 11 completas. Retomar direto na Fase 12. Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
 ---
 
@@ -139,13 +142,13 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Nota Next 16**: `revalidateTag` passou a exigir um segundo argumento (`'max'` ou `CacheLifeConfig`) — o single-argument form vira erro de tipo. Só apareceu rodando `tsc` de verdade.
 - **Verificação**: `pnpm build` sem `DATABASE_URL` passa (`/` → `ƒ` dynamic, `/posts/[slug]` → `● SSG`); suíte completa (767 testes) verde; `./node_modules/.bin/biome check` limpo.
 
-### Fase 11 — `perf/server-actions-direct` (P5)
+### ✅ Fase 11 — `perf/server-actions-direct` (P5) — concluída
 
-`post.actions.ts:33-48` fazem `fetch()` HTTP para a própria API (`/api/posts`) — round-trip + dupla serialização + re-auth desnecessários.
+`post.actions.ts:33-48` faziam `fetch()` HTTP para a própria API (`/api/posts`) — round-trip + dupla serialização desnecessários (não havia re-auth de fato: as rotas de leitura eram públicas e as de escrita checavam `requireAdminSession()` do mesmo jeito que a action passou a checar).
 
-- **Mudanças**: chamar `listPosts`/`getPost`/etc. do controller com `getPostRepository()` diretamente, preservando o shape `ApiResult` para não tocar os callers.
-- **Testes primeiro**: reescrever `post.actions.test.ts` (Deve invocar controller sem fetch HTTP).
-- **Verificar**: CRUD de posts no admin + e2e.
+- **Feito**: `listPosts`/`getPost`/`createPost`/`updatePost`/`removePost` do controller chamados com `getPostRepository()` direto; shape `ApiResult` preservado (único consumidor real, `post.client-service.ts`, inalterado). Validação Zod mantida nas actions (mesmos schemas das rotas) porque uma Server Action continua sendo um boundary de rede.
+- **Testes**: `post.actions.test.ts` reescrito — mocka `requireAdminSession`, exercita o `InMemoryPostRepository` real (sem mais mock de `fetch`).
+- **Verificado**: suíte completa (777 testes) + `pnpm build` sem `DATABASE_URL`.
 
 ### Fase 12 — `perf/routines-concurrency` (P4)
 
