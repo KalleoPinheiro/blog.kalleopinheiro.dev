@@ -42,13 +42,18 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - `post.actions.ts` reescrito: as 5 Server Actions (`listPostsAction`, `getPostAction`, `createPostAction`, `updatePostAction`, `deletePostAction`) chamam `post.controller.ts` direto via `getPostRepository()`, sem mais `fetch()` para `/api/posts` — removido o round-trip HTTP same-process, a dupla serialização JSON e a reconstrução de base URL via `x-forwarded-*`/`next/headers`.
   - `requireAdminSession()` (mesma checagem usada pelas rotas) chamado direto nas 3 actions de escrita; validação Zod mantida com os mesmos schemas das rotas (`createPostSchema`/`updatePostSchema`/`idParamSchema`/`listPostsQuerySchema`) — uma Server Action é seu próprio endpoint de rede, então continua sendo um boundary a validar, não um contexto já confiável.
   - Shape `ApiResult` preservado integralmente (`post.client-service.ts`, o único consumidor real, não mudou) — `post.actions.test.ts` reescrito para mockar `requireAdminSession` + exercitar o `InMemoryPostRepository` real em vez de mockar `fetch`.
+- ✅ **Fase 12 concluída** (branch `perf/routines-concurrency`, empilhada sobre `perf/server-actions-direct`):
+  - Novo `routines/lib/concurrency.ts` — `mapWithConcurrency(items, limit, fn, shouldStop?)`: pool de workers (work-stealing sobre um cursor compartilhado, não lotes fixos), limite padrão `DEFAULT_CONCURRENCY = 3`. `shouldStop` é checado por cada worker **antes de puxar o próximo item** (nunca no meio de um item já em voo) — exatamente o texto do plano.
+  - `run-ingest.ts`, `run-ideate.ts`, `run-enrich.ts`: laço sequencial trocado por `mapWithConcurrency`; cada um ganhou um `concurrency?: number` opcional (default 3). `run-ideate`/`run-enrich` passam `shouldStop = () => budget?.isExhausted()`, com log de "budget esgotado" guardado para disparar só uma vez mesmo com múltiplos workers detectando o esgotamento quase simultaneamente.
+  - **`agent-sdk-client.ts` não tocado** (branch em andamento mencionada no plano não mergeou ainda nesta sessão).
+  - **Ajuste de teste necessário e documentado**: os testes originais "para no meio do orçamento, `generate` chamado 1x" partiam de execução estritamente sequencial: com concorrência 3 e um lote de 3 itens, os 3 workers começam antes que o primeiro resultado atualize o orçamento (é assim que concorrência funciona — `shouldStop` só impede iniciar um item *novo*, não cancela os já em voo). Corrigido fixando `concurrency: 1` nesses dois testes específicos (isolam a lógica de parada por orçamento, não a de concorrência); a lógica de concorrência em si ganhou testes dedicados (`concurrency.test.ts` + um teste de "no máx K em voo" em cada um dos 3 runners).
+  - **Verificação**: suíte completa (786 testes) + `./node_modules/.bin/biome check` + `tsc --noEmit` limpos. Não rodei `pnpm routine:ingest`/`:ideate` ao vivo (precisam de chaves de API/RSS externas não disponíveis neste ambiente) — cobertura por unit test em vez de smoke manual, diferente das Fases 8/10 (que tinham risco de framework/build e foram verificadas com um servidor real).
 
 ## Trabalho restante (próxima sessão)
 
 Nesta ordem (ver [Sequência](#sequência)):
 
-1. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-2. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+1. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
 
 Fases 1–7, 9, 10, 8 e 11 completas. Retomar direto na Fase 12. Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
@@ -150,13 +155,13 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Testes**: `post.actions.test.ts` reescrito — mocka `requireAdminSession`, exercita o `InMemoryPostRepository` real (sem mais mock de `fetch`).
 - **Verificado**: suíte completa (777 testes) + `pnpm build` sem `DATABASE_URL`.
 
-### Fase 12 — `perf/routines-concurrency` (P4)
+### ✅ Fase 12 — `perf/routines-concurrency` (P4) — concluída
 
-`run-ideate.ts:74`, `run-enrich.ts:71`, `run-ingest.ts:44-67` processam itens estritamente em sequência (latência = soma de todas as chamadas LLM/HTTP).
+`run-ideate.ts:74`, `run-enrich.ts:71`, `run-ingest.ts:44-67` processavam itens estritamente em sequência (latência = soma de todas as chamadas LLM/HTTP).
 
-- **Mudanças**: novo `routines/lib/concurrency.ts` com `mapWithConcurrency(items, limit, fn)` (sem dependência nova); limite conservador 3 para LLM; `isExhausted()` (budget de tokens) checado **dentro do worker antes de puxar o próximo item**, não por batch. **Não tocar `agent-sdk-client.ts`**; se a branch em andamento mergear antes, rebase.
-- **Testes primeiro**: Dado N itens e limite K / Deve manter no máx K em voo; Dado budget esgotado no meio / Deve não iniciar novas tarefas.
-- **Verificar**: `pnpm routine:ingest` local; testes independentes de ordem.
+- **Feito**: novo `routines/lib/concurrency.ts` com `mapWithConcurrency(items, limit, fn, shouldStop?)` (sem dependência nova); limite conservador 3 (`DEFAULT_CONCURRENCY`) para os 3 runners; `isExhausted()` (budget de tokens) checado **dentro do worker antes de puxar o próximo item**, não por batch. `agent-sdk-client.ts` não tocado (branch em andamento não mergeada ainda).
+- **Testes**: `concurrency.test.ts` — Dado N itens e limite K / Deve manter no máx K em voo; Dado shouldStop true / Deve não iniciar novas tarefas (na entrada e no meio). Cada runner ganhou um teste equivalente de "no máx K em voo" com `concurrency: 2`. Os 2 testes pré-existentes de "para no meio do orçamento, 1 chamada" precisaram fixar `concurrency: 1` — ver nota na seção Status acima sobre por que a concorrência real (3) torna essa asserção específica não-determinística por natureza.
+- **Verificado**: suíte completa + `biome check` + `tsc --noEmit`. Não rodei `pnpm routine:ingest` ao vivo (dependências externas indisponíveis neste ambiente) — ver nota na seção Status.
 
 ### Fase 13 — `perf/db-pool` (P6) — investigação primeiro
 

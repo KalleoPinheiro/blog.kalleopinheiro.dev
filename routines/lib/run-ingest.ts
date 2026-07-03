@@ -1,3 +1,4 @@
+import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
 import type { RoutinesClient } from "./routines-client";
 import type { ItemSource } from "./source";
 
@@ -10,6 +11,8 @@ export interface IngestDeps {
   /** Discovery sources (RSS feeds, dev.to, …) — see {@link ItemSource}. */
   readonly sources: readonly ItemSource[];
   readonly logger?: RoutineLogger;
+  /** Max concurrent `ingestRawItem` calls per source (defaults to {@link DEFAULT_CONCURRENCY}). */
+  readonly concurrency?: number;
 }
 
 /** Tally of one ingest run, returned for logging and exit-code decisions. */
@@ -36,6 +39,7 @@ const noopLogger: RoutineLogger = {
  */
 export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   const logger = deps.logger ?? noopLogger;
+  const concurrency = deps.concurrency ?? DEFAULT_CONCURRENCY;
   let discovered = 0;
   let created = 0;
   let deduplicated = 0;
@@ -52,7 +56,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
     }
 
     discovered += items.length;
-    for (const item of items) {
+    await mapWithConcurrency(items, concurrency, async (item) => {
       try {
         const result = await deps.client.ingestRawItem(item);
         if (result.created) {
@@ -64,7 +68,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
         failed += 1;
         logger.error(`[ingest] item failed: ${item.sourceUrl}`, error);
       }
-    }
+    });
   }
 
   return {
