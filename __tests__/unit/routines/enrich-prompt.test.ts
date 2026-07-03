@@ -27,7 +27,7 @@ const WRITE: DraftWrite = {
   content: "# Edge AI\n\nCorpo.",
   excerpt: "Um resumo.",
   tags: ["ia", "edge"],
-  category: "Engenharia",
+  category: "ia",
   coverImagePrompt: "um data center na borda",
 };
 
@@ -61,6 +61,16 @@ describe("Dada a construção do prompt de enriquecimento", () => {
     expect(user).toContain("- Por que edge");
     expect(user).toContain("- Arquitetura");
   });
+
+  it("Deve listar as categorias válidas no prompt", () => {
+    // Arrange / Act
+    const { system } = buildDraftPrompt(PROPOSAL);
+
+    // Assert
+    for (const category of ["ia", "prompt", "dev", "arch", "ts"]) {
+      expect(system).toContain(category);
+    }
+  });
 });
 
 describe("Dada a validação do draft escrito", () => {
@@ -75,6 +85,24 @@ describe("Dada a validação do draft escrito", () => {
 
     // Act & Assert
     expect(() => parseDraftWrite(invalid)).toThrow();
+  });
+
+  it("Deve lançar quando a categoria não é uma das chaves de Post", () => {
+    // Arrange — publish valida contra o enum de categorias do Post
+    // (ia|prompt|dev|arch|ts); um valor livre falharia só na publicação.
+    const invalid = { ...WRITE, category: "TypeScript" };
+
+    // Act & Assert
+    expect(() => parseDraftWrite(invalid)).toThrow();
+  });
+
+  it("Deve aceitar todas as chaves canônicas de categoria", () => {
+    // Arrange / Act / Assert
+    for (const category of ["ia", "prompt", "dev", "arch", "ts"]) {
+      expect(parseDraftWrite({ ...WRITE, category })).toMatchObject({
+        category,
+      });
+    }
   });
 });
 

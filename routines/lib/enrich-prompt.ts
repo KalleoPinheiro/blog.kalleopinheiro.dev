@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATEGORY_KEYS } from "@/modules/posts/domain/post.schema";
 import type { Generated } from "./budget";
 import type { DraftPayload, Proposal } from "./routines-client";
 
@@ -6,13 +7,17 @@ import type { DraftPayload, Proposal } from "./routines-client";
  * The content the model writes for a draft — everything in the server's
  * `createDraftSchema` except `proposalId` (set from the source proposal) and
  * `slug` (derived deterministically from the title via {@link slugify}).
+ * `category` is constrained to the Post category keys here (and in the
+ * structured-output JSON schema derived from this): publish validates against
+ * that enum, so a free-form value would only fail at publish time (409 for the
+ * admin), long after the model call.
  */
 export const draftWriteSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
   excerpt: z.string().min(1),
   tags: z.array(z.string().min(1)),
-  category: z.string().min(1),
+  category: z.enum(CATEGORY_KEYS),
   coverImagePrompt: z.string().nullable(),
 });
 
@@ -55,6 +60,9 @@ const SYSTEM_PROMPT = [
   "outline, but expand each section with real depth, examples, and a clear",
   "narrative. Also write a one-paragraph excerpt, a category, tags, and an",
   "optional cover-image prompt (or null if none fits).",
+  `The category MUST be one of: ${CATEGORY_KEYS.join(", ")}`,
+  "(ia = AI/LLMs, prompt = prompt engineering, dev = general development,",
+  "arch = software architecture, ts = TypeScript).",
 ].join(" ");
 
 /**
