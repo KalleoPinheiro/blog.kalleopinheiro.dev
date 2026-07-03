@@ -152,13 +152,12 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Testes primeiro**: Dado N itens e limite K / Deve manter no máx K em voo; Dado budget esgotado no meio / Deve não iniciar novas tarefas.
 - **Verificar**: `pnpm routine:ingest` local; testes independentes de ordem.
 
-### ✅ Fase 13 — `perf/db-pool` (P6) — concluída (só investigação, sem mudança de código)
+### Fase 13 — `perf/db-pool` (P6) — investigação primeiro
 
-`client.ts:42` usa `postgres(url, { max: 1, prepare: false })`. Usuário confirmou: prod é Supabase, conexão direta (porta 5432), Vercel serverless.
+`client.ts:42` usa `postgres(url, { max: 1, prepare: false })` (assume pooler transaction-mode). Usuário não sabe se prod tem pooler.
 
-- **Decisão**: `max:1` por instância já está correto — em serverless cada invocação/instância abre sua própria conexão; múltiplas instâncias paralelizam naturalmente, subir `max` por instância não ajuda e só aumenta risco de esgotar o limite de conexões do Postgres. Cenário do plano que justificaria `max` maior (servidor long-lived com conexão direta) não se aplica — Vercel não é long-lived.
-- **`prepare: false` mantido**: não é requisito de correção (conexão direta suporta prepared statements), mas trocar não traz benefício em serverless (cada invocação é uma conexão nova de vida curta) e evitar prepared statements reduz superfície de cache de plano obsoleto entre cold starts. Sem mudança.
-- **Nenhuma mudança de código necessária.** Plano de Hardening está completo (Fases 1–13).
+- **Passo 1**: inspecionar `DATABASE_URL` de produção (host/porta — Supabase pooler usa porta 6543/`pooler.supabase.com`; Neon tem `-pooler` no host) e infra Vercel.
+- **Passo 2**: se pooler → nenhuma mudança (config atual correta). Se direta + serverless → manter `max:1` por instância. Se servidor long-lived direto → subir `max` (5–10) e reavaliar `prepare`.
 
 ---
 
