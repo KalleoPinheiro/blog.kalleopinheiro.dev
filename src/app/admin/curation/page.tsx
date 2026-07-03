@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CurationStatusBadge } from "@/components/admin/CurationStatusBadge";
+import { DraftPublishActions } from "@/components/admin/DraftPublishActions";
 import { DraftReviewActions } from "@/components/admin/DraftReviewActions";
 import { ProposalReviewActions } from "@/components/admin/ProposalReviewActions";
 import { RawItemReviewActions } from "@/components/admin/RawItemReviewActions";
@@ -81,6 +82,7 @@ export default async function CurationQueuePage() {
   );
   const pendingDrafts = drafts.filter((d) => d.status === "pending");
   const editDrafts = drafts.filter((d) => d.status === "edit_requested");
+  const approvedDrafts = drafts.filter((d) => d.status === "approved");
   // Discardable RawItems (spec §2.1): still `new` or `queued`, not yet
   // consumed by ideation. Ingest can create hundreds per run, so only the
   // first RAW_ITEMS_DISPLAY_LIMIT are rendered (with a "showing X of Y"
@@ -148,6 +150,22 @@ export default async function CurationQueuePage() {
           </Card>
         ))}
       </Section>
+
+      {approvedDrafts.length > 0 ? (
+        <Section title="Rascunhos aprovados (prontos para publicar)" empty="">
+          {approvedDrafts.map((draft) => (
+            <Card
+              key={draft.id}
+              href={`/admin/curation/drafts/${draft.id}`}
+              title={draft.title}
+              subtitle={`/${draft.slug}`}
+              status={draft.status}
+            >
+              <DraftPublishActions id={draft.id} />
+            </Card>
+          ))}
+        </Section>
+      ) : null}
 
       {editDrafts.length > 0 ? (
         <Section title="Rascunhos aguardando edição" empty="">

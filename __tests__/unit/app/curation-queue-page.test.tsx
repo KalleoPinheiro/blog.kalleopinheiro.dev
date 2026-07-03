@@ -35,6 +35,13 @@ vi.mock("@/components/admin/ProposalReviewActions", () => ({
 vi.mock("@/components/admin/DraftReviewActions", () => ({
   DraftReviewActions: () => null,
 }));
+vi.mock("@/components/admin/DraftPublishActions", () => ({
+  DraftPublishActions: ({ id }: { id: string }) => (
+    <button type="button" data-testid={`publish-${id}`}>
+      publicar
+    </button>
+  ),
+}));
 vi.mock("@/components/admin/RetrySideEffectsAction", () => ({
   RetrySideEffectsAction: () => null,
 }));
@@ -155,6 +162,35 @@ describe("Dado a página da fila de curadoria", () => {
     expect(
       screen.getByText(/exibindo 10 de 25 itens brutos/i),
     ).toBeInTheDocument();
+  });
+
+  it("Deve listar rascunhos aprovados com ação de publicar", async () => {
+    // Arrange
+    const approved: Draft = {
+      ...draft(2),
+      status: "approved",
+      approvedAt: "2026-07-03T03:44:16.000Z",
+    };
+    vi.mocked(listDrafts).mockResolvedValue([draft(1), approved]);
+
+    // Act
+    await renderPage();
+
+    // Assert
+    expect(
+      screen.getByRole("heading", { name: /rascunhos aprovados/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId(`publish-${approved.id}`)).toBeInTheDocument();
+  });
+
+  it("Não deve exibir a seção de aprovados quando não há rascunho aprovado", async () => {
+    // Arrange / Act
+    await renderPage();
+
+    // Assert
+    expect(
+      screen.queryByRole("heading", { name: /rascunhos aprovados/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("Não deve indicar itens ocultos quando há 10 ou menos", async () => {
