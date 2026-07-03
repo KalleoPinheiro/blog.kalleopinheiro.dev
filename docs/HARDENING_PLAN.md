@@ -51,11 +51,29 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 
 ## Trabalho restante (próxima sessão)
 
-Nesta ordem (ver [Sequência](#sequência)):
+**Única fase que falta: Fase 13** — `perf/db-pool` (P6). Todas as demais (1–12) estão completas, commitadas e com PR aberto (ver [PRs abertos](#prs-abertos-nesta-sessão) abaixo).
 
-1. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+**Bloqueada em uma pergunta ao usuário** (não é algo que dá pra inspecionar com segurança a partir do código ou do MCP da Vercel — só o valor de `DATABASE_URL` de produção, que é um segredo, não deve ser impresso/lido no chat): o Postgres de produção passa por um pooler transaction-mode (Supabase na porta 6543 / `pooler.supabase.com`, ou Neon com sufixo `-pooler` no host) ou é conexão direta?
 
-Fases 1–7, 9, 10, 8 e 11 completas. Retomar direto na Fase 12. Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
+- Se pooler → `client.ts:42` (`postgres(url, { max: 1, prepare: false })`) já está correto, **nenhuma mudança de código** — só documentar a decisão e fechar a fase.
+- Se conexão direta em ambiente serverless (Vercel) → `max: 1` por instância continua correto (múltiplas instâncias já paralelizam) — mesma conclusão.
+- Se servidor long-lived com conexão direta (não é o caso da Vercel, mas checar) → subir `max` para 5–10 e reavaliar `prepare`.
+
+Assim que essa resposta existir, a fase é só confirmar (ou, no caso raro do 3º cenário, um ajuste de uma linha em `client.ts`) — não precisa reabrir nenhuma outra fase.
+
+Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
+
+## PRs abertos nesta sessão
+
+Pilha de PRs empilhados (cada um tem como base o anterior, não `main`), na ordem em que devem ser revisados/mergeados:
+
+1. #131 — Fase 9 (`perf/sql-filters-pagination` → `main`) — **já mergeado**.
+2. #132 — Fase 10 (`perf/isr-public-pages` → `main`).
+3. #133 — Fase 8 (`sec/csp-report-only` → `perf/isr-public-pages`).
+4. #134 — Fase 11 (`perf/server-actions-direct` → `sec/csp-report-only`).
+5. #135 — Fase 12 (`perf/routines-concurrency` → `perf/server-actions-direct`).
+
+Todos com CI verde e comentários do CodeRabbit endereçados (ou sem findings). Mergear em ordem (do mais antigo pro mais novo) para manter a pilha consistente.
 
 ---
 
