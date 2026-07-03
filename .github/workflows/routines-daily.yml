@@ -8,8 +8,12 @@
 # Required GitHub repo secrets:
 #   ROUTINES_BASE_URL   public origin of the deployed app (e.g. https://blog.dev)
 #   ROUTINES_API_KEY    Bearer secret guarding /api/routines/* (matches the app)
-#   ANTHROPIC_API_KEY   Claude API key (ideate + enrich)
-#   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest
+#   One of (the Agent SDK reads whichever is set from the ambient env):
+#   CLAUDE_CODE_OAUTH_TOKEN  Claude Pro/Max subscription token (`claude setup-token`)
+#   ANTHROPIC_API_KEY        Claude API key (pay-per-use credits)
+# Optional repo secrets:
+#   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest (unset → RSS
+#                       source disabled; dev.to and Hacker News still run)
 # Optional repo variables (vars):
 #   ROUTINE_IDEATE_MODEL / ROUTINE_ENRICH_MODEL  override the default model
 #   ROUTINE_DEVTO_TAGS  comma-separated dev.to tags to ingest (Phase D)
@@ -38,6 +42,7 @@ jobs:
     env:
       ROUTINES_BASE_URL: ${{ secrets.ROUTINES_BASE_URL }}
       ROUTINES_API_KEY: ${{ secrets.ROUTINES_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       ROUTINE_RSS_FEEDS: ${{ secrets.ROUTINE_RSS_FEEDS }}
       # dev.to is the only active source for now (one query per tag). Curated to
