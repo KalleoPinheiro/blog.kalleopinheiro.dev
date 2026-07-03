@@ -1,4 +1,5 @@
 import type { TokenBudget } from "./budget";
+import { createBudgetStop } from "./budget-stop";
 import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
 import { type GenerateDraft, toDraftPayload } from "./enrich-prompt";
 import type { RoutinesClient } from "./routines-client";
@@ -70,23 +71,14 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   let created = 0;
   let conflicts = 0;
   let failed = 0;
-  let budgetExhausted = false;
-  let loggedExhausted = false;
 
-  /** Checked by every worker before it pulls the next item (not per-batch). */
-  function shouldStop(): boolean {
-    if (!deps.budget?.isExhausted()) {
-      return false;
-    }
-    budgetExhausted = true;
-    if (!loggedExhausted) {
-      loggedExhausted = true;
-      logger.warn(
-        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
-      );
-    }
-    return true;
-  }
+  const { shouldStop, wasExhausted } = createBudgetStop({
+    budget: deps.budget,
+    logger,
+    label: "enrich",
+    unit: "proposal(s)",
+    getProcessed: () => processed,
+  });
 
   await mapWithConcurrency(
     batch,
@@ -121,6 +113,6 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
     failed,
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
-    budgetExhausted,
+    budgetExhausted: wasExhausted(),
   };
 }

@@ -18,6 +18,7 @@ import {
   updatePostSchema,
 } from "../domain/post.schema";
 import type {
+  ApiError,
   ApiResult,
   CreatePostInput,
   ListPostsQuery,
@@ -26,15 +27,18 @@ import type {
 } from "../domain/post.types";
 
 /** Error branch of `ApiResult`, generic-free so it fits any `ApiResult<T>`. */
-function apiError(message: string) {
+function apiError(message: string): { success: false; error: ApiError } {
   return { success: false as const, error: { message } };
 }
 
 /** Error branch built from a Zod validation failure. */
-function zodApiError(error: z.ZodError) {
+function zodApiError(error: z.ZodError): { success: false; error: ApiError } {
   const { message, issues } = formatZodError(error);
   return { success: false as const, error: { message, issues } };
 }
+
+/** Generic error message for unexpected repository/database failures. */
+const UNEXPECTED_ERROR = apiError("Unexpected error");
 
 const UNAUTHORIZED = apiError("Unauthorized");
 const NOT_FOUND = apiError("Post not found");
@@ -78,8 +82,12 @@ export async function createPostAction(
   if (!parsed.success) {
     return zodApiError(parsed.error);
   }
-  const created = await createPost(getPostRepository(), parsed.data);
-  return { success: true, data: created };
+  try {
+    const created = await createPost(getPostRepository(), parsed.data);
+    return { success: true, data: created };
+  } catch {
+    return UNEXPECTED_ERROR;
+  }
 }
 
 export async function updatePostAction(
@@ -97,12 +105,16 @@ export async function updatePostAction(
   if (!parsedPatch.success) {
     return zodApiError(parsedPatch.error);
   }
-  const updated = await updatePost(
-    getPostRepository(),
-    parsedId.data.id,
-    parsedPatch.data,
-  );
-  return updated ? { success: true, data: updated } : NOT_FOUND;
+  try {
+    const updated = await updatePost(
+      getPostRepository(),
+      parsedId.data.id,
+      parsedPatch.data,
+    );
+    return updated ? { success: true, data: updated } : NOT_FOUND;
+  } catch {
+    return UNEXPECTED_ERROR;
+  }
 }
 
 export async function deletePostAction(id: string): Promise<ApiResult<null>> {
@@ -113,6 +125,10 @@ export async function deletePostAction(id: string): Promise<ApiResult<null>> {
   if (!parsed.success) {
     return zodApiError(parsed.error);
   }
-  const removed = await removePost(getPostRepository(), parsed.data.id);
-  return removed ? { success: true, data: null } : NOT_FOUND;
+  try {
+    const removed = await removePost(getPostRepository(), parsed.data.id);
+    return removed ? { success: true, data: null } : NOT_FOUND;
+  } catch {
+    return UNEXPECTED_ERROR;
+  }
 }

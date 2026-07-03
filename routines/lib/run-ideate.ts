@@ -1,4 +1,5 @@
 import type { TokenBudget } from "./budget";
+import { createBudgetStop } from "./budget-stop";
 import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
 import type { GenerateProposal } from "./ideate-prompt";
 import type { RoutinesClient } from "./routines-client";
@@ -73,23 +74,14 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   let created = 0;
   let conflicts = 0;
   let failed = 0;
-  let budgetExhausted = false;
-  let loggedExhausted = false;
 
-  /** Checked by every worker before it pulls the next item (not per-batch). */
-  function shouldStop(): boolean {
-    if (!deps.budget?.isExhausted()) {
-      return false;
-    }
-    budgetExhausted = true;
-    if (!loggedExhausted) {
-      loggedExhausted = true;
-      logger.warn(
-        `[ideate] token budget exhausted after ${processed} item(s); stopping`,
-      );
-    }
-    return true;
-  }
+  const { shouldStop, wasExhausted } = createBudgetStop({
+    budget: deps.budget,
+    logger,
+    label: "ideate",
+    unit: "item(s)",
+    getProcessed: () => processed,
+  });
 
   await mapWithConcurrency(
     batch,
@@ -125,6 +117,6 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
     failed,
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
-    budgetExhausted,
+    budgetExhausted: wasExhausted(),
   };
 }

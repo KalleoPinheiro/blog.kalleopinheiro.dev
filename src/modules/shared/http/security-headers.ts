@@ -23,9 +23,21 @@ const HSTS_MAX_AGE_SECONDS = 63_072_000;
  *   `cover-image.service.ts`) and may be embedded as data URIs.
  * - `connect-src 'self'`: every fetch is same-origin (API routes); no
  *   third-party client-side calls.
+ * - `report-uri /api/csp-report`: aggregates violations from real production
+ *   traffic centrally, instead of relying on individual visitors happening to
+ *   have devtools open — required to validate "zero violations" below before
+ *   promoting to enforce, not just a formality.
  * Deployed Report-Only first (spec decision): observe violations across
  * home/post/admin/login with zero page breakage, then promote to enforce
- * (`Content-Security-Policy`) in a separate deploy.
+ * (`Content-Security-Policy`) in a separate deploy. Before that promotion,
+ * `script-src 'self'` must be revisited: Next.js App Router streams RSC
+ * hydration data via inline `<script>` tags, which `'self'` blocks without a
+ * nonce or hash — enforcing this policy as-is today would break every page.
+ * A nonce needs to be minted per-request, which forces dynamic rendering and
+ * conflicts with the ISR caching from Fase 10 — the deliberate reason this
+ * policy ships nonce-free in Report-Only rather than enforced. Report-Only
+ * mode never blocks anything (violations are only observed), so this is not a
+ * regression today, but it is a hard blocker for the enforce step.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -37,6 +49,7 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "report-uri /api/csp-report",
 ].join("; ");
 
 /**

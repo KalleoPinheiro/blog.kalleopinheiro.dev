@@ -12,7 +12,10 @@ import {
   listPostsAction,
   updatePostAction,
 } from "@/modules/posts/actions/post.actions";
-import { getPostRepository } from "@/modules/posts/data/post.repository";
+import {
+  getPostRepository,
+  InMemoryPostRepository,
+} from "@/modules/posts/data/post.repository";
 import type { CreatePostInput } from "@/modules/posts/domain/post.types";
 
 const sessionMock = vi.mocked(requireAdminSession);
@@ -101,8 +104,13 @@ describe("Dado o getPostAction", () => {
 
 describe("Dado o createPostAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(null);
+
+    // Act
     const result = await createPostAction(createInput);
+
+    // Assert
     expect(result).toEqual({
       success: false,
       error: { message: "Unauthorized" },
@@ -110,32 +118,69 @@ describe("Dado o createPostAction", () => {
   });
 
   it("Deve criar quando autenticado como admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(admin);
+
+    // Act
     const result = await createPostAction({
       ...createInput,
       slug: "action-create-direct",
     });
+
+    // Assert
     expect(result.success).toBe(true);
     expect(result.success && result.data.slug).toBe("action-create-direct");
+  });
+
+  it("Deve retornar erro genérico quando o repositório lança", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(admin);
+    const spy = vi
+      .spyOn(InMemoryPostRepository.prototype, "create")
+      .mockRejectedValue(new Error("db down"));
+
+    // Act
+    const result = await createPostAction({
+      ...createInput,
+      slug: "action-create-throws",
+    });
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: { message: "Unexpected error" },
+    });
+    spy.mockRestore();
   });
 });
 
 describe("Dado o updatePostAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(null);
+
+    // Act
     const result = await updatePostAction(MISSING_ID, { title: "Novo" });
-    expect(result.success).toBe(false);
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: { message: "Unauthorized" },
+    });
   });
 
   it("Deve atualizar quando autenticado como admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(admin);
     const created = await getPostRepository().create({
       ...createInput,
       slug: "action-update-direct",
     });
 
+    // Act
     const result = await updatePostAction(created.id, { title: "Editado" });
 
+    // Assert
     expect(result).toEqual({
       success: true,
       data: expect.objectContaining({ title: "Editado" }),
@@ -143,40 +188,105 @@ describe("Dado o updatePostAction", () => {
   });
 
   it("Deve retornar 'Post not found' para um id inexistente", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(admin);
+
+    // Act
     const result = await updatePostAction(MISSING_ID, { title: "x" });
+
+    // Assert
     expect(result).toEqual({
       success: false,
       error: { message: "Post not found" },
     });
   });
+
+  it("Deve retornar erro genérico quando o repositório lança", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(admin);
+    const created = await getPostRepository().create({
+      ...createInput,
+      slug: "action-update-throws",
+    });
+    const spy = vi
+      .spyOn(InMemoryPostRepository.prototype, "update")
+      .mockRejectedValue(new Error("db down"));
+
+    // Act
+    const result = await updatePostAction(created.id, { title: "x" });
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: { message: "Unexpected error" },
+    });
+    spy.mockRestore();
+  });
 });
 
 describe("Dado o deletePostAction", () => {
   it("Deve negar quando não há sessão admin", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(null);
+
+    // Act
     const result = await deletePostAction(MISSING_ID);
-    expect(result.success).toBe(false);
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: { message: "Unauthorized" },
+    });
   });
 
   it("Deve retornar sucesso com data nula ao remover", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(admin);
     const created = await getPostRepository().create({
       ...createInput,
       slug: "action-delete-direct",
     });
 
+    // Act
     const result = await deletePostAction(created.id);
 
+    // Assert
     expect(result).toEqual({ success: true, data: null });
   });
 
   it("Deve retornar 'Post not found' para um id inexistente", async () => {
+    // Arrange
     sessionMock.mockResolvedValue(admin);
+
+    // Act
     const result = await deletePostAction(MISSING_ID);
+
+    // Assert
     expect(result).toEqual({
       success: false,
       error: { message: "Post not found" },
     });
+  });
+
+  it("Deve retornar erro genérico quando o repositório lança", async () => {
+    // Arrange
+    sessionMock.mockResolvedValue(admin);
+    const created = await getPostRepository().create({
+      ...createInput,
+      slug: "action-delete-throws",
+    });
+    const spy = vi
+      .spyOn(InMemoryPostRepository.prototype, "remove")
+      .mockRejectedValue(new Error("db down"));
+
+    // Act
+    const result = await deletePostAction(created.id);
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: { message: "Unexpected error" },
+    });
+    spy.mockRestore();
   });
 });

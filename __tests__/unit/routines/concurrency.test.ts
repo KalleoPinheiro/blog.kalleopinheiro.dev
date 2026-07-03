@@ -93,6 +93,34 @@ describe("Dado o mapWithConcurrency", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("Deve processar todos os itens mesmo quando limit é 0", async () => {
+    // Arrange
+    const items = [1, 2, 3];
+    const processed: number[] = [];
+
+    // Act
+    await mapWithConcurrency(items, 0, async (item) => {
+      processed.push(item);
+    });
+
+    // Assert
+    expect(processed.sort()).toEqual([1, 2, 3]);
+  });
+
+  it("Deve processar todos os itens mesmo quando limit é negativo", async () => {
+    // Arrange
+    const items = [1, 2, 3];
+    const processed: number[] = [];
+
+    // Act
+    await mapWithConcurrency(items, -1, async (item) => {
+      processed.push(item);
+    });
+
+    // Assert
+    expect(processed.sort()).toEqual([1, 2, 3]);
+  });
+
   it("Deve limitar o número de workers ao tamanho da lista", async () => {
     // Arrange
     const items = [1, 2];

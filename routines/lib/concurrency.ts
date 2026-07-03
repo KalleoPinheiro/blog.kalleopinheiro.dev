@@ -41,6 +41,7 @@ export async function mapWithConcurrency<TItem>(
     }
   }
 
-  const workerCount = Math.max(0, Math.min(limit, items.length));
+  const workerCount =
+    items.length === 0 ? 0 : Math.max(1, Math.min(limit, items.length));
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 }
