@@ -1,4 +1,6 @@
 import type { TokenBudget } from "./budget";
+import { createBudgetStop } from "./budget-stop";
+import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
 import { type GenerateDraft, toDraftPayload } from "./enrich-prompt";
 import type { RoutinesClient } from "./routines-client";
 import type { RoutineLogger } from "./run-ingest";
@@ -18,6 +20,8 @@ export interface EnrichDeps {
   /** Optional per-run token budget; the run stops once it is exhausted. */
   readonly budget?: TokenBudget;
   readonly logger?: RoutineLogger;
+  /** Max concurrent model calls (defaults to {@link DEFAULT_CONCURRENCY}). */
+  readonly concurrency?: number;
 }
 
 /** Tally of one enrich run, returned for logging and exit-code decisions. */
@@ -58,6 +62,7 @@ const noopLogger: RoutineLogger = {
 export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   const logger = deps.logger ?? noopLogger;
   const limit = deps.limit ?? DEFAULT_ENRICH_LIMIT;
+  const concurrency = deps.concurrency ?? DEFAULT_CONCURRENCY;
 
   const approved = await deps.client.listProposals("approved");
   const batch = approved.slice(0, limit);
@@ -66,43 +71,38 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
   let created = 0;
   let conflicts = 0;
   let failed = 0;
-  let budgetExhausted = false;
 
-  for (const proposal of batch) {
-    // Stop before spending on a call we can't afford — covers a budget that was
-    // already exhausted on entry as well as one exhausted by a prior iteration.
-    if (deps.budget?.isExhausted()) {
-      budgetExhausted = true;
-      logger.warn(
-        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
-      );
-      break;
-    }
-    processed += 1;
-    try {
-      const { value: write, usage } = await deps.generate(proposal);
-      deps.budget?.add(usage);
-      const result = await deps.client.submitDraft(
-        toDraftPayload(proposal, write),
-      );
-      if (result.created) {
-        created += 1;
-      } else if (result.conflict) {
-        conflicts += 1;
+  const { shouldStop, wasExhausted } = createBudgetStop({
+    budget: deps.budget,
+    logger,
+    label: "enrich",
+    unit: "proposal(s)",
+    getProcessed: () => processed,
+  });
+
+  await mapWithConcurrency(
+    batch,
+    concurrency,
+    async (proposal) => {
+      processed += 1;
+      try {
+        const { value: write, usage } = await deps.generate(proposal);
+        deps.budget?.add(usage);
+        const result = await deps.client.submitDraft(
+          toDraftPayload(proposal, write),
+        );
+        if (result.created) {
+          created += 1;
+        } else if (result.conflict) {
+          conflicts += 1;
+        }
+      } catch (error) {
+        failed += 1;
+        logger.error(`[enrich] proposal failed: ${proposal.id}`, error);
       }
-    } catch (error) {
-      failed += 1;
-      logger.error(`[enrich] proposal failed: ${proposal.id}`, error);
-    }
-
-    if (deps.budget?.isExhausted()) {
-      budgetExhausted = true;
-      logger.warn(
-        `[enrich] token budget exhausted after ${processed} proposal(s); stopping`,
-      );
-      break;
-    }
-  }
+    },
+    shouldStop,
+  );
 
   const usage = deps.budget?.usage() ?? { inputTokens: 0, outputTokens: 0 };
   return {
@@ -113,6 +113,6 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
     failed,
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
-    budgetExhausted,
+    budgetExhausted: wasExhausted(),
   };
 }

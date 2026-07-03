@@ -41,4 +41,29 @@ describe("Dado o securityHeaders", () => {
       expect(header.value.length).toBeGreaterThan(0);
     }
   });
+
+  it("Deve incluir um Content-Security-Policy-Report-Only (S1, Fase 8)", () => {
+    // Act
+    const csp = byKey("Content-Security-Policy-Report-Only");
+
+    // Assert: Report-Only first (não bloqueia nada) — promover a enforce em
+    // deploy separado, depois de validar zero violações.
+    expect(csp).toBeDefined();
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("img-src 'self' data: https:");
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("report-uri /api/csp-report");
+  });
+
+  it("Não deve definir um Content-Security-Policy em modo enforce ainda", () => {
+    // Assert: Fase 8 fica em Report-Only até uma validação de zero
+    // violações em produção, promovida em deploy separado (spec).
+    expect(byKey("Content-Security-Policy")).toBeUndefined();
+  });
 });

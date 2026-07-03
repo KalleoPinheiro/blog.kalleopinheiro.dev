@@ -148,4 +148,34 @@ describe("Dada a orquestração do Ingest", () => {
     // Assert
     expect(summary.created).toBe(1);
   });
+
+  it("Deve ingerir itens em paralelo, respeitando o limite de concorrência (P4, Fase 12)", async () => {
+    // Arrange: 6 items from one source, concurrency capped at 2.
+    const items = Array.from({ length: 6 }, (_, i) =>
+      payload(`https://a.dev/${i}`),
+    );
+    const sources = [sourceOf("a", items)];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const ingestRawItem = vi.fn(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      inFlight -= 1;
+      return result({ created: true });
+    });
+
+    // Act
+    const summary = await runIngest({
+      client: clientWith(ingestRawItem),
+      sources,
+      concurrency: 2,
+      logger: silentLogger,
+    });
+
+    // Assert: never more than 2 in flight, but more than 1 at some point.
+    expect(maxInFlight).toBeLessThanOrEqual(2);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(summary.created).toBe(6);
+  });
 });

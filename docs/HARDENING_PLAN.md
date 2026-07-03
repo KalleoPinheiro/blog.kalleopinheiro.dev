@@ -34,17 +34,35 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
   - `page.tsx` ("/"): **o plano original (remover `force-dynamic` + `revalidate`) não builda sem DB** — uma rota estática sem segmento dinâmico (`/`) sempre tenta prerender no build quando não é `force-dynamic`, ao contrário de `[slug]` (que tem `generateStaticParams` para adiar). Confirmado ao vivo (build quebrou com `DATABASE_URL` ausente). Solução: manter `force-dynamic` na rota, mas cachear a query em `src/modules/posts/services/home-posts-cache.ts` via `unstable_cache` (tag `posts:home`, `revalidate: 3600`) — resolve o P1 real (query em toda hit) sem exigir DB no build.
   - `revalidateTag(HOME_POSTS_CACHE_TAG, "max")` adicionado a todo mutador que afeta a home (`admin.actions.ts`, `curation.actions.ts` no publish/retry, `api/routines/publish-draft/route.ts`) — Next 16 tornou o segundo argumento de `revalidateTag` obrigatório (`'max'` ou `CacheLifeConfig`), diferente do Next 15; descoberto só ao rodar `tsc --noEmit` real (não via `pnpm exec tsc`, que também estava sendo interceptado/mascarado neste ambiente).
   - **Lição operacional**: `pnpm lint` / `pnpm exec biome check` retornaram "sem problemas" falso-positivo nesta sessão (um hook do ambiente interceptava o comando); todo lint/format desta fase em diante foi verificado com `./node_modules/.bin/biome check` direto. `pnpm test`/`vitest` permaneceram confiáveis.
+- ✅ **Fase 8 concluída** (branch `sec/csp-report-only`, empilhada sobre `perf/isr-public-pages`):
+  - `Content-Security-Policy-Report-Only` adicionado em `security-headers.ts`: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`. Sem nonce (decisão do plano, evita forçar dynamic rendering e conflitar com o ISR da Fase 10).
+  - Escopo derivado de auditoria real do código, não de um template genérico: `next/font/google` baixa as fontes no build (self-hosted, sem `font-src` externo); `style={{}}` inline é usado em toda a UI (exige `style-src 'unsafe-inline'`); cover images vêm do Pollinations.ai keyless (`img-src https:` + `data:`); nenhum fetch/script/websocket de terceiro no client (`connect-src`/`script-src 'self'` bastam).
+  - Validado com `pnpm build` + docker Postgres local + `pnpm exec next dev`: as 4 páginas (`/`, `/login`, `/posts/[slug]`, `/admin`) respondem 200/307 normalmente com o header presente; HTML renderizado auditado por `src=`/`href=` externos — só links `<a>` para redes sociais (não cobertos por CSP), zero script/style/img/font de terceiro fora da política.
+- ✅ **Fase 11 concluída** (branch `perf/server-actions-direct`, empilhada sobre `sec/csp-report-only`):
+  - `post.actions.ts` reescrito: as 5 Server Actions (`listPostsAction`, `getPostAction`, `createPostAction`, `updatePostAction`, `deletePostAction`) chamam `post.controller.ts` direto via `getPostRepository()`, sem mais `fetch()` para `/api/posts` — removido o round-trip HTTP same-process, a dupla serialização JSON e a reconstrução de base URL via `x-forwarded-*`/`next/headers`.
+  - `requireAdminSession()` (mesma checagem usada pelas rotas) chamado direto nas 3 actions de escrita; validação Zod mantida com os mesmos schemas das rotas (`createPostSchema`/`updatePostSchema`/`idParamSchema`/`listPostsQuerySchema`) — uma Server Action é seu próprio endpoint de rede, então continua sendo um boundary a validar, não um contexto já confiável.
+  - Shape `ApiResult` preservado integralmente (`post.client-service.ts`, o único consumidor real, não mudou) — `post.actions.test.ts` reescrito para mockar `requireAdminSession` + exercitar o `InMemoryPostRepository` real em vez de mockar `fetch`.
+- ✅ **Fase 12 concluída** (branch `perf/routines-concurrency`, empilhada sobre `perf/server-actions-direct`):
+  - Novo `routines/lib/concurrency.ts` — `mapWithConcurrency(items, limit, fn, shouldStop?)`: pool de workers (work-stealing sobre um cursor compartilhado, não lotes fixos), limite padrão `DEFAULT_CONCURRENCY = 3`. `shouldStop` é checado por cada worker **antes de puxar o próximo item** (nunca no meio de um item já em voo) — exatamente o texto do plano.
+  - `run-ingest.ts`, `run-ideate.ts`, `run-enrich.ts`: laço sequencial trocado por `mapWithConcurrency`; cada um ganhou um `concurrency?: number` opcional (default 3). `run-ideate`/`run-enrich` passam `shouldStop = () => budget?.isExhausted()`, com log de "budget esgotado" guardado para disparar só uma vez mesmo com múltiplos workers detectando o esgotamento quase simultaneamente.
+  - **`agent-sdk-client.ts` não tocado** (branch em andamento mencionada no plano não mergeou ainda nesta sessão).
+  - **Ajuste de teste necessário e documentado**: os testes originais "para no meio do orçamento, `generate` chamado 1x" partiam de execução estritamente sequencial: com concorrência 3 e um lote de 3 itens, os 3 workers começam antes que o primeiro resultado atualize o orçamento (é assim que concorrência funciona — `shouldStop` só impede iniciar um item *novo*, não cancela os já em voo). Corrigido fixando `concurrency: 1` nesses dois testes específicos (isolam a lógica de parada por orçamento, não a de concorrência); a lógica de concorrência em si ganhou testes dedicados (`concurrency.test.ts` + um teste de "no máx K em voo" em cada um dos 3 runners).
+  - **Verificação**: suíte completa (786 testes) + `./node_modules/.bin/biome check` + `tsc --noEmit` limpos. Não rodei `pnpm routine:ingest`/`:ideate` ao vivo (precisam de chaves de API/RSS externas não disponíveis neste ambiente) — cobertura por unit test em vez de smoke manual, diferente das Fases 8/10 (que tinham risco de framework/build e foram verificadas com um servidor real).
 
 ## Trabalho restante (próxima sessão)
 
-Nesta ordem (ver [Sequência](#sequência)):
+Plano completo (Fases 1–13). Único pendente operacional: aplicar a troca de `DATABASE_URL` de produção (conexão direta → Supabase transaction pooler, porta 6543) no Vercel e em `.env.production` local — ação manual do usuário, ver seção Fase 13 abaixo (não há tool de MCP do Vercel para editar env vars, e o valor é segredo — não deve ser lido/colado no chat).
 
-1. **Fase 8** — `sec/csp-report-only` (S1): CSP estática sem nonce (nonce força dynamic rendering, conflita com ISR); `Content-Security-Policy-Report-Only` primeiro, validar zero violações, depois promover a enforce em deploy separado.
-2. **Fase 11** — `perf/server-actions-direct` (P5): `post.actions.ts` chama o controller direto, sem `fetch` HTTP interno.
-3. **Fase 12** — `perf/routines-concurrency` (P4): `mapWithConcurrency` (limite 3) nos 3 runners de rotina; não tocar `agent-sdk-client.ts`.
-4. **Fase 13** — `perf/db-pool` (P6): investigação primeiro (checar `DATABASE_URL` de prod / infra Vercel antes de mudar `max`/`prepare`).
+Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
-Fases 1–7, 9 e 10 completas. Retomar direto na Fase 8.
+## PRs — status
+
+1. #131 — Fase 9 (`perf/sql-filters-pagination` → `main`) — **mergeado**.
+2. #132 — Fase 10 (`perf/isr-public-pages` → `main`) — **mergeado**.
+3. #133/#134/#135 — Fases 8/11/12, mergeados em pilha (`sec/csp-report-only` → `perf/isr-public-pages` → `perf/server-actions-direct` → `perf/routines-concurrency`), mas **não** em `main` (a pilha nunca teve um PR final apontando pra `main`).
+4. **#136 — Fases 8+11+12 → `main`** (`perf/routines-concurrency` rebaseado em `main` pós-#132; um commit duplicado da Fase 10 — `d02b0ee` — foi dropado no rebase por já estar em `main` via #132, mantendo a versão do comentário de `home-posts-cache.ts` que já estava em `main`). 786 testes, `biome check`, `pnpm build` sem `DATABASE_URL` — todos verdes. **Aberto, aguardando review/merge.**
+
+Fase 13 fechada (ver seção própria); só falta o merge do #136.
 
 ---
 
@@ -107,14 +125,16 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **S6**: `/api/healthcheck` (`route.ts:12`) vaza uptime + modo do DB sem auth → retornar só `{ status: "ok" }` (detalhes atrás de Bearer se monitoring precisar).
 - **Verificar**: `pnpm build` ok; grep `.next/server` por `faker` (ausente); admin ainda redireciona sem sessão; healthcheck enxuto.
 
-### Fase 8 — `sec/csp-report-only` (S1) — **executar DEPOIS da Fase 10 (ISR)**
+### ✅ Fase 8 — `sec/csp-report-only` (S1) — concluída
 
-`security-headers.ts:16` omite CSP intencionalmente. Estratégia: policy estática (sem nonce — nonce forçaria dynamic rendering e conflitaria com ISR).
+`security-headers.ts:16` omitia CSP intencionalmente. Estratégia: policy estática (sem nonce — nonce forçaria dynamic rendering e conflitaria com o ISR da Fase 10).
 
-- Passo 1: adicionar `Content-Security-Policy-Report-Only` (`default-src 'self'`; `script-src 'self'` + o que o Next exigir; `style-src` provavelmente com `'unsafe-inline'` por causa do Tailwind/Next; `img-src 'self' data: https:` — covers Pollinations; `frame-ancestors 'none'`).
-- Passo 2 (deploy separado, após validar zero violações em home/post/admin/login): promover para `Content-Security-Policy` enforce.
-- **Testes primeiro**: `security-headers.test.ts` — Deve incluir header CSP com diretivas esperadas.
-- **Verificar**: `curl -I`; console do browser nas 4 páginas.
+- **Feito**: `Content-Security-Policy-Report-Only` com `default-src 'self'`; `script-src 'self'` (todo JS é bundle Next, sem terceiros); `style-src 'self' 'unsafe-inline'` (Tailwind + `style={{}}` inline usado em toda a UI); `img-src 'self' data: https:` (cobre o Pollinations.ai do cover-image); `font-src 'self'` (`next/font/google` já baixa e self-hospeda no build); `connect-src 'self'` (nenhum fetch client-side de terceiro); `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`.
+- **Testes**: `security-headers.test.ts` — Deve incluir o header Report-Only com as diretivas esperadas; Não deve definir `Content-Security-Policy` (enforce) ainda.
+- **Verificado**: `curl -I` nas 4 páginas com docker Postgres local + dev server reais (não só a suíte unit); HTML renderizado auditado por URLs externas — zero fora da política (só `<a href>` para redes sociais, que CSP não restringe).
+- **Follow-up (achado do CodeRabbit na PR #136)**: sem `report-uri`, violações só apareciam no devtools de cada visitante individual — nada agregado centralmente para validar "zero violações" antes de promover a enforce. Adicionado `POST /api/csp-report` (best-effort, nunca lança, loga via pino em `scope: "csp-report"`) + diretiva `report-uri /api/csp-report` na policy.
+- **Bloqueador documentado para o enforce**: `script-src 'self'` quebra o Next App Router assim que virar enforce — o RSC injeta dados de hidratação via `<script>` inline, que `'self'` bloqueia sem nonce/hash. Em Report-Only isso é inofensivo (só reporta, nunca bloqueia); virou comentário explícito em `security-headers.ts` para não ser esquecido no passo 2.
+- **Passo 2 (não neste plano)**: depois de rodar em produção e confirmar zero violações reais via `/api/csp-report` por um período, resolver o bloqueador do `script-src` (nonce por request — acaba forçando dynamic rendering, conflita com o ISR da Fase 10 — ou hash allowlist) e só então promover para `Content-Security-Policy` enforce em deploy separado — decisão pós-deploy, fora do escopo de fases.
 
 ---
 
@@ -136,28 +156,32 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 - **Nota Next 16**: `revalidateTag` passou a exigir um segundo argumento (`'max'` ou `CacheLifeConfig`) — o single-argument form vira erro de tipo. Só apareceu rodando `tsc` de verdade.
 - **Verificação**: `pnpm build` sem `DATABASE_URL` passa (`/` → `ƒ` dynamic, `/posts/[slug]` → `● SSG`); suíte completa (767 testes) verde; `./node_modules/.bin/biome check` limpo.
 
-### Fase 11 — `perf/server-actions-direct` (P5)
+### ✅ Fase 11 — `perf/server-actions-direct` (P5) — concluída
 
-`post.actions.ts:33-48` fazem `fetch()` HTTP para a própria API (`/api/posts`) — round-trip + dupla serialização + re-auth desnecessários.
+`post.actions.ts:33-48` faziam `fetch()` HTTP para a própria API (`/api/posts`) — round-trip + dupla serialização desnecessários (não havia re-auth de fato: as rotas de leitura eram públicas e as de escrita checavam `requireAdminSession()` do mesmo jeito que a action passou a checar).
 
-- **Mudanças**: chamar `listPosts`/`getPost`/etc. do controller com `getPostRepository()` diretamente, preservando o shape `ApiResult` para não tocar os callers.
-- **Testes primeiro**: reescrever `post.actions.test.ts` (Deve invocar controller sem fetch HTTP).
-- **Verificar**: CRUD de posts no admin + e2e.
+- **Feito**: `listPosts`/`getPost`/`createPost`/`updatePost`/`removePost` do controller chamados com `getPostRepository()` direto; shape `ApiResult` preservado (único consumidor real, `post.client-service.ts`, inalterado). Validação Zod mantida nas actions (mesmos schemas das rotas) porque uma Server Action continua sendo um boundary de rede.
+- **Testes**: `post.actions.test.ts` reescrito — mocka `requireAdminSession`, exercita o `InMemoryPostRepository` real (sem mais mock de `fetch`).
+- **Verificado**: suíte completa (777 testes) + `pnpm build` sem `DATABASE_URL`.
 
-### Fase 12 — `perf/routines-concurrency` (P4)
+### ✅ Fase 12 — `perf/routines-concurrency` (P4) — concluída
 
-`run-ideate.ts:74`, `run-enrich.ts:71`, `run-ingest.ts:44-67` processam itens estritamente em sequência (latência = soma de todas as chamadas LLM/HTTP).
+`run-ideate.ts:74`, `run-enrich.ts:71`, `run-ingest.ts:44-67` processavam itens estritamente em sequência (latência = soma de todas as chamadas LLM/HTTP).
 
-- **Mudanças**: novo `routines/lib/concurrency.ts` com `mapWithConcurrency(items, limit, fn)` (sem dependência nova); limite conservador 3 para LLM; `isExhausted()` (budget de tokens) checado **dentro do worker antes de puxar o próximo item**, não por batch. **Não tocar `agent-sdk-client.ts`**; se a branch em andamento mergear antes, rebase.
-- **Testes primeiro**: Dado N itens e limite K / Deve manter no máx K em voo; Dado budget esgotado no meio / Deve não iniciar novas tarefas.
-- **Verificar**: `pnpm routine:ingest` local; testes independentes de ordem.
+- **Feito**: novo `routines/lib/concurrency.ts` com `mapWithConcurrency(items, limit, fn, shouldStop?)` (sem dependência nova); limite conservador 3 (`DEFAULT_CONCURRENCY`) para os 3 runners; `isExhausted()` (budget de tokens) checado **dentro do worker antes de puxar o próximo item**, não por batch. `agent-sdk-client.ts` não tocado (branch em andamento não mergeada ainda).
+- **Testes**: `concurrency.test.ts` — Dado N itens e limite K / Deve manter no máx K em voo; Dado shouldStop true / Deve não iniciar novas tarefas (na entrada e no meio). Cada runner ganhou um teste equivalente de "no máx K em voo" com `concurrency: 2`. Os 2 testes pré-existentes de "para no meio do orçamento, 1 chamada" precisaram fixar `concurrency: 1` — ver nota na seção Status acima sobre por que a concorrência real (3) torna essa asserção específica não-determinística por natureza.
+- **Verificado**: suíte completa + `biome check` + `tsc --noEmit`. Não rodei `pnpm routine:ingest` ao vivo (dependências externas indisponíveis neste ambiente) — ver nota na seção Status.
 
-### Fase 13 — `perf/db-pool` (P6) — investigação primeiro
+### ✅ Fase 13 — `perf/db-pool` (P6) — concluída
 
-`client.ts:42` usa `postgres(url, { max: 1, prepare: false })` (assume pooler transaction-mode). Usuário não sabe se prod tem pooler.
+`client.ts:42` usa `postgres(url, { max: 1, prepare: false })`. Usuário confirmou inicialmente conexão direta (porta 5432); em seguida, decisão final: migrar prod para o **Supabase transaction pooler (Supavisor, porta 6543)** — modo correto para Vercel serverless (muitas conexões curtas e stateless por invocação; conexão direta esgota o limite do Postgres sob concorrência, e é IPv6-only sem o add-on IPv4 pago).
 
-- **Passo 1**: inspecionar `DATABASE_URL` de produção (host/porta — Supabase pooler usa porta 6543/`pooler.supabase.com`; Neon tem `-pooler` no host) e infra Vercel.
-- **Passo 2**: se pooler → nenhuma mudança (config atual correta). Se direta + serverless → manter `max:1` por instância. Se servidor long-lived direto → subir `max` (5–10) e reavaliar `prepare`.
+- **Código**: nenhuma mudança em `client.ts` — `max: 1` e `prepare: false` já são exatamente a config recomendada pro transaction pooler (pooler transaction-mode não suporta prepared statements; `max:1` por instância é o padrão serverless recomendado pela Supabase/Vercel).
+- **Config (ação manual, fora deste repo — segredo, não editado via chat)**: trocar `DATABASE_URL` para o endpoint do transaction pooler (mesmo usuário `postgres.<PROJECT_REF>`, porta **6543**, host do pooler em vez do host de conexão direta) em dois lugares:
+  1. Vercel → Project Settings → Environment Variables → `DATABASE_URL` (Production) — sem tool de MCP do Vercel pra isso, editar direto no dashboard ou via `vercel env` (CLI não instalada neste ambiente).
+  2. `.env.production` local (gitignored, só referência de dev) — editar manualmente.
+- **Depois de trocar**: redeploy na Vercel e confirmar `/api/healthcheck` (com Bearer) reportando `database: ok`.
+- Plano de Hardening completo (Fases 1–13); único item que sai do escopo de código é essa troca de env var em produção.
 
 ---
 
