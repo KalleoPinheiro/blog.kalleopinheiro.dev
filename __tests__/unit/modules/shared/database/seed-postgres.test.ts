@@ -14,7 +14,7 @@ describe("Dado o seedPostgres", () => {
     vi.unstubAllEnvs();
   });
 
-  it("Deve inserir posts antes de usuários, em suas tabelas, de forma idempotente", async () => {
+  it("Deve inserir somente o usuário admin, de forma idempotente", async () => {
     // Arrange
     const onConflictDoNothing = vi.fn(() => Promise.resolve());
     const values = vi.fn(() => ({ onConflictDoNothing }));
@@ -24,18 +24,17 @@ describe("Dado o seedPostgres", () => {
     // Act
     await seedPostgres(db);
 
-    // Assert: idempotent upsert on both inserts
-    expect(insert).toHaveBeenCalledTimes(2);
-    expect(onConflictDoNothing).toHaveBeenCalledTimes(2);
-    // First insert targets posts, second targets users (order matters).
-    expect(insert.mock.calls[0][0]).toBe(postsTable);
-    expect(insert.mock.calls[1][0]).toBe(usersTable);
-    expect(insert.mock.invocationCallOrder[0]).toBeLessThan(
-      insert.mock.invocationCallOrder[1],
-    );
-    // The posts batch carries the seeded posts (curated + extras).
-    const firstBatch = values.mock.calls[0][0] as unknown[];
-    expect(firstBatch.length).toBeGreaterThan(0);
+    // Assert: single idempotent upsert targeting users only (no sample posts)
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(onConflictDoNothing).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0][0]).toBe(usersTable);
+    expect(insert).not.toHaveBeenCalledWith(postsTable);
+    const batch = values.mock.calls[0][0] as Array<
+      Pick<typeof usersTable.$inferInsert, "email" | "role">
+    >;
+    expect(batch).toHaveLength(1);
+    expect(batch[0].email).toBe("admin@example.com");
+    expect(batch[0].role).toBe("admin");
   });
 
   it("Deve falhar rápido quando as credenciais de admin estão ausentes", async () => {
