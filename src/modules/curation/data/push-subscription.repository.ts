@@ -6,11 +6,11 @@ import type {
 import { type Database, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import {
   type PushSubscriptionRow,
   pushSubscriptions,
 } from "@/modules/shared/database/schema/push-subscriptions";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for PushSubscriptions (spec §1.4). `register` upserts on

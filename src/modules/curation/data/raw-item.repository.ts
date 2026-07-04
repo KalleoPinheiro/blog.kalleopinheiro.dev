@@ -8,11 +8,11 @@ import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import {
   type RawItemRow,
   rawItems,
 } from "@/modules/shared/database/schema/raw-items";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Resolves the discard target (spec §2.1: `new|queued → discarded`) from the

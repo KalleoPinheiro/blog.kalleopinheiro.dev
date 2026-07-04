@@ -10,9 +10,9 @@ export function logMissingTimestamp(
   entityId: string,
   fieldName: string,
 ): string {
-  logger.warn(
-    `Missing ${fieldName} on ${entityName}`,
-    { entityId, field: fieldName },
-  );
+  logger.warn(`Missing ${fieldName} on ${entityName}`, {
+    entityId,
+    field: fieldName,
+  });
   return new Date().toISOString();
 }

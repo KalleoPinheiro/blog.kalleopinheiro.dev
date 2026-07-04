@@ -2,8 +2,8 @@ import { and, arrayContains, eq, ilike, ne, or } from "drizzle-orm";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import type {
   CreatePostInput,
   ListPostsQuery,
