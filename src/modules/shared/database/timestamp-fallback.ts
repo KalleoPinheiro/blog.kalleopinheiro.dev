@@ -1,4 +1,4 @@
-import { logger } from "@/modules/shared/logger";
+import { logger } from "@/modules/shared/logging/logger";
 
 /**
  * Fallback handler for missing timestamps in database rows. Logs a diagnostic
