@@ -16,6 +16,7 @@ import { getRawItemRepository } from "@/modules/curation/data/raw-item.repositor
 import type {
   Draft,
   DraftStatus,
+  Proposal,
   ProposalStatus,
 } from "@/modules/curation/domain/curation.types";
 import { isLinkedInConfigured } from "@/modules/curation/services/linkedin.service";
@@ -108,78 +109,45 @@ export default async function CurationQueuePage() {
         </p>
       </div>
 
-      <Section title="Propostas pendentes" empty="Nenhuma proposta pendente.">
-        {pendingProposals.map((proposal) => (
-          <Card
-            key={proposal.id}
-            href={`/admin/curation/proposals/${proposal.id}`}
-            title={proposal.title}
-            subtitle={proposal.angle}
-            status={proposal.status}
-          >
-            <ProposalReviewActions id={proposal.id} />
-          </Card>
-        ))}
-      </Section>
+      <ProposalListSection
+        title="Propostas pendentes"
+        empty="Nenhuma proposta pendente."
+        proposals={pendingProposals}
+        renderActions={(proposal) => <ProposalReviewActions id={proposal.id} />}
+      />
 
       {revisionProposals.length > 0 ? (
-        <Section title="Propostas aguardando revisão" empty="">
-          {revisionProposals.map((proposal) => (
-            <Card
-              key={proposal.id}
-              href={`/admin/curation/proposals/${proposal.id}`}
-              title={proposal.title}
-              subtitle={proposal.angle}
-              status={proposal.status}
-              notes={proposal.revisionNotes}
-            />
-          ))}
-        </Section>
+        <ProposalListSection
+          title="Propostas aguardando revisão"
+          empty=""
+          proposals={revisionProposals}
+          getNotes={(proposal) => proposal.revisionNotes}
+        />
       ) : null}
 
-      <Section title="Rascunhos pendentes" empty="Nenhum rascunho pendente.">
-        {pendingDrafts.map((draft) => (
-          <Card
-            key={draft.id}
-            href={`/admin/curation/drafts/${draft.id}`}
-            title={draft.title}
-            subtitle={`/${draft.slug}`}
-            status={draft.status}
-          >
-            <DraftReviewActions id={draft.id} />
-          </Card>
-        ))}
-      </Section>
+      <DraftListSection
+        title="Rascunhos pendentes"
+        empty="Nenhum rascunho pendente."
+        drafts={pendingDrafts}
+        renderActions={(draft) => <DraftReviewActions id={draft.id} />}
+      />
 
       {approvedDrafts.length > 0 ? (
-        <Section title="Rascunhos aprovados (prontos para publicar)" empty="">
-          {approvedDrafts.map((draft) => (
-            <Card
-              key={draft.id}
-              href={`/admin/curation/drafts/${draft.id}`}
-              title={draft.title}
-              subtitle={`/${draft.slug}`}
-              status={draft.status}
-            >
-              <DraftPublishActions id={draft.id} />
-            </Card>
-          ))}
-        </Section>
+        <DraftListSection
+          title="Rascunhos aprovados (prontos para publicar)"
+          empty=""
+          drafts={approvedDrafts}
+          renderActions={(draft) => <DraftPublishActions id={draft.id} />}
+        />
       ) : null}
 
       {editDrafts.length > 0 ? (
-        <Section title="Rascunhos aguardando edição" empty="">
-          {editDrafts.map((draft) => (
-            <Card
-              key={draft.id}
-              href={`/admin/curation/drafts/${draft.id}`}
-              title={draft.title}
-              subtitle={`/${draft.slug}`}
-              status={draft.status}
-              notes={draft.editNotes}
-            />
-          ))}
-        </Section>
+        <DraftListSection
+          title="Rascunhos aguardando edição"
+          empty=""
+          drafts={editDrafts}
+          getNotes={(draft) => draft.editNotes}
+        />
       ) : null}
 
       {pendingSideEffectPosts.length > 0 ? (
@@ -296,6 +264,70 @@ function Section({
         <ul className="flex flex-col gap-4">{children}</ul>
       )}
     </div>
+  );
+}
+
+/** Renders a `Proposal[]` as a `Section` of `Card`s (queue page's proposal queues share this shape). */
+function ProposalListSection({
+  title,
+  empty,
+  proposals,
+  getNotes,
+  renderActions,
+}: {
+  title: string;
+  empty: string;
+  proposals: readonly Proposal[];
+  getNotes?: (proposal: Proposal) => string | null;
+  renderActions?: (proposal: Proposal) => React.ReactNode;
+}) {
+  return (
+    <Section title={title} empty={empty}>
+      {proposals.map((proposal) => (
+        <Card
+          key={proposal.id}
+          href={`/admin/curation/proposals/${proposal.id}`}
+          title={proposal.title}
+          subtitle={proposal.angle}
+          status={proposal.status}
+          notes={getNotes?.(proposal)}
+        >
+          {renderActions?.(proposal)}
+        </Card>
+      ))}
+    </Section>
+  );
+}
+
+/** Renders a `Draft[]` as a `Section` of `Card`s (queue page's draft queues share this shape). */
+function DraftListSection({
+  title,
+  empty,
+  drafts,
+  getNotes,
+  renderActions,
+}: {
+  title: string;
+  empty: string;
+  drafts: readonly Draft[];
+  getNotes?: (draft: Draft) => string | null;
+  renderActions?: (draft: Draft) => React.ReactNode;
+}) {
+  return (
+    <Section title={title} empty={empty}>
+      {drafts.map((draft) => (
+        <Card
+          key={draft.id}
+          href={`/admin/curation/drafts/${draft.id}`}
+          title={draft.title}
+          subtitle={`/${draft.slug}`}
+          status={draft.status}
+          notes={getNotes?.(draft)}
+        >
+          {renderActions?.(draft)}
+        </Card>
+      ))}
+    </Section>
   );
 }
 
