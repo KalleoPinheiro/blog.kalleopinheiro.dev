@@ -51,7 +51,7 @@ Ritual por fase: `git fetch origin main` → branch nova → testes (RED) → im
 
 ## Trabalho restante (próxima sessão)
 
-Plano completo (Fases 1–13). Único pendente operacional: aplicar a troca de `DATABASE_URL` de produção (conexão direta → Supabase transaction pooler, porta 6543) no Vercel e em `.env.production` local — ação manual do usuário, ver seção Fase 13 abaixo (não há tool de MCP do Vercel para editar env vars, e o valor é segredo — não deve ser lido/colado no chat).
+Plano completo (Fases 1–13). Troca de `DATABASE_URL` de produção (conexão direta → Supabase transaction pooler, porta 6543) **realizada** pelo usuário em 2026-07-04 (ação manual, fora do repo — ver Fase 13 abaixo). Falta só confirmar `/api/healthcheck` (com Bearer) reportando `database: ok` contra o pooler, se ainda não checado.
 
 Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero violações reais em produção (console do browser) por um período — não coberto por este plano de fases, é decisão pós-deploy.
 
@@ -178,10 +178,11 @@ Spec §2.5: cross-post LinkedIn deve ser "keyed by Post id" (hoje `linkedin.serv
 
 - **Código**: nenhuma mudança em `client.ts` — `max: 1` e `prepare: false` já são exatamente a config recomendada pro transaction pooler (pooler transaction-mode não suporta prepared statements; `max:1` por instância é o padrão serverless recomendado pela Supabase/Vercel).
 - **Config (ação manual, fora deste repo — segredo, não editado via chat)**: trocar `DATABASE_URL` para o endpoint do transaction pooler (mesmo usuário `postgres.<PROJECT_REF>`, porta **6543**, host do pooler em vez do host de conexão direta) em dois lugares:
-  1. Vercel → Project Settings → Environment Variables → `DATABASE_URL` (Production) — sem tool de MCP do Vercel pra isso, editar direto no dashboard ou via `vercel env` (CLI não instalada neste ambiente).
-  2. `.env.production` local (gitignored, só referência de dev) — editar manualmente.
-- **Depois de trocar**: redeploy na Vercel e confirmar `/api/healthcheck` (com Bearer) reportando `database: ok`.
-- Plano de Hardening completo (Fases 1–13); único item que sai do escopo de código é essa troca de env var em produção.
+  1. Vercel → Project Settings → Environment Variables → `DATABASE_URL` (Production) — sem tool de MCP do Vercel pra isso, editado direto no dashboard ou via `vercel env`.
+  2. `.env.production` local (gitignored, só referência de dev).
+  **Realizado pelo usuário em 2026-07-04.**
+- **Depois de trocar**: redeploy na Vercel e confirmar `/api/healthcheck` (com Bearer) reportando `database: ok` — ainda não confirmado nesta sessão (sem acesso a produção).
+- Plano de Hardening completo (Fases 1–13); único item pendente é essa confirmação do healthcheck contra o pooler novo, e a decisão pós-deploy de promover o CSP para enforce.
 
 ---
 

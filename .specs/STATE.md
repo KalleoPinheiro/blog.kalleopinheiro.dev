@@ -36,17 +36,17 @@
 - **Trade-off**: This step can silently stay undone with nothing in CI to catch it — must be tracked as a manual checklist item, not assumed complete.
 - **Scope**: Vercel Project Settings → Environment Variables (Production `DATABASE_URL`), and the local `.env.production` (gitignored) mirror.
 - **Date**: 2026-07-04
-- **Status**: active
+- **Status**: active — execution done. User confirmed on 2026-07-04 that the production `DATABASE_URL` swap was performed. Not independently verified from this session (no Vercel/production access here) — if `/api/healthcheck` (Bearer-authed) hasn't been checked yet, that's the one remaining confirmation step.
 
 ## Handoff
 
 - **Feature**: `docs/HARDENING_PLAN.md` (13-phase hardening plan; tracked here retroactively — `.specs/` didn't exist while it was executed)
-- **Phase / Task**: All 13 code phases done and merged to `main`. Only Fase 13's manual infra step remains.
-- **Completed**: Fases 1–13 (code side). Verified 2026-07-04 by spot-checking every file in the plan's "Arquivos críticos" list against current `main` (not by trusting the doc's prose) — see verification log below.
+- **Phase / Task**: All 13 code phases done and merged to `main`. Fase 13's manual infra step (DB pooler swap) reported done by the user; only the CSP enforce promotion remains open.
+- **Completed**: Fases 1–13 (code side) — see verification log below. Fase 13's production `DATABASE_URL` swap confirmed done by the user on 2026-07-04 (not independently re-verified from this session).
 - **In-progress**: none (no open branch, no uncommitted code for this plan).
-- **Next step**: User must manually swap `DATABASE_URL` in Vercel (Production) and local `.env.production` to the Supabase transaction pooler (port 6543), then redeploy and confirm `/api/healthcheck` (with `Authorization: Bearer $ROUTINES_API_KEY`) reports `database: ok`. Separately, once in production, watch `/api/csp-report` logs for a period before ever promoting the CSP header from Report-Only to enforcing (see AD-002) — no fixed schedule, a judgment call once zero real violations are observed.
-- **Blockers**: Fase 13's env swap needs Vercel dashboard/CLI access this session doesn't have; the CSP promotion needs live production traffic data that doesn't exist yet.
-- **Uncommitted files**: none (only `docs/HARDENING_PLAN.md` was edited this session, to correct a stale "PR #136 open" line to "merged" — already saved).
+- **Next step**: Confirm `/api/healthcheck` (with `Authorization: Bearer $ROUTINES_API_KEY`) reports `database: ok` against the new pooler connection, if not already checked. Then, once in production, watch `/api/csp-report` logs for a period before ever promoting the CSP header from Report-Only to enforcing (see AD-002) — no fixed schedule, a judgment call once zero real violations are observed. This is the only item left on the whole plan.
+- **Blockers**: The CSP promotion needs live production traffic data that doesn't exist yet (or hasn't been reviewed).
+- **Uncommitted files**: none.
 - **Branch**: `main`
 
 ### Verification log (2026-07-04)
