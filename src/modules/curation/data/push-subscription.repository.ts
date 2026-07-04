@@ -6,6 +6,7 @@ import type {
 import { type Database, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import {
   type PushSubscriptionRow,
   pushSubscriptions,
@@ -108,8 +109,12 @@ export function toPushSubscriptionEntity(
     p256dh: row.p256dh,
     auth: row.auth,
     userAgent: row.userAgent,
-    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
+    createdAt:
+      row.createdAt?.toISOString() ??
+      logMissingTimestamp("PushSubscription", row.id, "createdAt"),
+    updatedAt:
+      row.updatedAt?.toISOString() ??
+      logMissingTimestamp("PushSubscription", row.id, "updatedAt"),
   };
 }
 

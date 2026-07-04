@@ -8,6 +8,7 @@ import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import { type DraftRow, drafts } from "@/modules/shared/database/schema/drafts";
 
 /**
@@ -159,8 +160,12 @@ export function toDraftEntity(row: DraftRow): Draft {
     editNotes: row.editNotes,
     approvedAt: row.approvedAt ? row.approvedAt.toISOString() : null,
     publishedPostId: row.publishedPostId,
-    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
+    createdAt:
+      row.createdAt?.toISOString() ??
+      logMissingTimestamp("Draft", row.id, "createdAt"),
+    updatedAt:
+      row.updatedAt?.toISOString() ??
+      logMissingTimestamp("Draft", row.id, "updatedAt"),
   };
 }
 

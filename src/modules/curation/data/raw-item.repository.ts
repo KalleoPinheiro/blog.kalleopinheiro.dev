@@ -8,6 +8,7 @@ import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import {
   type RawItemRow,
   rawItems,
@@ -171,8 +172,12 @@ export function toRawItemEntity(row: RawItemRow): RawItem {
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     tags: row.tags,
     status: row.status,
-    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
+    createdAt:
+      row.createdAt?.toISOString() ??
+      logMissingTimestamp("RawItem", row.id, "createdAt"),
+    updatedAt:
+      row.updatedAt?.toISOString() ??
+      logMissingTimestamp("RawItem", row.id, "updatedAt"),
   };
 }
 

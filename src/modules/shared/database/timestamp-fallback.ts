@@ -1,0 +1,18 @@
+import { logger } from "@/modules/shared/logger";
+
+/**
+ * Fallback handler for missing timestamps in database rows. Logs a diagnostic
+ * warning and returns the current time as ISO string. Used when a field marked
+ * as notNull in the schema contains null/undefined (data integrity issue).
+ */
+export function logMissingTimestamp(
+  entityName: string,
+  entityId: string,
+  fieldName: string,
+): string {
+  logger.warn(
+    `Missing ${fieldName} on ${entityName}`,
+    { entityId, field: fieldName },
+  );
+  return new Date().toISOString();
+}

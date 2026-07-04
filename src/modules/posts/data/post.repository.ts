@@ -2,6 +2,7 @@ import { and, arrayContains, eq, ilike, ne, or } from "drizzle-orm";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
 import type {
   CreatePostInput,
@@ -160,8 +161,12 @@ export function toPostEntity(row: PostRow): Post {
     coverImageUrl: row.coverImageUrl,
     tags: row.tags,
     linkedinCrossPostedAt: row.linkedinCrossPostedAt?.toISOString() ?? null,
-    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
+    createdAt:
+      row.createdAt?.toISOString() ??
+      logMissingTimestamp("Post", row.id, "createdAt"),
+    updatedAt:
+      row.updatedAt?.toISOString() ??
+      logMissingTimestamp("Post", row.id, "updatedAt"),
   };
 }
 

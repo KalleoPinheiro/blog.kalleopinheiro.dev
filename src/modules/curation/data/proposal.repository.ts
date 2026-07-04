@@ -8,6 +8,7 @@ import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
 import {
   type ProposalRow,
   proposals,
@@ -156,8 +157,12 @@ export function toProposalEntity(row: ProposalRow): Proposal {
     status: row.status,
     revisionNotes: row.revisionNotes,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
+    createdAt:
+      row.createdAt?.toISOString() ??
+      logMissingTimestamp("Proposal", row.id, "createdAt"),
+    updatedAt:
+      row.updatedAt?.toISOString() ??
+      logMissingTimestamp("Proposal", row.id, "updatedAt"),
   };
 }
 
