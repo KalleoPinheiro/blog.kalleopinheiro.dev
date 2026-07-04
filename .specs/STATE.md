@@ -38,6 +38,15 @@
 - **Date**: 2026-07-04
 - **Status**: active — execution done. User confirmed on 2026-07-04 that the production `DATABASE_URL` swap was performed. Not independently verified from this session (no Vercel/production access here) — if `/api/healthcheck` (Bearer-authed) hasn't been checked yet, that's the one remaining confirmation step.
 
+### AD-005
+
+- **Decision**: Not a decision — a logged incident. Documented here (not just as GitHub issue #144) because it changes what future sessions should assume about the automated pipeline.
+- **Reason**: `ROUTINES_BASE_URL` (`blog.kalleopinheiro.dev`) has not resolved DNS since at least 2026-07-03 — confirmed via 3 failed workflow runs (`28654920532`, `28702862690`, a manual dispatch `28711590127`) all failing at the Ingest step with `getaddrinfo ENOTFOUND blog.kalleopinheiro.dev`, and independently via `getent hosts` returning nothing. The Vercel default domain resolves but is behind Deployment Protection/SSO (302 to `vercel.com/sso-api`), so swapping the secret to it isn't a drop-in fix without also handling that.
+- **Trade-off**: Until fixed (Vercel dashboard / DNS registrar, outside this repo), `ingest`/`ideate`/`enrich` produce nothing in production — don't assume the curation pipeline has fresh RawItems/Proposals/Drafts.
+- **Scope**: `.github/workflows/routines-daily.yml`, the `ROUTINES_BASE_URL` repo secret, and any session reasoning about "has the pipeline run recently".
+- **Date**: 2026-07-04
+- **Status**: active — tracked in [GitHub issue #144](https://github.com/KalleoPinheiro/blog.kalleopinheiro.dev/issues/144), unresolved.
+
 ## Handoff
 
 - **Feature**: `docs/HARDENING_PLAN.md` (13-phase hardening plan; tracked here retroactively — `.specs/` didn't exist while it was executed)
