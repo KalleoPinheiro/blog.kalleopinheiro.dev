@@ -1,0 +1,72 @@
+# STATE
+
+## Decisions
+
+### AD-001
+
+- **Decision**: Production Postgres client stays `postgres(url, { max: 1, prepare: false })` regardless of connection target.
+- **Reason**: This is the correct config for Supabase's transaction-mode pooler (Supavisor, port 6543) — that pooler doesn't support prepared statements, and `max: 1` per serverless invocation is the recommended pattern for Vercel (many short-lived, stateless connections). It also happens to be safe for a direct connection.
+- **Trade-off**: None inside the code — the only variable is which host/port the connection string points to (an env var, not code).
+- **Scope**: `src/modules/shared/database/client.ts` and any future DB client changes.
+- **Date**: 2026-07-03
+- **Status**: active
+
+### AD-002
+
+- **Decision**: Roll out CSP as `Content-Security-Policy-Report-Only` first (static policy, no nonce), with a `/api/csp-report` collector, before ever promoting to enforcing `Content-Security-Policy`.
+- **Reason**: A nonce would force dynamic rendering on every page and conflict with the ISR work (Fase 10, home/post caching). Enforcing without first collecting real violation data risks breaking the app in production (Next App Router's inline hydration `<script>` needs `script-src` allowances that aren't safe to guess blind).
+- **Trade-off**: CSP provides no real protection until promoted — it's observability-only during this phase.
+- **Scope**: `src/modules/shared/http/security-headers.ts`, `src/app/api/csp-report/route.ts`, and the eventual enforce-mode follow-up.
+- **Date**: 2026-07-03
+- **Status**: active
+
+### AD-003
+
+- **Decision**: Side-effect retry (cover-image regeneration, LinkedIn cross-post) after a publish failure is minimal scope: DB columns as idempotency guards (`coverImageUrl`, `linkedinCrossPostedAt`) + a manual "Retry side-effects" button in the admin. No automatic retry queue/backoff.
+- **Reason**: User's explicit call — automatic retry infrastructure wasn't worth the complexity for a low-volume personal blog; a human in the loop (the admin) is an acceptable failure-recovery path.
+- **Trade-off**: A failed side-effect stays failed until someone notices it in the admin queue and clicks retry.
+- **Scope**: `src/modules/curation/services/publish-side-effects.ts`, `linkedin.service.ts`, `cover-image.service.ts`, admin curation queue UI.
+- **Date**: 2026-07-03
+- **Status**: active
+
+### AD-004
+
+- **Decision**: The Fase 13 production `DATABASE_URL` swap (direct connection → Supabase transaction pooler, port 6543) is a manual, out-of-repo action — never typed into chat or edited via any automated tool here.
+- **Reason**: The value is a secret; no Vercel MCP tool was wired into this session to edit env vars safely, and pasting secrets into chat is a standing rule regardless.
+- **Trade-off**: This step can silently stay undone with nothing in CI to catch it — must be tracked as a manual checklist item, not assumed complete.
+- **Scope**: Vercel Project Settings → Environment Variables (Production `DATABASE_URL`), and the local `.env.production` (gitignored) mirror.
+- **Date**: 2026-07-04
+- **Status**: active
+
+## Handoff
+
+- **Feature**: `docs/HARDENING_PLAN.md` (13-phase hardening plan; tracked here retroactively — `.specs/` didn't exist while it was executed)
+- **Phase / Task**: All 13 code phases done and merged to `main`. Only Fase 13's manual infra step remains.
+- **Completed**: Fases 1–13 (code side). Verified 2026-07-04 by spot-checking every file in the plan's "Arquivos críticos" list against current `main` (not by trusting the doc's prose) — see verification log below.
+- **In-progress**: none (no open branch, no uncommitted code for this plan).
+- **Next step**: User must manually swap `DATABASE_URL` in Vercel (Production) and local `.env.production` to the Supabase transaction pooler (port 6543), then redeploy and confirm `/api/healthcheck` (with `Authorization: Bearer $ROUTINES_API_KEY`) reports `database: ok`. Separately, once in production, watch `/api/csp-report` logs for a period before ever promoting the CSP header from Report-Only to enforcing (see AD-002) — no fixed schedule, a judgment call once zero real violations are observed.
+- **Blockers**: Fase 13's env swap needs Vercel dashboard/CLI access this session doesn't have; the CSP promotion needs live production traffic data that doesn't exist yet.
+- **Uncommitted files**: none (only `docs/HARDENING_PLAN.md` was edited this session, to correct a stale "PR #136 open" line to "merged" — already saved).
+- **Branch**: `main`
+
+### Verification log (2026-07-04)
+
+Spot-checked every phase against actual `main`, not the plan doc's prose:
+
+| Fase | Claim | File(s) checked | Result |
+|------|-------|------------------|--------|
+| 1 | Shared `runPublishSideEffects` used by both admin action and routine route | `publish-side-effects.ts`, `publish-draft/route.ts`, `curation.actions.ts` | confirmed |
+| 2 | ingest+queue transactional | `curation.controller.ts` (`CurationTransactionRunner`) | confirmed |
+| 3 | `discardRawItem` wired end-to-end | `curation.controller.ts`, `curation.actions.ts` | confirmed |
+| 4 | Publish date formatted in America/Sao_Paulo | `curation.controller.ts:334` | confirmed |
+| 5 | `linkedinCrossPostedAt` keyed guard + retry button | `schema/posts.ts`, `linkedin.service.ts` | confirmed |
+| 6 | `readJsonBody` maxBytes cap + origin-check on 3 cookie-only routes | `http.ts`, `origin-check.ts`, notifications/push routes | confirmed |
+| 7 | `faker` fully removed; single root `proxy.ts`; lean healthcheck | `package.json` (no `faker` hit), `src/proxy.ts` absent, `healthcheck/route.ts` | confirmed |
+| 8 | CSP Report-Only + `/api/csp-report` collector | `security-headers.ts`, `api/csp-report/route.ts` | confirmed |
+| 9 | `findMany`/`findRelated` on Postgres + in-memory adapters | `post.repository.ts` | confirmed |
+| 10 | Home query cached (`unstable_cache`), `[slug]` uses ISR | `page.tsx`, `posts/[slug]/page.tsx` | confirmed |
+| 11 | Server Actions call controller directly, no self-`fetch` | `post.actions.ts` | confirmed |
+| 12 | `mapWithConcurrency` used by all 3 routines | `run-ingest.ts`, `run-ideate.ts`, `run-enrich.ts`, `concurrency.ts` | confirmed |
+| 13 | DB client config already correct for pooler; only env var pending | `client.ts` (`max: 1, prepare: false`) | confirmed — code needs no change |
+
+No leftover code-side task found for any of the 13 phases.
