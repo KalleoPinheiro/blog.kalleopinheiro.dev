@@ -25,7 +25,7 @@ const VALID_WRITE = {
   content: "# Edge AI\n\nUm post longo e detalhado...",
   excerpt: "Lições de rodar modelos na borda.",
   tags: ["ia", "edge"],
-  category: "Infraestrutura",
+  category: "ia",
   coverImagePrompt: null,
 };
 
