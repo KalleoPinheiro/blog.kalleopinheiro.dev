@@ -108,8 +108,8 @@ export function toPushSubscriptionEntity(
     p256dh: row.p256dh,
     auth: row.auth,
     userAgent: row.userAgent,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
+    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
   };
 }
 

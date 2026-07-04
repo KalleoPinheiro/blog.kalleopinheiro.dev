@@ -160,8 +160,8 @@ export function toPostEntity(row: PostRow): Post {
     coverImageUrl: row.coverImageUrl,
     tags: row.tags,
     linkedinCrossPostedAt: row.linkedinCrossPostedAt?.toISOString() ?? null,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
+    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
   };
 }
 

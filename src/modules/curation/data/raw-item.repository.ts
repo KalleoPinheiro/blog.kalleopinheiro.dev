@@ -171,8 +171,8 @@ export function toRawItemEntity(row: RawItemRow): RawItem {
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     tags: row.tags,
     status: row.status,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
+    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
   };
 }
 

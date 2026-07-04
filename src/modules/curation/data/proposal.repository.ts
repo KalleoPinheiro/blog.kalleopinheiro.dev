@@ -156,8 +156,8 @@ export function toProposalEntity(row: ProposalRow): Proposal {
     status: row.status,
     revisionNotes: row.revisionNotes,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
+    updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString(),
   };
 }
 
