@@ -12,7 +12,9 @@ import {
   type ProposalRow,
   proposals,
 } from "@/modules/shared/database/schema/proposals";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
+import {
+  toIsoOrFallback,
+} from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for Proposals. Status changes are intent-named
@@ -157,12 +159,8 @@ export function toProposalEntity(row: ProposalRow): Proposal {
     status: row.status,
     revisionNotes: row.revisionNotes,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-    createdAt:
-      row.createdAt?.toISOString() ??
-      logMissingTimestamp("Proposal", row.id, "createdAt"),
-    updatedAt:
-      row.updatedAt?.toISOString() ??
-      logMissingTimestamp("Proposal", row.id, "updatedAt"),
+    createdAt: toIsoOrFallback(row.createdAt, "Proposal", row.id, "createdAt"),
+    updatedAt: toIsoOrFallback(row.updatedAt, "Proposal", row.id, "updatedAt"),
   };
 }
 

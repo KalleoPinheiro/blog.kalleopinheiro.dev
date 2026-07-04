@@ -12,7 +12,9 @@ import {
   type RawItemRow,
   rawItems,
 } from "@/modules/shared/database/schema/raw-items";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
+import {
+  toIsoOrFallback,
+} from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Resolves the discard target (spec §2.1: `new|queued → discarded`) from the
@@ -172,12 +174,8 @@ export function toRawItemEntity(row: RawItemRow): RawItem {
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     tags: row.tags,
     status: row.status,
-    createdAt:
-      row.createdAt?.toISOString() ??
-      logMissingTimestamp("RawItem", row.id, "createdAt"),
-    updatedAt:
-      row.updatedAt?.toISOString() ??
-      logMissingTimestamp("RawItem", row.id, "updatedAt"),
+    createdAt: toIsoOrFallback(row.createdAt, "RawItem", row.id, "createdAt"),
+    updatedAt: toIsoOrFallback(row.updatedAt, "RawItem", row.id, "updatedAt"),
   };
 }
 

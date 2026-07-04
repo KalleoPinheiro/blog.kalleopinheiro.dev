@@ -1,38 +1,60 @@
-import { describe, expect, it } from "vitest";
-import { logMissingTimestamp } from "@/modules/shared/database/timestamp-fallback";
+import { describe, expect, it, vi } from "vitest";
+import {
+  logMissingTimestamp,
+  toIsoOrFallback,
+} from "@/modules/shared/database/timestamp-fallback";
 
 describe("Dado o logMissingTimestamp", () => {
   it("Deve retornar um ISO string válido", () => {
-    const result = logMissingTimestamp("Post", "123", "createdAt");
+    const mockLogger = { warn: vi.fn() };
+    const result = logMissingTimestamp("Post", "123", "createdAt", mockLogger);
     expect(typeof result).toBe("string");
     expect(() => new Date(result)).not.toThrow();
     expect(new Date(result).toISOString()).toBe(result);
   });
 
-  it("Deve retornar timestamp mais recente que o atual", () => {
+  it("Deve chamar logger.warn com os parâmetros corretos", () => {
+    const mockLogger = { warn: vi.fn() };
+    logMissingTimestamp("Draft", "456", "updatedAt", mockLogger);
+    expect(mockLogger.warn).toHaveBeenCalledOnce();
+    const call = mockLogger.warn.mock.calls[0];
+    expect(call[0]).toMatchObject({
+      scope: "database",
+      entityName: "Draft",
+      entityId: "456",
+      field: "updatedAt",
+    });
+    expect(call[1]).toBe("Missing updatedAt on Draft");
+  });
+
+  it("Deve retornar timestamp no intervalo do call", () => {
+    const mockLogger = { warn: vi.fn() };
     const before = new Date();
-    const result = logMissingTimestamp("Draft", "456", "updatedAt");
+    const result = logMissingTimestamp("RawItem", "789", "createdAt", mockLogger);
     const after = new Date();
     const resultDate = new Date(result);
 
     expect(resultDate.getTime()).toBeGreaterThanOrEqual(before.getTime());
     expect(resultDate.getTime()).toBeLessThanOrEqual(after.getTime());
   });
+});
 
-  it("Deve fazer log e retornar fallback para entityName, entityId e fieldName", () => {
-    // This test verifies the function is called with different parameter combinations
-    // and each returns a valid ISO timestamp fallback
-    const result1 = logMissingTimestamp("Draft", "456", "updatedAt");
-    const result2 = logMissingTimestamp("Post", "789", "createdAt");
-    const result3 = logMissingTimestamp("RawItem", "101", "publishedAt");
+describe("Dado o toIsoOrFallback", () => {
+  it("Deve retornar toISOString quando a data não é null", () => {
+    const date = new Date("2026-07-04T10:30:00Z");
+    const result = toIsoOrFallback(date, "Post", "123", "createdAt");
+    expect(result).toBe(date.toISOString());
+  });
 
-    expect(result1).toBeTruthy();
-    expect(result2).toBeTruthy();
-    expect(result3).toBeTruthy();
+  it("Deve chamar logMissingTimestamp quando a data é null", () => {
+    const mockLogger = { warn: vi.fn() };
+    toIsoOrFallback(null, "Draft", "456", "updatedAt", mockLogger);
+    expect(mockLogger.warn).toHaveBeenCalledOnce();
+  });
 
-    // All should be valid ISO strings
-    expect(new Date(result1).toISOString()).toBe(result1);
-    expect(new Date(result2).toISOString()).toBe(result2);
-    expect(new Date(result3).toISOString()).toBe(result3);
+  it("Deve chamar logMissingTimestamp quando a data é undefined", () => {
+    const mockLogger = { warn: vi.fn() };
+    toIsoOrFallback(undefined, "RawItem", "789", "publishedAt", mockLogger);
+    expect(mockLogger.warn).toHaveBeenCalledOnce();
   });
 });
