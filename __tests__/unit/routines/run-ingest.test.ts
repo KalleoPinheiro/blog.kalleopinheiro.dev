@@ -178,4 +178,36 @@ describe("Dada a orquestração do Ingest", () => {
     expect(maxInFlight).toBeGreaterThan(1);
     expect(summary.created).toBe(6);
   });
+
+  it("Deve diferenciar created, deduplicated, e failed em resultados mistos", async () => {
+    // Arrange
+    const sources = [
+      sourceOf("a", [
+        payload("https://a.dev/1"),
+        payload("https://a.dev/2"),
+        payload("https://a.dev/3"),
+      ]),
+    ];
+    const ingestRawItem = vi
+      .fn<RoutinesClient["ingestRawItem"]>()
+      .mockResolvedValueOnce(result({ created: true, deduplicated: false }))
+      .mockResolvedValueOnce(result({ created: false, deduplicated: true }))
+      .mockRejectedValueOnce(new Error("network error"));
+    const client = clientWith(ingestRawItem);
+
+    // Act
+    const summary = await runIngest({
+      client,
+      sources,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({
+      created: 1,
+      deduplicated: 1,
+      failed: 1,
+      discovered: 3,
+    });
+  });
 });
