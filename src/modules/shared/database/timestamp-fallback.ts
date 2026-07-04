@@ -29,5 +29,8 @@ export function toIsoOrFallback(
   fieldName: string,
   log: Pick<typeof logger, "warn"> = logger,
 ): string {
-  return date?.toISOString() ?? logMissingTimestamp(entityName, entityId, fieldName, log);
+  return (
+    date?.toISOString() ??
+    logMissingTimestamp(entityName, entityId, fieldName, log)
+  );
 }

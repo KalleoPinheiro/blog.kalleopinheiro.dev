@@ -3,9 +3,7 @@ import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
-import {
-  toIsoOrFallback,
-} from "@/modules/shared/database/timestamp-fallback";
+import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 import type {
   CreatePostInput,
   ListPostsQuery,

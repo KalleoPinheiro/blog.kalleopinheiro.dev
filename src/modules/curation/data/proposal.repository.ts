@@ -12,9 +12,7 @@ import {
   type ProposalRow,
   proposals,
 } from "@/modules/shared/database/schema/proposals";
-import {
-  toIsoOrFallback,
-} from "@/modules/shared/database/timestamp-fallback";
+import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for Proposals. Status changes are intent-named

@@ -30,7 +30,12 @@ describe("Dado o logMissingTimestamp", () => {
   it("Deve retornar timestamp no intervalo do call", () => {
     const mockLogger = { warn: vi.fn() };
     const before = new Date();
-    const result = logMissingTimestamp("RawItem", "789", "createdAt", mockLogger);
+    const result = logMissingTimestamp(
+      "RawItem",
+      "789",
+      "createdAt",
+      mockLogger,
+    );
     const after = new Date();
     const resultDate = new Date(result);
 

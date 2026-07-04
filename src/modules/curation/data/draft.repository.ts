@@ -9,9 +9,7 @@ import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type DraftRow, drafts } from "@/modules/shared/database/schema/drafts";
-import {
-  toIsoOrFallback,
-} from "@/modules/shared/database/timestamp-fallback";
+import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for Drafts. Status changes are intent-named transition

@@ -10,9 +10,7 @@ import {
   type PushSubscriptionRow,
   pushSubscriptions,
 } from "@/modules/shared/database/schema/push-subscriptions";
-import {
-  toIsoOrFallback,
-} from "@/modules/shared/database/timestamp-fallback";
+import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for PushSubscriptions (spec §1.4). `register` upserts on

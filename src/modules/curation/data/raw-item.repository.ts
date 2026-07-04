@@ -12,9 +12,7 @@ import {
   type RawItemRow,
   rawItems,
 } from "@/modules/shared/database/schema/raw-items";
-import {
-  toIsoOrFallback,
-} from "@/modules/shared/database/timestamp-fallback";
+import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Resolves the discard target (spec §2.1: `new|queued → discarded`) from the
