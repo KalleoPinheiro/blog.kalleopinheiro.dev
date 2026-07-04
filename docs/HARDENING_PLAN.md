@@ -60,9 +60,9 @@ Antes de promover o CSP de Report-Only para enforce (Fase 8), validar zero viola
 1. #131 — Fase 9 (`perf/sql-filters-pagination` → `main`) — **mergeado**.
 2. #132 — Fase 10 (`perf/isr-public-pages` → `main`) — **mergeado**.
 3. #133/#134/#135 — Fases 8/11/12, mergeados em pilha (`sec/csp-report-only` → `perf/isr-public-pages` → `perf/server-actions-direct` → `perf/routines-concurrency`), mas **não** em `main` (a pilha nunca teve um PR final apontando pra `main`).
-4. **#136 — Fases 8+11+12 → `main`** (`perf/routines-concurrency` rebaseado em `main` pós-#132; um commit duplicado da Fase 10 — `d02b0ee` — foi dropado no rebase por já estar em `main` via #132, mantendo a versão do comentário de `home-posts-cache.ts` que já estava em `main`). 786 testes, `biome check`, `pnpm build` sem `DATABASE_URL` — todos verdes. **Aberto, aguardando review/merge.**
+4. **#136 — Fases 8+11+12 → `main`** (`perf/routines-concurrency` rebaseado em `main` pós-#132; um commit duplicado da Fase 10 — `d02b0ee` — foi dropado no rebase por já estar em `main` via #132, mantendo a versão do comentário de `home-posts-cache.ts` que já estava em `main`). 786 testes, `biome check`, `pnpm build` sem `DATABASE_URL` — todos verdes. **Mergeado.**
 
-Fase 13 fechada (ver seção própria); só falta o merge do #136.
+Fases 1–12 do plano de código estão mergeadas em `main`. Fase 13 fechada (ver seção própria) — resta só a ação manual de troca do `DATABASE_URL` de produção, fora do escopo deste repositório/chat.
 
 ---
 
