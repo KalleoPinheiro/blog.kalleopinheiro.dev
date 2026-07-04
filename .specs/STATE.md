@@ -3,6 +3,7 @@
 ## Decisions
 
 ### AD-001
+
 - **Decision**: Production Postgres client stays `postgres(url, { max: 1, prepare: false })` regardless of connection target.
 - **Reason**: This is the correct config for Supabase's transaction-mode pooler (Supavisor, port 6543) — that pooler doesn't support prepared statements, and `max: 1` per serverless invocation is the recommended pattern for Vercel (many short-lived, stateless connections). It also happens to be safe for a direct connection.
 - **Trade-off**: None inside the code — the only variable is which host/port the connection string points to (an env var, not code).
@@ -11,6 +12,7 @@
 - **Status**: active
 
 ### AD-002
+
 - **Decision**: Roll out CSP as `Content-Security-Policy-Report-Only` first (static policy, no nonce), with a `/api/csp-report` collector, before ever promoting to enforcing `Content-Security-Policy`.
 - **Reason**: A nonce would force dynamic rendering on every page and conflict with the ISR work (Fase 10, home/post caching). Enforcing without first collecting real violation data risks breaking the app in production (Next App Router's inline hydration `<script>` needs `script-src` allowances that aren't safe to guess blind).
 - **Trade-off**: CSP provides no real protection until promoted — it's observability-only during this phase.
@@ -19,6 +21,7 @@
 - **Status**: active
 
 ### AD-003
+
 - **Decision**: Side-effect retry (cover-image regeneration, LinkedIn cross-post) after a publish failure is minimal scope: DB columns as idempotency guards (`coverImageUrl`, `linkedinCrossPostedAt`) + a manual "Retry side-effects" button in the admin. No automatic retry queue/backoff.
 - **Reason**: User's explicit call — automatic retry infrastructure wasn't worth the complexity for a low-volume personal blog; a human in the loop (the admin) is an acceptable failure-recovery path.
 - **Trade-off**: A failed side-effect stays failed until someone notices it in the admin queue and clicks retry.
@@ -27,6 +30,7 @@
 - **Status**: active
 
 ### AD-004
+
 - **Decision**: The Fase 13 production `DATABASE_URL` swap (direct connection → Supabase transaction pooler, port 6543) is a manual, out-of-repo action — never typed into chat or edited via any automated tool here.
 - **Reason**: The value is a secret; no Vercel MCP tool was wired into this session to edit env vars safely, and pasting secrets into chat is a standing rule regardless.
 - **Trade-off**: This step can silently stay undone with nothing in CI to catch it — must be tracked as a manual checklist item, not assumed complete.
