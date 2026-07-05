@@ -3,7 +3,6 @@ import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
 import { resolveDbMode } from "@/modules/shared/database/db-mode";
 import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
-import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 import type {
   CreatePostInput,
   ListPostsQuery,
@@ -161,8 +160,8 @@ export function toPostEntity(row: PostRow): Post {
     coverImageUrl: row.coverImageUrl,
     tags: row.tags,
     linkedinCrossPostedAt: row.linkedinCrossPostedAt?.toISOString() ?? null,
-    createdAt: toIsoOrFallback(row.createdAt, "Post", row.id, "createdAt"),
-    updatedAt: toIsoOrFallback(row.updatedAt, "Post", row.id, "updatedAt"),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

@@ -6,9 +6,10 @@ configurar os segredos no Vercel, migrar o schema, e validar o deploy. É a part
 headers e validação de env no boot — já está no `main`).
 
 > Convenções de conexão (ver `persistence.md §8`): a app usa o **pooler** do
-> Supabase (transaction mode / PgBouncer, porta **6543**, `prepare: false`) em
-> runtime; as **migrations** usam a conexão **direta** (porta **5432**), que
-> precisa de uma sessão real.
+> Supabase (transaction mode / Supavisor, porta **6543**) em runtime, via
+> driver `pg` (node-postgres) — **não** `postgres.js`, cujo pipelining é
+> incompatível com o pooler em modo transaction (AD-006). As **migrations**
+> usam a conexão **direta** (porta **5432**), que precisa de uma sessão real.
 
 ## 1. Provisionar o Supabase
 
