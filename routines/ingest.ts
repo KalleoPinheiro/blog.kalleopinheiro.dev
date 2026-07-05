@@ -73,6 +73,15 @@ function parseCsv(raw: string | undefined): string[] {
   return [...new Set(values)];
 }
 
+/** Parses a positive-integer env value, or `undefined` when unset/invalid. */
+function parsePositiveInt(raw: string | undefined): number | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  const value = Number(raw.trim());
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
 /** Builds the Hacker News sources: an optional front page + one per query. */
 function hackerNewsSources(): ItemSource[] {
   const sources: ItemSource[] = [];
@@ -85,12 +94,26 @@ function hackerNewsSources(): ItemSource[] {
   return sources;
 }
 
+/** Builds the dev.to sources: one per tag, sharing the engagement filters. */
+function devtoSources(): ItemSource[] {
+  const tags = parseCsv(process.env.ROUTINE_DEVTO_TAGS);
+  const shared = {
+    perPage: parsePositiveInt(process.env.ROUTINE_DEVTO_PER_PAGE),
+    top: parsePositiveInt(process.env.ROUTINE_DEVTO_TOP),
+    minReactions: parsePositiveInt(process.env.ROUTINE_DEVTO_MIN_REACTIONS),
+    minReadingMinutes: parsePositiveInt(
+      process.env.ROUTINE_DEVTO_MIN_READING_MINUTES,
+    ),
+    tagsExclude: parseCsv(process.env.ROUTINE_DEVTO_TAGS_EXCLUDE),
+  };
+  return tags.map((tag) => devtoSource({ tag, ...shared }, fetchJson));
+}
+
 function buildSources(): ItemSource[] {
   const feeds = parseRssFeeds(process.env.ROUTINE_RSS_FEEDS);
-  const devtoTags = parseCsv(process.env.ROUTINE_DEVTO_TAGS);
   return [
     ...rssSources(feeds, fetchText),
-    ...devtoTags.map((tag) => devtoSource({ tag }, fetchJson)),
+    ...devtoSources(),
     ...hackerNewsSources(),
   ];
 }
