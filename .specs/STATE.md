@@ -9,7 +9,7 @@
 - **Trade-off**: None inside the code — the only variable is which host/port the connection string points to (an env var, not code).
 - **Scope**: `src/modules/shared/database/client.ts` and any future DB client changes.
 - **Date**: 2026-07-03
-- **Status**: active
+- **Status**: superseded by AD-006 (2026-07-05) — the `postgres.js` + transaction-pooler combination corrupted data and hung connections in production.
 
 ### AD-002
 
@@ -46,6 +46,15 @@
 - **Scope**: `.github/workflows/routines-daily.yml`, the `ROUTINES_BASE_URL` repo secret, and any session reasoning about "has the pipeline run recently".
 - **Date**: 2026-07-04
 - **Status**: active — tracked in [GitHub issue #144](https://github.com/KalleoPinheiro/blog.kalleopinheiro.dev/issues/144), unresolved.
+
+### AD-006
+
+- **Decision**: Replace the `postgres.js` driver with `pg` (node-postgres) — `drizzle-orm/node-postgres` over a `Pool` (`max: 5`, `connectionTimeoutMillis: 10s`, `query_timeout`/`statement_timeout: 15s`, `keepAlive`, `allowExitOnIdle`). Supersedes AD-001. The runtime `DATABASE_URL` stays on the transaction pooler (port 6543); migrations stay on the direct connection.
+- **Reason**: Root cause of the 2026-07-05 production incident (`/admin/curation` crash + phantom "Missing createdAt/updatedAt" warnings + `/login` 504 after 300s). `postgres.js` pipelines concurrent queries over a single connection (`max: 1`), and Supavisor transaction mode mishandles that pipelining — responses get cross-wired between queries or never arrive ([porsager/postgres#970](https://github.com/porsager/postgres/issues/970)). Because Drizzle's postgres-js session maps rows **positionally** (`.values()`), a cross-wired response silently corrupted entities: `posts.date` (text, index 5) landed in `rawItems.publishedAt` (index 5) → `TypeError: publishedAt.toISOString is not a function`; shorter `raw_items` rows mapped into `posts`/`proposals`/`drafts` left trailing `createdAt`/`updatedAt` fields `undefined` → the "Missing …" warnings. The hung-pool variant of the same bug explains the 300s `/login` hang (Vercel kills the function; Postgres logs `statement timeout` + `broken pipe`). The curation page fires 4 queries in `Promise.all`, which is what triggered pipelining. PR #146 (timestamp fallback) was a band-aid over this corruption and was reverted in the same change.
+- **Trade-off**: `pg` opens up to 5 real connections per warm instance instead of 1 (still far below Supavisor's pool limits for this app's traffic). Client-side `query_timeout` of 15s means a legitimately slow query now errors instead of waiting — acceptable: nothing in this app should take 15s.
+- **Scope**: `src/modules/shared/database/client.ts`, `scripts/db-seed.ts`, `package.json` (`postgres` → `pg` + `@types/pg`), persistence.md §4/§8.
+- **Date**: 2026-07-05
+- **Status**: active
 
 ## Handoff
 

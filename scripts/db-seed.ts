@@ -1,5 +1,5 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "@/modules/shared/database/schema";
 import { seedPostgres } from "@/modules/shared/database/seed";
 
@@ -14,13 +14,13 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL is required to seed the database.");
   }
 
-  const sql = postgres(url, { max: 1 });
-  const db = drizzle(sql, { schema });
+  const pool = new Pool({ connectionString: url, max: 1 });
+  const db = drizzle(pool, { schema });
   try {
     await seedPostgres(db);
     console.log("✓ Database seeded.");
   } finally {
-    await sql.end();
+    await pool.end();
   }
 }
 

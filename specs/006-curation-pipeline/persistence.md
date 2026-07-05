@@ -52,7 +52,7 @@ implementation constraints are honored:
                        ┌──────────────────────────────┐
    Next.js app  ──────►│                              │
    (pages, actions,    │   getDb()  →  Drizzle ORM    │
-    /api/* routes)     │   over postgres.js driver    │
+    /api/* routes)     │   over pg (node-postgres)    │
                        │   single DATABASE_URL         │
    Routines     ──────►│                              │
    (separate procs,    └──────────────┬───────────────┘
@@ -73,7 +73,7 @@ The same `PostgresXRepository` classes run in both environments. Only
 
 | Concern | Choice | Rationale |
 |---------|--------|-----------|
-| Driver | `postgres.js` | Lightweight, fast, serverless-friendly, no native build (fits pnpm/no-native rule) |
+| Driver | `pg` (node-postgres) | Canonical client behind a transaction-mode pooler. Replaced `postgres.js` (2026-07-05): its pipelining of concurrent queries over one connection is mishandled by Supavisor transaction mode — responses got cross-wired/hung in production (porsager/postgres#970) |
 | ORM / query layer | **Drizzle ORM** + `drizzle-kit` | TypeScript-first, type-safe, SQL migrations, no codegen daemon; `drizzle-zod` keeps zod as source of truth |
 | Local DB | `postgres:17-alpine` (pin major 17) | Matches Supabase's managed Postgres major (17); small Alpine image |
 | Prod DB | Supabase (Postgres) | Managed; reached via `DATABASE_URL` (not the JS/PostgREST SDK) so local and prod share one adapter |
@@ -122,7 +122,7 @@ Local `DATABASE_URL` is then composed from those values, e.g.
 
 ```text
 src/modules/shared/database/
-  client.ts              ← getDb(): postgres.js + Drizzle singleton (DATABASE_URL)
+  client.ts              ← getDb(): pg Pool + Drizzle singleton (DATABASE_URL)
   schema/                ← Drizzle table definitions (one source of truth)
     posts.ts
     users.ts
@@ -184,10 +184,19 @@ payoff) and preserves fast, dependency-free unit tests.
 Serverless functions open many short-lived connections. To avoid exhausting
 Postgres:
 
-- Use **Supabase's connection pooler** (transaction mode, PgBouncer, port
+- Use **Supabase's connection pooler** (transaction mode, Supavisor, port
   `6543`) for the app's runtime `DATABASE_URL`.
-- Configure `postgres.js` with a small pool (`max: 1` per instance,
-  `prepare: false` for transaction-mode pooling).
+- Configure the `pg` pool small but concurrent (`max: 5` per instance — the
+  curation queue page alone runs 4 queries in parallel) with explicit
+  timeouts (`connectionTimeoutMillis`, `query_timeout`, `statement_timeout`)
+  so a dead connection fails fast instead of hanging the function until the
+  platform's request cap. `pg` sends no named prepared statements by default,
+  which is what transaction-mode pooling requires.
+- **Never use `postgres.js` against the transaction pooler**: it pipelines
+  concurrent queries over a single connection and Supavisor cross-wires or
+  drops the responses (porsager/postgres#970). Because Drizzle maps postgres.js
+  rows positionally, the failure mode was *silent data corruption* (another
+  table's column landing in `publishedAt`), not an error.
 - Use the **direct (non-pooled) connection** (port `5432`) only for running
   migrations (`drizzle-kit migrate`), which need a real session.
 
