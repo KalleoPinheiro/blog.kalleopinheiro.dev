@@ -188,9 +188,15 @@ Postgres:
   `6543`) for the app's runtime `DATABASE_URL`.
 - Configure the `pg` pool small but concurrent (`max: 5` per instance — the
   curation queue page alone runs 4 queries in parallel) with explicit
-  timeouts (`connectionTimeoutMillis`, `query_timeout`, `statement_timeout`)
-  so a dead connection fails fast instead of hanging the function until the
-  platform's request cap. `pg` sends no named prepared statements by default,
+  timeouts (`connectionTimeoutMillis`, `query_timeout`) so a dead connection
+  fails fast instead of hanging the function until the platform's request
+  cap. `statement_timeout` is deliberately **not** set on the pool: `pg` sends
+  it as a startup-packet GUC, which Supavisor's transaction mode does not
+  reliably preserve across backend reassignment — `query_timeout` is enforced
+  client-side and needs no pooler cooperation. A pool-level
+  `pool.on("error", …)` handler is mandatory too: `pg.Pool` is an
+  EventEmitter, and an idle connection dropped by the backend otherwise
+  crashes the process. `pg` sends no named prepared statements by default,
   which is what transaction-mode pooling requires.
 - **Never use `postgres.js` against the transaction pooler**: it pipelines
   concurrent queries over a single connection and Supavisor cross-wires or

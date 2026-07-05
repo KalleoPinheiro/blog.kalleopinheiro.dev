@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { logger } from "@/modules/shared/logging/logger";
 import * as schema from "./schema";
 
 export type Database = NodePgDatabase<typeof schema>;
@@ -51,15 +52,27 @@ export function getDb(): Database {
       max: 5,
       // Fail fast instead of hanging the function until the platform's
       // request cap (the production /login 504 hung for 300s on a dead
-      // connection). All values are milliseconds.
+      // connection). All values are milliseconds. `statement_timeout` is
+      // deliberately not set here: `pg` sends it as a startup-packet GUC,
+      // which Supavisor's transaction mode does not reliably preserve across
+      // backend reassignment — `query_timeout` is enforced client-side by
+      // `pg` itself and needs no pooler cooperation.
       connectionTimeoutMillis: 10_000,
       idleTimeoutMillis: 30_000,
       query_timeout: 15_000,
-      statement_timeout: 15_000,
       keepAlive: true,
       // Let an idle serverless invocation exit instead of being held open by
       // pooled sockets.
       allowExitOnIdle: true,
+    });
+    // A pooled idle connection emits `error` when the backend drops it
+    // (network blip, Supavisor recycling a socket); pg.Pool is an
+    // EventEmitter, so an unhandled `error` event would crash the process.
+    pool.on("error", (err) => {
+      logger.error(
+        { scope: "database", err },
+        "unexpected error on idle pg client",
+      );
     });
     db = drizzle(pool, { schema });
   }
