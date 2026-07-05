@@ -10,7 +10,6 @@ import {
   type PushSubscriptionRow,
   pushSubscriptions,
 } from "@/modules/shared/database/schema/push-subscriptions";
-import { toIsoOrFallback } from "@/modules/shared/database/timestamp-fallback";
 
 /**
  * Persistence contract for PushSubscriptions (spec §1.4). `register` upserts on
@@ -109,18 +108,8 @@ export function toPushSubscriptionEntity(
     p256dh: row.p256dh,
     auth: row.auth,
     userAgent: row.userAgent,
-    createdAt: toIsoOrFallback(
-      row.createdAt,
-      "PushSubscription",
-      row.id,
-      "createdAt",
-    ),
-    updatedAt: toIsoOrFallback(
-      row.updatedAt,
-      "PushSubscription",
-      row.id,
-      "updatedAt",
-    ),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
