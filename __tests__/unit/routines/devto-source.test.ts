@@ -13,6 +13,9 @@ function article(overrides: Record<string, unknown> = {}) {
     url: "https://dev.to/autor/um-artigo-123",
     published_at: "2026-06-10T08:00:00Z",
     tag_list: ["javascript", "webdev"],
+    positive_reactions_count: 120,
+    public_reactions_count: 130,
+    reading_time_minutes: 8,
     ...overrides,
   };
 }
@@ -62,6 +65,27 @@ describe("Dado o discovery de itens do dev.to", () => {
     // Assert
     expect(fetchJson).toHaveBeenCalledWith(
       "https://dev.to/api/articles?per_page=10",
+    );
+  });
+
+  it("Deve incluir top e tags_exclude na URL quando configurados", async () => {
+    // Arrange
+    const fetchJson = vi.fn().mockResolvedValue([]);
+
+    // Act
+    await fetchDevtoItems(
+      {
+        tag: "react",
+        perPage: 30,
+        top: 7,
+        tagsExclude: ["watercooler", "career"],
+      },
+      fetchJson,
+    );
+
+    // Assert
+    expect(fetchJson).toHaveBeenCalledWith(
+      "https://dev.to/api/articles?per_page=30&tag=react&top=7&tags_exclude=watercooler%2Ccareer",
     );
   });
 
@@ -122,6 +146,106 @@ describe("Dado o discovery de itens do dev.to", () => {
 
     // Assert
     expect(items).toEqual([]);
+  });
+
+  it("Deve descartar artigos abaixo do piso de reações", async () => {
+    // Arrange: one popular, one below the reactions floor.
+    const fetchJson = vi.fn().mockResolvedValue([
+      article(),
+      article({
+        url: "https://dev.to/x/pouco-reagido-9",
+        positive_reactions_count: 3,
+      }),
+    ]);
+
+    // Act
+    const items = await fetchDevtoItems(
+      { ...CONFIG, minReactions: 25 },
+      fetchJson,
+    );
+
+    // Assert
+    expect(items.map((i) => i.sourceUrl)).toEqual([
+      "https://dev.to/autor/um-artigo-123",
+    ]);
+  });
+
+  it("Deve usar public_reactions_count quando positive_reactions_count falta", async () => {
+    // Arrange: no positive_reactions_count, but public count clears the floor.
+    const fetchJson = vi.fn().mockResolvedValue([
+      article({
+        positive_reactions_count: undefined,
+        public_reactions_count: 40,
+      }),
+    ]);
+
+    // Act
+    const items = await fetchDevtoItems(
+      { ...CONFIG, minReactions: 25 },
+      fetchJson,
+    );
+
+    // Assert
+    expect(items).toHaveLength(1);
+  });
+
+  it("Deve descartar artigos abaixo do piso de tempo de leitura", async () => {
+    // Arrange: one deep, one short read.
+    const fetchJson = vi.fn().mockResolvedValue([
+      article(),
+      article({
+        url: "https://dev.to/x/post-curto-9",
+        reading_time_minutes: 1,
+      }),
+    ]);
+
+    // Act
+    const items = await fetchDevtoItems(
+      { ...CONFIG, minReadingMinutes: 4 },
+      fetchJson,
+    );
+
+    // Assert
+    expect(items.map((i) => i.sourceUrl)).toEqual([
+      "https://dev.to/autor/um-artigo-123",
+    ]);
+  });
+
+  it("Deve descartar artigos com uma tag da blocklist", async () => {
+    // Arrange: one clean, one carrying an opinion tag.
+    const fetchJson = vi.fn().mockResolvedValue([
+      article(),
+      article({
+        url: "https://dev.to/x/desabafo-9",
+        tag_list: ["javascript", "Watercooler"],
+      }),
+    ]);
+
+    // Act: exclusion is case-insensitive.
+    const items = await fetchDevtoItems(
+      { ...CONFIG, tagsExclude: ["watercooler"] },
+      fetchJson,
+    );
+
+    // Assert
+    expect(items.map((i) => i.sourceUrl)).toEqual([
+      "https://dev.to/autor/um-artigo-123",
+    ]);
+  });
+
+  it("Deve manter todos os artigos quando nenhum piso é configurado", async () => {
+    // Arrange: a low-engagement article passes without floors.
+    const fetchJson = vi
+      .fn()
+      .mockResolvedValue([
+        article({ positive_reactions_count: 0, reading_time_minutes: 1 }),
+      ]);
+
+    // Act
+    const items = await fetchDevtoItems(CONFIG, fetchJson);
+
+    // Assert
+    expect(items).toHaveLength(1);
   });
 });
 

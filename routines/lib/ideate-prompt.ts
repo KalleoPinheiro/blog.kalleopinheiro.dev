@@ -31,10 +31,13 @@ export interface ProposalPrompt {
 }
 
 const SYSTEM_PROMPT = [
-  "You are a content strategist for a personal engineering blog.",
+  "You are a technical editor for a personal engineering blog.",
   "Given a discovered item (an article, post, or link), propose a single",
   "original blog post idea inspired by it — not a summary of the source.",
-  "Pick a sharp, opinionated angle the blog's author can write from experience.",
+  "Choose a substantive, technical angle grounded in real engineering",
+  "experience: concrete mechanisms, code, trade-offs, and measurable evidence.",
+  "Avoid unsubstantiated personal opinion and hot takes; every claim should be",
+  "defensible with reasoning or data.",
   "The outline must have at least two section headings.",
 ].join(" ");
 

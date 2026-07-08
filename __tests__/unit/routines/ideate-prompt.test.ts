@@ -24,7 +24,7 @@ describe("Dada a construção do prompt de ideação", () => {
     const { system, user } = buildProposalPrompt(RAW_ITEM);
 
     // Assert
-    expect(system).toContain("content strategist");
+    expect(system).toContain("technical editor");
     expect(user).toContain("Servidores de IA na borda");
     expect(user).toContain("https://example.com/post");
     expect(user).toContain("Como rodar modelos na edge");
