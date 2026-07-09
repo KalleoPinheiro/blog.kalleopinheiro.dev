@@ -78,6 +78,62 @@ describe("Dado o isTelegramConfigured", () => {
   });
 });
 
+describe("Dado o sendTelegramMessage (spec 008 §3)", () => {
+  it("Deve enviar o texto informado sem transformação", async () => {
+    // Arrange
+    setEnv({ TELEGRAM_BOT_TOKEN: BOT_TOKEN, TELEGRAM_CHAT_ID: CHAT_ID });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendTelegramMessage } = await importService();
+    const text = "Temas de hoje (2):\n\n1. Um título\nFonte: https://a.dev/x";
+
+    // Act
+    const outcome = await sendTelegramMessage(text);
+
+    // Assert
+    expect(outcome.status).toBe("sent");
+    const [, init] = fetchMock.mock.calls[0];
+    const sentBody = JSON.parse((init as RequestInit).body as string);
+    expect(sentBody.text).toBe(text);
+    expect(sentBody.chat_id).toBe(CHAT_ID);
+  });
+
+  it("Deve retornar error sem chamar fetch quando não está configurado", async () => {
+    // Arrange
+    setEnv({});
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { sendTelegramMessage } = await importService();
+
+    // Act
+    const outcome = await sendTelegramMessage("qualquer texto");
+
+    // Assert
+    expect(outcome.status).toBe("error");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("Dado o siteOrigin", () => {
+  it("Deve retornar a origem sem barra final quando SITE_URL está definido", async () => {
+    // Arrange
+    setEnv({ SITE_URL: "https://blog.example.com/" });
+    const { siteOrigin } = await importService();
+
+    // Act / Assert
+    expect(siteOrigin()).toBe("https://blog.example.com");
+  });
+
+  it("Deve retornar null quando SITE_URL não está definido", async () => {
+    // Arrange
+    setEnv({});
+    const { siteOrigin } = await importService();
+
+    // Act / Assert
+    expect(siteOrigin()).toBeNull();
+  });
+});
+
 describe("Dado o sendTelegram", () => {
   it("Deve retornar error sem chamar fetch quando não está configurado", async () => {
     // Arrange

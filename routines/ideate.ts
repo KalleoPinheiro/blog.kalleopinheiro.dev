@@ -80,6 +80,24 @@ async function main(): Promise<void> {
       logger,
     });
     log.info({ summary }, "ideate run complete");
+
+    // Spec 008 §3: announce the day's created proposals in one Telegram
+    // digest (sent server-side by the app). Best-effort — a digest failure
+    // logs a warning and never fails the run (G6).
+    if (summary.createdProposals.length > 0) {
+      try {
+        await client.submitDigest({ items: [...summary.createdProposals] });
+        log.info(
+          { items: summary.createdProposals.length },
+          "daily digest submitted",
+        );
+      } catch (error) {
+        log.warn(
+          { err: error },
+          "daily digest submission failed (best-effort)",
+        );
+      }
+    }
     // Surface non-conflict failures to the scheduler. 409 conflicts are counted
     // separately (summary.conflicts) and are an expected no-op, so they stay 0.
     const failed = summary.failed > 0;

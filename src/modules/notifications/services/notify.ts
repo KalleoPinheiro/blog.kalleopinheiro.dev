@@ -1,7 +1,12 @@
 import { getUserRepository } from "@/modules/auth/data/user.repository";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
 import { logger } from "@/modules/shared/logging/logger";
-import { isTelegramConfigured, sendTelegram } from "./telegram.service";
+import {
+  isTelegramConfigured,
+  sendTelegram,
+  sendTelegramMessage,
+  siteOrigin,
+} from "./telegram.service";
 import {
   isPushConfigured,
   type PushPayload,
@@ -84,15 +89,28 @@ async function pushViaTelegram(payload: PushPayload): Promise<void> {
   );
 }
 
+/** Delivery tuning for {@link pushToAdmin}. */
+interface PushToAdminOptions {
+  /**
+   * Whether Telegram may back up an undelivered push (default true). Proposals
+   * opt out (spec 008 §3): their Telegram surface is the daily digest, so a
+   * push-less admin gets one digest instead of one fallback per proposal.
+   */
+  readonly telegramFallback?: boolean;
+}
+
 /**
  * Delivers an admin notification (best-effort, spec §5.3 / G6). Web Push is the
  * primary channel; when it reaches no device — VAPID unconfigured, no
  * subscriptions, or every send failed — the payload falls back to Telegram so a
  * solo admin without a registered device still gets notified. Never throws.
  */
-async function pushToAdmin(payload: PushPayload): Promise<void> {
+async function pushToAdmin(
+  payload: PushPayload,
+  options?: PushToAdminOptions,
+): Promise<void> {
   const delivered = await pushViaWebPush(payload);
-  if (delivered === 0) {
+  if (delivered === 0 && (options?.telegramFallback ?? true)) {
     await pushViaTelegram(payload);
   }
 }
@@ -138,14 +156,78 @@ function reviewActions(summary: NewSubmissionSummary): PushPayload["actions"] {
 export async function notifyNewSubmission(
   summary: NewSubmissionSummary,
 ): Promise<void> {
-  await pushToAdmin({
-    title: summary.kind === "proposal" ? "Nova proposta" : "Novo rascunho",
-    body: summary.title,
-    url: reviewUrl(summary),
-    kind: summary.kind,
-    id: summary.id,
-    actions: reviewActions(summary),
+  await pushToAdmin(
+    {
+      title: summary.kind === "proposal" ? "Nova proposta" : "Novo rascunho",
+      body: summary.title,
+      url: reviewUrl(summary),
+      kind: summary.kind,
+      id: summary.id,
+      actions: reviewActions(summary),
+    },
+    // Proposals reach Telegram through the daily digest (spec 008 §3), not
+    // one fallback message each; drafts keep the fallback.
+    { telegramFallback: summary.kind !== "proposal" },
+  );
+}
+
+/** One entry of the daily Telegram digest (spec 008 §3). */
+export interface DailyDigestItem {
+  readonly proposalId: string;
+  readonly title: string;
+  readonly sourceUrl: string;
+}
+
+/**
+ * Renders the pt-BR daily digest: one block per proposal with its title, the
+ * source article link, and — when `SITE_URL` is set — an absolute deep link to
+ * the review screen (a relative path would be unusable inside Telegram).
+ */
+function buildDigestMessage(items: readonly DailyDigestItem[]): string {
+  const origin = siteOrigin();
+  const lines = [`Temas de hoje (${items.length}):`];
+  items.forEach((item, index) => {
+    lines.push("", `${index + 1}. ${item.title}`, `Fonte: ${item.sourceUrl}`);
+    if (origin) {
+      lines.push(
+        `Revisar: ${origin}/admin/curation/proposals/${item.proposalId}`,
+      );
+    }
   });
+  return lines.join("\n");
+}
+
+/**
+ * Sends the day's proposal digest straight to Telegram (spec 008 §3). Unlike
+ * the per-event notifications, this is NOT gated by Web Push delivery — the
+ * digest is the owner's reliable daily summary, so it goes out whenever
+ * Telegram is configured. Best-effort and never throws (G6): a no-op when
+ * Telegram is unconfigured or `items` is empty, and the outcome is only
+ * logged.
+ */
+export async function notifyDailyDigest(
+  items: readonly DailyDigestItem[],
+): Promise<void> {
+  if (items.length === 0) {
+    return;
+  }
+  if (!isTelegramConfigured()) {
+    logger.info(
+      { scope: "telegram-delivery", kind: "daily-digest" },
+      "daily digest skipped: telegram not configured",
+    );
+    return;
+  }
+  const outcome = await sendTelegramMessage(buildDigestMessage(items));
+  logger.info(
+    {
+      scope: "telegram-delivery",
+      kind: "daily-digest",
+      items: items.length,
+      status: outcome.status,
+    },
+    "daily digest delivery complete",
+  );
 }
 
 /** What a routine-failing alert carries to the admin (Phase F). */
