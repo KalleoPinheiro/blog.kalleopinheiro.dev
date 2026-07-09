@@ -22,6 +22,8 @@
 #   ROUTINE_HN_QUERIES  comma-separated Hacker News topic searches (Phase D)
 #   ROUTINE_IDEATE_LIMIT / ROUTINE_ENRICH_LIMIT        per-run item caps (Phase F)
 #   ROUTINE_IDEATE_TOKEN_BUDGET / ROUTINE_ENRICH_TOKEN_BUDGET  per-run token ceilings
+#   ROUTINE_DAILY_PROPOSAL_CAP  max proposals per UTC day (spec 008 §2; default 3,
+#                               0 disables the cap)
 
 name: Daily Curation Routines
 
@@ -57,6 +59,9 @@ jobs:
       ROUTINE_IDEATE_MODEL: ${{ vars.ROUTINE_IDEATE_MODEL }}
       ROUTINE_ENRICH_MODEL: ${{ vars.ROUTINE_ENRICH_MODEL }}
       # Cost guardrails (Phase F): per-run item caps + cumulative token ceilings.
+      # Spec 008 §2: at most N proposals per UTC day, counted against the
+      # persisted history so manual re-runs never exceed it.
+      ROUTINE_DAILY_PROPOSAL_CAP: ${{ vars.ROUTINE_DAILY_PROPOSAL_CAP || '3' }}
       ROUTINE_IDEATE_LIMIT: ${{ vars.ROUTINE_IDEATE_LIMIT }}
       ROUTINE_ENRICH_LIMIT: ${{ vars.ROUTINE_ENRICH_LIMIT }}
       ROUTINE_IDEATE_TOKEN_BUDGET: ${{ vars.ROUTINE_IDEATE_TOKEN_BUDGET }}

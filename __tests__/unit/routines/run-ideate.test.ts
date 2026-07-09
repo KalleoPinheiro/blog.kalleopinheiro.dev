@@ -5,11 +5,13 @@ import {
 } from "../../../routines/lib/budget";
 import type { ProposalDraft } from "../../../routines/lib/ideate-prompt";
 import type {
+  Proposal,
   RawItem,
   RoutinesClient,
   SubmitProposalResult,
 } from "../../../routines/lib/routines-client";
 import {
+  DEFAULT_DAILY_PROPOSAL_CAP,
   DEFAULT_IDEATE_LIMIT,
   runIdeate,
 } from "../../../routines/lib/run-ideate";
@@ -61,14 +63,34 @@ function submitResult(
 function clientWith(
   listRawItems: RoutinesClient["listRawItems"],
   submitProposal: RoutinesClient["submitProposal"],
+  listProposals: RoutinesClient["listProposals"] = vi
+    .fn<RoutinesClient["listProposals"]>()
+    .mockResolvedValue([]),
 ): RoutinesClient {
   return {
     ingestRawItem: vi.fn(),
     listRawItems,
     submitProposal,
-    listProposals: vi.fn(),
+    listProposals,
     submitDraft: vi.fn(),
     reportRun: vi.fn(),
+  };
+}
+
+/** A persisted proposal fixture whose only relevant field is `createdAt`. */
+function proposal(id: string, createdAt: string): Proposal {
+  return {
+    id,
+    rawItemId: null,
+    title: "Título",
+    angle: "Ângulo",
+    targetAudience: "Audiência",
+    outline: ["A", "B"],
+    status: "pending",
+    revisionNotes: null,
+    reviewedAt: null,
+    createdAt,
+    updatedAt: createdAt,
   };
 }
 
@@ -267,11 +289,13 @@ describe("Dada a orquestração do Ideate", () => {
       return generated();
     });
 
-    // Act
+    // Act: dailyCap 0 keeps the concurrency pool (not the daily cap) as the
+    // behavior under test.
     const summary = await runIdeate({
       client: clientWith(listRawItems, submitProposal),
       generate,
       limit: 6,
+      dailyCap: 0,
       concurrency: 2,
       logger: silentLogger,
     });
@@ -280,5 +304,173 @@ describe("Dada a orquestração do Ideate", () => {
     expect(maxInFlight).toBeLessThanOrEqual(2);
     expect(maxInFlight).toBeGreaterThan(1);
     expect(summary.processed).toBe(6);
+  });
+});
+
+describe("Dado o cap diário de propostas (spec 008 §2)", () => {
+  const NOW = () => new Date("2026-07-09T12:00:00.000Z");
+  const TODAY = "2026-07-09T08:00:00.000Z";
+  const YESTERDAY = "2026-07-08T23:59:59.000Z";
+
+  function queuedItems(count: number): RawItem[] {
+    return Array.from({ length: count }, (_, i) => rawItem(`item-${i}`));
+  }
+
+  it("Deve limitar ao cap diário quando nenhuma proposta foi criada hoje", async () => {
+    // Arrange: 5 queued items, empty proposal history, default cap (3).
+    const listRawItems = vi
+      .fn<RoutinesClient["listRawItems"]>()
+      .mockResolvedValue(queuedItems(5));
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(listRawItems, submitProposal),
+      generate: vi.fn().mockResolvedValue(generated()),
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({
+      queued: 5,
+      processed: DEFAULT_DAILY_PROPOSAL_CAP,
+      created: DEFAULT_DAILY_PROPOSAL_CAP,
+    });
+  });
+
+  it("Deve descontar as propostas já criadas hoje do limite diário", async () => {
+    // Arrange: 2 of the day's 3 proposals already exist → room for 1.
+    const listProposals = vi
+      .fn<RoutinesClient["listProposals"]>()
+      .mockResolvedValue([proposal("p1", TODAY), proposal("p2", TODAY)]);
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue(queuedItems(5)),
+        submitProposal,
+        listProposals,
+      ),
+      generate: vi.fn().mockResolvedValue(generated()),
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({ processed: 1, created: 1 });
+  });
+
+  it("Deve encerrar sem processar quando o cap diário já foi atingido", async () => {
+    // Arrange: 3 proposals already created today.
+    const listProposals = vi
+      .fn<RoutinesClient["listProposals"]>()
+      .mockResolvedValue([
+        proposal("p1", TODAY),
+        proposal("p2", TODAY),
+        proposal("p3", TODAY),
+      ]);
+    const generate = vi.fn();
+    const submitProposal = vi.fn<RoutinesClient["submitProposal"]>();
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue(queuedItems(5)),
+        submitProposal,
+        listProposals,
+      ),
+      generate,
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert: no model call, no submission.
+    expect(generate).not.toHaveBeenCalled();
+    expect(submitProposal).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ queued: 5, processed: 0, created: 0 });
+  });
+
+  it("Deve ignorar propostas de dias anteriores na contagem", async () => {
+    // Arrange: 3 proposals from yesterday must not consume today's cap.
+    const listProposals = vi
+      .fn<RoutinesClient["listProposals"]>()
+      .mockResolvedValue([
+        proposal("p1", YESTERDAY),
+        proposal("p2", YESTERDAY),
+        proposal("p3", YESTERDAY),
+      ]);
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue(queuedItems(5)),
+        submitProposal,
+        listProposals,
+      ),
+      generate: vi.fn().mockResolvedValue(generated()),
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({ processed: 3, created: 3 });
+  });
+
+  it("Deve respeitar o menor entre o limite por run e o cap diário", async () => {
+    // Arrange: per-run limit (2) is tighter than the remaining cap (3).
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue(queuedItems(5)),
+        submitProposal,
+      ),
+      generate: vi.fn().mockResolvedValue(generated()),
+      limit: 2,
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({ processed: 2, created: 2 });
+  });
+
+  it("Deve desabilitar o cap quando dailyCap é 0 (espelha o token budget)", async () => {
+    // Arrange: cap disabled → only the per-run limit applies, and the
+    // proposal history is not even queried.
+    const listProposals = vi.fn<RoutinesClient["listProposals"]>();
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ created: true }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue(queuedItems(5)),
+        submitProposal,
+        listProposals,
+      ),
+      generate: vi.fn().mockResolvedValue(generated()),
+      dailyCap: 0,
+      limit: 4,
+      now: NOW,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(listProposals).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ processed: 4, created: 4 });
   });
 });

@@ -8,6 +8,7 @@ import { createRoutineLogging } from "./lib/logger";
 import { reportRunHealth } from "./lib/report-run-health";
 import { createRoutinesClient } from "./lib/routines-client";
 import {
+  DEFAULT_DAILY_PROPOSAL_CAP,
   DEFAULT_IDEATE_LIMIT,
   DEFAULT_IDEATE_TOKEN_BUDGET,
   runIdeate,
@@ -69,6 +70,10 @@ async function main(): Promise<void> {
       client,
       generate: buildGenerator(),
       limit: envInt("ROUTINE_IDEATE_LIMIT", DEFAULT_IDEATE_LIMIT),
+      dailyCap: envInt(
+        "ROUTINE_DAILY_PROPOSAL_CAP",
+        DEFAULT_DAILY_PROPOSAL_CAP,
+      ),
       budget: createTokenBudget(
         envInt("ROUTINE_IDEATE_TOKEN_BUDGET", DEFAULT_IDEATE_TOKEN_BUDGET),
       ),

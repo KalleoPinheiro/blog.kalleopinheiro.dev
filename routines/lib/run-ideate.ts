@@ -12,12 +12,29 @@ export const DEFAULT_IDEATE_LIMIT = 10;
 /** Default per-run token ceiling for an ideate run (Phase F guardrail). */
 export const DEFAULT_IDEATE_TOKEN_BUDGET = 200_000;
 
+/**
+ * Default cap on proposals created per UTC day (spec 008 §2). Counted against
+ * the persisted history, so manual re-runs (`workflow_dispatch`) never exceed
+ * it the way a per-run limit alone would.
+ */
+export const DEFAULT_DAILY_PROPOSAL_CAP = 3;
+
 /** Injected collaborators for {@link runIdeate}. */
 export interface IdeateDeps {
-  readonly client: Pick<RoutinesClient, "listRawItems" | "submitProposal">;
+  readonly client: Pick<
+    RoutinesClient,
+    "listRawItems" | "submitProposal" | "listProposals"
+  >;
   readonly generate: GenerateProposal;
   /** Max queued items to process this run (defaults to {@link DEFAULT_IDEATE_LIMIT}). */
   readonly limit?: number;
+  /**
+   * Max proposals per UTC day (defaults to {@link DEFAULT_DAILY_PROPOSAL_CAP}).
+   * `0` disables the cap, mirroring the token-budget convention.
+   */
+  readonly dailyCap?: number;
+  /** Clock override for the daily-cap window (defaults to `Date.now`). */
+  readonly now?: () => Date;
   /** Optional per-run token budget; the run stops once it is exhausted. */
   readonly budget?: TokenBudget;
   readonly logger?: RoutineLogger;
@@ -51,6 +68,28 @@ const noopLogger: RoutineLogger = {
   error: () => {},
 };
 
+/** The UTC calendar day (`YYYY-MM-DD`) an ISO timestamp falls on. */
+function utcDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * How many more proposals today's cap allows (spec 008 §2): the cap minus the
+ * proposals whose `createdAt` falls on the current UTC day. Never negative.
+ */
+async function remainingDailyAllowance(
+  client: Pick<RoutinesClient, "listProposals">,
+  cap: number,
+  now: () => Date,
+): Promise<number> {
+  const proposals = await client.listProposals();
+  const today = utcDay(now());
+  const createdToday = proposals.filter(
+    (proposal) => utcDay(new Date(proposal.createdAt)) === today,
+  ).length;
+  return Math.max(0, cap - createdToday);
+}
+
 /**
  * Reads the queued raw items, asks the model for a proposal per item, and
  * submits each to the proposals endpoint (spec §5, Phase 5 — Ideate). Resilient
@@ -63,12 +102,38 @@ const noopLogger: RoutineLogger = {
 export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   const logger = deps.logger ?? noopLogger;
   const limit = deps.limit ?? DEFAULT_IDEATE_LIMIT;
+  const dailyCap = deps.dailyCap ?? DEFAULT_DAILY_PROPOSAL_CAP;
+  const now = deps.now ?? (() => new Date());
   const concurrency = deps.concurrency ?? DEFAULT_CONCURRENCY;
 
   const queued = await deps.client.listRawItems("queued");
+
+  // Spec 008 §2: the cap counts persisted proposals, so re-runs on the same
+  // day only fill what is left of the daily allowance.
+  let effectiveLimit = limit;
+  if (dailyCap > 0) {
+    const remaining = await remainingDailyAllowance(deps.client, dailyCap, now);
+    effectiveLimit = Math.min(limit, remaining);
+    if (effectiveLimit === 0) {
+      logger.log(
+        `[ideate] daily proposal cap (${dailyCap}) already reached; nothing to do`,
+      );
+      return {
+        queued: queued.length,
+        processed: 0,
+        created: 0,
+        conflicts: 0,
+        failed: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        budgetExhausted: false,
+      };
+    }
+  }
+
   // Phase C: pick the strongest trends (recurring topics + recency), not the
   // first N by ingestion order.
-  const batch = selectTrending(queued, limit);
+  const batch = selectTrending(queued, effectiveLimit);
 
   let processed = 0;
   let created = 0;
