@@ -12,8 +12,9 @@
 #   CLAUDE_CODE_OAUTH_TOKEN  Claude Pro/Max subscription token (`claude setup-token`)
 #   ANTHROPIC_API_KEY        Claude API key (pay-per-use credits)
 # Optional repo secrets:
-#   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest (unset → RSS
-#                       source disabled; dev.to and Hacker News still run)
+#   ROUTINE_RSS_FEEDS   comma-separated RSS feed URLs for ingest (unset → the
+#                       code defaults from routines/lib/feeds.ts: Medium tag
+#                       feeds + Olhar Digital; set to "none" to disable RSS)
 # Optional repo variables (vars):
 #   ROUTINE_IDEATE_MODEL / ROUTINE_ENRICH_MODEL  override the default model
 #   ROUTINE_DEVTO_TAGS  comma-separated dev.to tags to ingest (Phase D)
