@@ -481,6 +481,77 @@ describe("Dado o reportRun do cliente", () => {
   });
 });
 
+describe("Dado o getRawItem do cliente (spec 008 §5)", () => {
+  const RAW_ITEM = {
+    id: "11111111-1111-4111-8111-111111111111",
+    sourceType: "rss",
+    sourceUrl: "https://example.com/artigo",
+    title: "Artigo",
+    summary: null,
+    publishedAt: null,
+    tags: [],
+    status: "ideated",
+    createdAt: "2026-06-01T00:00:00.000Z",
+    updatedAt: "2026-06-01T00:00:00.000Z",
+  };
+
+  it("Deve buscar o raw item por id com Bearer e retornar o data", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { success: true, data: RAW_ITEM }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act
+    const item = await client.getRawItem(RAW_ITEM.id);
+
+    // Assert
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://blog.dev/api/routines/raw-items/${RAW_ITEM.id}`);
+    expect(init.method).toBe("GET");
+    expect(init.headers).toMatchObject({
+      authorization: "Bearer secret-key",
+    });
+    expect(item).toEqual(RAW_ITEM);
+  });
+
+  it("Deve retornar null quando o endpoint responde 404", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(404, { success: false }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.getRawItem(RAW_ITEM.id)).resolves.toBeNull();
+  });
+
+  it("Deve lançar RoutinesApiError quando o endpoint falha", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(500, { success: false }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.getRawItem(RAW_ITEM.id)).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
+  });
+});
+
 describe("Dado o submitDigest do cliente (spec 008 §3)", () => {
   const DIGEST = {
     items: [

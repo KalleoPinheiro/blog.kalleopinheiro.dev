@@ -33,10 +33,10 @@ export function createAgentDraftGenerator(
 ): GenerateDraft {
   const schema = z.toJSONSchema(draftWriteSchema) as Record<string, unknown>;
 
-  return async (proposal) => {
+  return async (input) => {
     const { output, usage } = await runStructuredQuery(deps.query, {
       model: deps.model,
-      prompt: buildDraftPrompt(proposal),
+      prompt: buildDraftPrompt(input),
       schema,
     });
     return { value: parseDraftWrite(output), usage };

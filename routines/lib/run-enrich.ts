@@ -1,8 +1,13 @@
 import type { TokenBudget } from "./budget";
 import { createBudgetStop } from "./budget-stop";
 import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
-import { type GenerateDraft, toDraftPayload } from "./enrich-prompt";
-import type { RoutinesClient } from "./routines-client";
+import {
+  type EnrichArticle,
+  type EnrichInput,
+  type GenerateDraft,
+  toDraftPayload,
+} from "./enrich-prompt";
+import type { Proposal, RoutinesClient } from "./routines-client";
 import type { RoutineLogger } from "./run-ingest";
 
 /** Default cap on how many approved proposals one enrich run consumes. */
@@ -11,10 +16,24 @@ export const DEFAULT_ENRICH_LIMIT = 5;
 /** Default per-run token ceiling for an enrich run (Phase F guardrail). */
 export const DEFAULT_ENRICH_TOKEN_BUDGET = 200_000;
 
+/**
+ * Fetches + extracts a source article's text (spec 008 §5). Contract: never
+ * throws — a failure yields `null` and the writer falls back to the proposal.
+ */
+export type FetchArticle = (url: string) => Promise<EnrichArticle | null>;
+
 /** Injected collaborators for {@link runEnrich}. */
 export interface EnrichDeps {
-  readonly client: Pick<RoutinesClient, "listProposals" | "submitDraft">;
+  readonly client: Pick<
+    RoutinesClient,
+    "listProposals" | "submitDraft" | "getRawItem"
+  >;
   readonly generate: GenerateDraft;
+  /**
+   * Optional article fetcher (spec 008 §5). When absent, the writer always
+   * works from the proposal alone (plus the source URL when resolvable).
+   */
+  readonly fetchArticle?: FetchArticle;
   /** Max approved proposals to process this run (defaults to {@link DEFAULT_ENRICH_LIMIT}). */
   readonly limit?: number;
   /** Optional per-run token budget; the run stops once it is exhausted. */
@@ -49,6 +68,34 @@ const noopLogger: RoutineLogger = {
   warn: () => {},
   error: () => {},
 };
+
+/**
+ * Assembles what the writer sees for one proposal (spec 008 §5): resolve the
+ * source URL via the proposal's raw item, then fetch/extract the article text.
+ * Every step is best-effort — a lookup or fetch failure only degrades the
+ * input (nulls), never fails the item.
+ */
+async function buildEnrichInput(
+  deps: Pick<EnrichDeps, "client" | "fetchArticle">,
+  logger: RoutineLogger,
+  proposal: Proposal,
+): Promise<EnrichInput> {
+  let sourceUrl: string | null = null;
+  if (proposal.rawItemId) {
+    try {
+      const rawItem = await deps.client.getRawItem(proposal.rawItemId);
+      sourceUrl = rawItem?.sourceUrl ?? null;
+    } catch (error) {
+      logger.warn(
+        `[enrich] raw item lookup failed for proposal ${proposal.id}; writing from the proposal alone`,
+        error,
+      );
+    }
+  }
+  const article =
+    sourceUrl && deps.fetchArticle ? await deps.fetchArticle(sourceUrl) : null;
+  return { proposal, sourceUrl, article };
+}
 
 /**
  * Reads the approved proposals, asks the model to write a full draft per
@@ -86,7 +133,8 @@ export async function runEnrich(deps: EnrichDeps): Promise<EnrichSummary> {
     async (proposal) => {
       processed += 1;
       try {
-        const { value: write, usage } = await deps.generate(proposal);
+        const input = await buildEnrichInput(deps, logger, proposal);
+        const { value: write, usage } = await deps.generate(input);
         deps.budget?.add(usage);
         const result = await deps.client.submitDraft(
           toDraftPayload(proposal, write),
