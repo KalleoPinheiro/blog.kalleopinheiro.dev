@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md)
 **Created**: 2026-07-09
-**Status**: In progress
+**Status**: Implemented (2026-07-09 — PRs #149, #150, #151, #152, #153, #154)
 
 Each phase is one `feature/*` branch + PR, branched from the latest `main`,
 with local CI (`pnpm lint && pnpm lint:md && pnpm test`) green before push.
@@ -90,10 +90,10 @@ with local CI (`pnpm lint && pnpm lint:md && pnpm test`) green before push.
 
 ## Checklist
 
-- [x] Phase 0 — spec + plan
-- [ ] Phase 1 — default RSS feeds
-- [ ] Phase 2 — daily proposal cap
-- [ ] Phase 3 — Telegram daily digest
-- [ ] Phase 4 — pt-BR ideate prompt
-- [ ] Phase 5 — article fetch + pt-BR enrich
-- [ ] Phase 6 — polish + E2E verification
+- [x] Phase 0 — spec + plan (#149)
+- [x] Phase 1 — default RSS feeds (#150)
+- [x] Phase 2 — daily proposal cap (#151)
+- [x] Phase 3 — Telegram daily digest (#153)
+- [x] Phase 4 — pt-BR ideate prompt (#152)
+- [x] Phase 5 — article fetch + pt-BR enrich (#154)
+- [x] Phase 6 — polish + E2E verification
