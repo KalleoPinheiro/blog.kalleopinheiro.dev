@@ -124,7 +124,57 @@ describe("Dada a orquestração do Ideate", () => {
       inputTokens: 0,
       outputTokens: 0,
       budgetExhausted: false,
+      // `data: {}` carries no proposal id, so nothing is collected here.
+      createdProposals: [],
     });
+  });
+
+  it("Deve coletar id, título e fonte das propostas criadas para o digest (spec 008 §3)", async () => {
+    // Arrange: the endpoint returns the created proposal in `data`.
+    const listRawItems = vi
+      .fn<RoutinesClient["listRawItems"]>()
+      .mockResolvedValue([rawItem("a")]);
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(
+        submitResult({ data: { id: "33333333-3333-4333-8333-333333333333" } }),
+      );
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(listRawItems, submitProposal),
+      generate: vi.fn().mockResolvedValue(generated()),
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary.createdProposals).toEqual([
+      {
+        proposalId: "33333333-3333-4333-8333-333333333333",
+        title: DRAFT.title,
+        sourceUrl: "https://example.com/a",
+      },
+    ]);
+  });
+
+  it("Deve pular a entrada do digest (sem falhar) quando o envelope não traz o id", async () => {
+    // Arrange: a malformed envelope must not fail the run nor the tally.
+    const submitProposal = vi
+      .fn<RoutinesClient["submitProposal"]>()
+      .mockResolvedValue(submitResult({ data: { unexpected: true } }));
+
+    // Act
+    const summary = await runIdeate({
+      client: clientWith(
+        vi.fn().mockResolvedValue([rawItem("a")]),
+        submitProposal,
+      ),
+      generate: vi.fn().mockResolvedValue(generated()),
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(summary).toMatchObject({ created: 1, createdProposals: [] });
   });
 
   it("Deve contar conflict quando o item já foi consumido (409)", async () => {

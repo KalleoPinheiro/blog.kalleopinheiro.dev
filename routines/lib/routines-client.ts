@@ -15,10 +15,16 @@ import {
   type rawItemStatusSchema,
 } from "@/modules/curation/domain/raw-item.schema";
 import {
+  type DailyDigestPayload,
+  dailyDigestSchema,
+} from "@/modules/notifications/domain/daily-digest.schema";
+import {
   type RoutineName,
   type RoutineRunStatus,
   reportRoutineRunSchema,
 } from "@/modules/routines/health/routine-run.schema";
+
+export type { DailyDigestPayload };
 
 /** Payload accepted by `POST /api/routines/raw-items` (reused server schema). */
 export type RawItemPayload = z.infer<typeof createRawItemSchema>;
@@ -124,6 +130,8 @@ export interface RoutinesClient {
   submitDraft(payload: DraftPayload): Promise<SubmitDraftResult>;
   /** Reports a run outcome to `POST /api/routines/runs` (health/alerting). */
   reportRun(routine: RoutineName, status: RoutineRunStatus): Promise<void>;
+  /** Posts the day's created proposals to `POST /api/routines/digest` (spec 008 §3). */
+  submitDigest(payload: DailyDigestPayload): Promise<void>;
 }
 
 interface Envelope {
@@ -288,6 +296,16 @@ export function createRoutinesClient(
     async reportRun(routine, status) {
       const parsed = reportRoutineRunSchema.parse({ routine, status });
       const route = "/api/routines/runs";
+      const response = await post(route, parsed);
+      if (!response.ok) {
+        const envelope = await readEnvelope(response);
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
+    },
+
+    async submitDigest(payload) {
+      const parsed = dailyDigestSchema.parse(payload);
+      const route = "/api/routines/digest";
       const response = await post(route, parsed);
       if (!response.ok) {
         const envelope = await readEnvelope(response);

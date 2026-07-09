@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { TokenBudget } from "./budget";
 import { createBudgetStop } from "./budget-stop";
 import { DEFAULT_CONCURRENCY, mapWithConcurrency } from "./concurrency";
@@ -60,6 +61,28 @@ export interface IdeateSummary {
   readonly outputTokens: number;
   /** True when the run stopped early because the token budget was exhausted. */
   readonly budgetExhausted: boolean;
+  /** Proposals created this run, for the daily Telegram digest (spec 008 §3). */
+  readonly createdProposals: readonly CreatedProposal[];
+}
+
+/** A proposal created this run, paired with its source article (spec 008 §3). */
+export interface CreatedProposal {
+  readonly proposalId: string;
+  readonly title: string;
+  readonly sourceUrl: string;
+}
+
+/** Shape of the `data` envelope a `201` proposal submission returns. */
+const createdProposalEnvelopeSchema = z.object({ id: z.string().min(1) });
+
+/**
+ * Extracts the created proposal's id from a `201` response envelope, or `null`
+ * when the envelope is malformed — the digest then simply skips the entry
+ * rather than failing the run.
+ */
+function extractProposalId(data: unknown): string | null {
+  const parsed = createdProposalEnvelopeSchema.safeParse(data);
+  return parsed.success ? parsed.data.id : null;
 }
 
 const noopLogger: RoutineLogger = {
@@ -127,6 +150,7 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
         inputTokens: 0,
         outputTokens: 0,
         budgetExhausted: false,
+        createdProposals: [],
       };
     }
   }
@@ -139,6 +163,7 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
   let created = 0;
   let conflicts = 0;
   let failed = 0;
+  const createdProposals: CreatedProposal[] = [];
 
   const { shouldStop, wasExhausted } = createBudgetStop({
     budget: deps.budget,
@@ -162,6 +187,14 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
         });
         if (result.created) {
           created += 1;
+          const proposalId = extractProposalId(result.data);
+          if (proposalId) {
+            createdProposals.push({
+              proposalId,
+              title: draft.title,
+              sourceUrl: item.sourceUrl,
+            });
+          }
         } else if (result.conflict) {
           conflicts += 1;
         }
@@ -183,5 +216,6 @@ export async function runIdeate(deps: IdeateDeps): Promise<IdeateSummary> {
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
     budgetExhausted: wasExhausted(),
+    createdProposals,
   };
 }

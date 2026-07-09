@@ -480,3 +480,75 @@ describe("Dado o reportRun do cliente", () => {
     );
   });
 });
+
+describe("Dado o submitDigest do cliente (spec 008 §3)", () => {
+  const DIGEST = {
+    items: [
+      {
+        proposalId: "11111111-1111-4111-8111-111111111111",
+        title: "IA na borda",
+        sourceUrl: "https://a.dev/edge-ai",
+      },
+    ],
+  };
+
+  it("Deve enviar Bearer, Idempotency-Key e os itens ao endpoint do digest", async () => {
+    // Arrange
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(202, {
+        success: true,
+        data: { accepted: 1 },
+      }),
+    );
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+      idempotencyKey: () => "fixed-key",
+    });
+
+    // Act
+    await client.submitDigest(DIGEST);
+
+    // Assert
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://blog.dev/api/routines/digest");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toMatchObject({
+      authorization: "Bearer secret-key",
+      "idempotency-key": "fixed-key",
+    });
+    expect(JSON.parse(init.body as string)).toEqual(DIGEST);
+  });
+
+  it("Deve rejeitar localmente (sem fetch) quando o payload é inválido", async () => {
+    // Arrange
+    const fetchMock = vi.fn();
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert: validate-before-fetch, como os demais submits.
+    await expect(client.submitDigest({ items: [] })).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("Deve lançar RoutinesApiError quando o endpoint falha", async () => {
+    // Arrange
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(500, { success: false }));
+    const client = createRoutinesClient({
+      baseUrl: "https://blog.dev",
+      apiKey: "secret-key",
+      fetch: fetchMock,
+    });
+
+    // Act & Assert
+    await expect(client.submitDigest(DIGEST)).rejects.toBeInstanceOf(
+      RoutinesApiError,
+    );
+  });
+});

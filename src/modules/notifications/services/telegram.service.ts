@@ -33,7 +33,7 @@ export function isTelegramConfigured(): boolean {
 }
 
 /** Public site origin (no trailing slash) from `SITE_URL`, or `null` when unset. */
-function siteOrigin(): string | null {
+export function siteOrigin(): string | null {
   const raw = process.env.SITE_URL?.trim();
   return raw ? raw.replace(/\/+$/, "") : null;
 }
@@ -59,15 +59,15 @@ function buildMessage(payload: PushPayload): string {
 }
 
 /**
- * Sends one message to the admin's Telegram chat via the Bot API. Never throws:
- * a missing config, non-ok response, network failure, or timeout is mapped to a
- * {@link SendTelegramOutcome} so the best-effort notify layer (G6) stays simple.
- * The request is bounded by {@link TELEGRAM_TIMEOUT_MS} so a stalled Telegram
- * fails fast instead of blocking the caller. Used as the fallback when Web Push
- * delivers nothing.
+ * Sends one plain-text message to the admin's Telegram chat via the Bot API
+ * (spec 008 §3). Never throws: a missing config, non-ok response, network
+ * failure, or timeout is mapped to a {@link SendTelegramOutcome} so the
+ * best-effort notify layer (G6) stays simple. The request is bounded by
+ * {@link TELEGRAM_TIMEOUT_MS} so a stalled Telegram fails fast instead of
+ * blocking the caller.
  */
-export async function sendTelegram(
-  payload: PushPayload,
+export async function sendTelegramMessage(
+  text: string,
 ): Promise<SendTelegramOutcome> {
   const config = readTelegramConfig();
   if (!config) {
@@ -81,7 +81,7 @@ export async function sendTelegram(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           chat_id: config.chatId,
-          text: buildMessage(payload),
+          text,
           disable_web_page_preview: true,
         }),
         signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
@@ -99,4 +99,15 @@ export async function sendTelegram(
     logger.warn({ scope: "telegram-delivery" }, "telegram send threw");
     return { status: "error" };
   }
+}
+
+/**
+ * Renders a push payload as text and delivers it via
+ * {@link sendTelegramMessage}. Used as the fallback when Web Push delivers
+ * nothing; shares the never-throw discipline (G6).
+ */
+export async function sendTelegram(
+  payload: PushPayload,
+): Promise<SendTelegramOutcome> {
+  return sendTelegramMessage(buildMessage(payload));
 }
