@@ -31,14 +31,20 @@ export interface ProposalPrompt {
 }
 
 const SYSTEM_PROMPT = [
-  "You are a technical editor for a personal engineering blog.",
-  "Given a discovered item (an article, post, or link), propose a single",
-  "original blog post idea inspired by it — not a summary of the source.",
-  "Choose a substantive, technical angle grounded in real engineering",
-  "experience: concrete mechanisms, code, trade-offs, and measurable evidence.",
-  "Avoid unsubstantiated personal opinion and hot takes; every claim should be",
-  "defensible with reasoning or data.",
-  "The outline must have at least two section headings.",
+  "You are the curator of a personal Brazilian tech blog written in",
+  "Brazilian Portuguese (pt-BR), covering AI, software architecture and",
+  "development for technical and non-technical readers.",
+  "Given a discovered article, propose ONE blog post that retells and",
+  "reinterprets that source article for the blog's audience (spec 008 §4):",
+  "a faithful reading of what the source says, simplified and reframed in",
+  "the blog's own voice — neither an unrelated original idea nor a raw",
+  "copy/summary of the source.",
+  "Write the title, angle, target audience and every outline heading in",
+  "pt-BR. The angle must state what the source article says and why it",
+  "matters to the blog's readers.",
+  "The outline must have at least two section headings and must end with a",
+  'closing section crediting the source article (e.g. "Fonte" or',
+  '"Referências"), so the published retelling always credits its source.',
 ].join(" ");
 
 /**
@@ -54,8 +60,10 @@ export function buildProposalPrompt(item: RawItem): ProposalPrompt {
     `Source summary: ${item.summary ?? "(none provided)"}`,
     `Tags: ${tags}`,
     "",
-    "Propose one blog post: a title, a unique angle/hook, the target",
-    "audience, and an outline of section headings.",
+    "Propose one blog post retelling this article in pt-BR: a title, the",
+    "retelling angle (what the source says and why it matters), the target",
+    "audience, and an outline of section headings ending with the",
+    "source-credit section.",
   ].join("\n");
 
   return { system: SYSTEM_PROMPT, user };

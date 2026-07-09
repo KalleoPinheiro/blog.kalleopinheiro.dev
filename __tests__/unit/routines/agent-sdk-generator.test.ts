@@ -57,7 +57,7 @@ describe("Dado o gerador de propostas via Agent SDK", () => {
     expect(result.value).toEqual(VALID_DRAFT);
     expect(result.usage).toEqual({ inputTokens: 200, outputTokens: 100 });
     expect(captured?.prompt).toContain("Servidores de IA na borda");
-    expect(captured?.options.systemPrompt).toContain("technical editor");
+    expect(captured?.options.systemPrompt).toContain("pt-BR");
     expect(captured?.options.outputFormat.type).toBe("json_schema");
   });
 
