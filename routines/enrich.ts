@@ -1,6 +1,7 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentQuery } from "./lib/agent-sdk-client";
 import { createAgentDraftGenerator } from "./lib/agent-sdk-draft-generator";
+import { fetchArticleContent } from "./lib/article-content";
 import { createTokenBudget } from "./lib/budget";
 import { loadRoutinesConfig } from "./lib/config";
 import type { GenerateDraft } from "./lib/enrich-prompt";
@@ -10,6 +11,7 @@ import { createRoutinesClient } from "./lib/routines-client";
 import {
   DEFAULT_ENRICH_LIMIT,
   DEFAULT_ENRICH_TOKEN_BUDGET,
+  type FetchArticle,
   runEnrich,
 } from "./lib/run-enrich";
 
@@ -49,6 +51,28 @@ function envInt(name: string, fallback: number): number {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+/** Bound on one article download so a stalled host never blocks the run. */
+const FETCH_TIMEOUT_MS = 15_000;
+
+/**
+ * Downloads a source article's HTML (spec 008 §5). Runtime wiring only (real
+ * `fetch`, real timeout) — the extraction logic lives in the unit-tested
+ * `lib/article-content.ts`, which maps any throw here to a `null` article.
+ */
+async function fetchHtml(url: string): Promise<string> {
+  const response = await fetch(url, {
+    headers: { accept: "text/html,application/xhtml+xml" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    throw new Error(`Fetch of ${url} failed with status ${response.status}`);
+  }
+  return response.text();
+}
+
+const fetchArticle: FetchArticle = (url) => fetchArticleContent(url, fetchHtml);
+
 const { logger, log } = createRoutineLogging("enrich");
 
 async function main(): Promise<void> {
@@ -69,6 +93,7 @@ async function main(): Promise<void> {
     const summary = await runEnrich({
       client,
       generate: buildGenerator(),
+      fetchArticle,
       limit: envInt("ROUTINE_ENRICH_LIMIT", DEFAULT_ENRICH_LIMIT),
       budget: createTokenBudget(
         envInt("ROUTINE_ENRICH_TOKEN_BUDGET", DEFAULT_ENRICH_TOKEN_BUDGET),

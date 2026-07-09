@@ -70,10 +70,12 @@ function clientWith(
   return {
     ingestRawItem: vi.fn(),
     listRawItems,
+    getRawItem: vi.fn(),
     submitProposal,
     listProposals,
     submitDraft: vi.fn(),
     reportRun: vi.fn(),
+    submitDigest: vi.fn(),
   };
 }
 

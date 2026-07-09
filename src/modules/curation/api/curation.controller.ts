@@ -96,6 +96,17 @@ export async function listRawItems(
     : repository.findByStatus(status);
 }
 
+/**
+ * Finds one RawItem by id (spec 008 §5) — the enrich routine resolves a
+ * proposal's `rawItemId` to its `sourceUrl` through this. `null` when absent.
+ */
+export async function findRawItem(
+  repository: RawItemRepository,
+  id: string,
+): Promise<RawItem | null> {
+  return (await repository.findById(id)) ?? null;
+}
+
 /** Discards a RawItem (`new|queued → discarded`, spec §2.1). */
 export async function discardRawItem(
   repository: RawItemRepository,

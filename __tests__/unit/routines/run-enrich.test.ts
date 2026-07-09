@@ -3,9 +3,13 @@ import {
   createTokenBudget,
   type TokenUsage,
 } from "../../../routines/lib/budget";
-import type { DraftWrite } from "../../../routines/lib/enrich-prompt";
+import type {
+  DraftWrite,
+  EnrichInput,
+} from "../../../routines/lib/enrich-prompt";
 import type {
   Proposal,
+  RawItem,
   RoutinesClient,
   SubmitDraftResult,
 } from "../../../routines/lib/routines-client";
@@ -58,18 +62,39 @@ function draftResult(overrides: Partial<SubmitDraftResult>): SubmitDraftResult {
   };
 }
 
+/** The raw item behind the proposals' `rawItemId` fixture. */
+function rawItemFixture(): RawItem {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    sourceType: "rss",
+    sourceUrl: "https://example.com/artigo",
+    title: "Artigo original",
+    summary: null,
+    publishedAt: null,
+    tags: [],
+    status: "ideated",
+    createdAt: "2026-06-01T00:00:00.000Z",
+    updatedAt: "2026-06-01T00:00:00.000Z",
+  };
+}
+
 /** Builds a client whose ingest/proposal-write methods are unused here. */
 function clientWith(
   listProposals: RoutinesClient["listProposals"],
   submitDraft: RoutinesClient["submitDraft"],
+  getRawItem: RoutinesClient["getRawItem"] = vi
+    .fn<RoutinesClient["getRawItem"]>()
+    .mockResolvedValue(null),
 ): RoutinesClient {
   return {
     ingestRawItem: vi.fn(),
     listRawItems: vi.fn(),
+    getRawItem,
     submitProposal: vi.fn(),
     listProposals,
     submitDraft,
     reportRun: vi.fn(),
+    submitDigest: vi.fn(),
   };
 }
 
@@ -249,6 +274,126 @@ describe("Dada a orquestração do Enrich", () => {
     // Assert: the failure is swallowed by the noop logger, not rethrown
     expect(summary.failed).toBe(1);
     expect(DEFAULT_ENRICH_LIMIT).toBeGreaterThan(0);
+  });
+
+  it("Deve resolver a fonte e passar o artigo extraído ao gerador (spec 008 §5)", async () => {
+    // Arrange
+    const getRawItem = vi
+      .fn<RoutinesClient["getRawItem"]>()
+      .mockResolvedValue(rawItemFixture());
+    const fetchArticle = vi
+      .fn()
+      .mockResolvedValue({ text: "Texto do artigo.", truncated: false });
+    const generate = vi.fn().mockResolvedValue(generated());
+    const submitDraft = vi
+      .fn<RoutinesClient["submitDraft"]>()
+      .mockResolvedValue(draftResult({ created: true }));
+
+    // Act
+    await runEnrich({
+      client: clientWith(
+        vi.fn().mockResolvedValue([proposal("a")]),
+        submitDraft,
+        getRawItem,
+      ),
+      generate,
+      fetchArticle,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(getRawItem).toHaveBeenCalledWith(
+      "11111111-1111-4111-8111-111111111111",
+    );
+    expect(fetchArticle).toHaveBeenCalledWith("https://example.com/artigo");
+    const [input] = generate.mock.calls[0] as [EnrichInput];
+    expect(input.sourceUrl).toBe("https://example.com/artigo");
+    expect(input.article).toEqual({
+      text: "Texto do artigo.",
+      truncated: false,
+    });
+  });
+
+  it("Deve prosseguir só com a proposta quando a busca do raw item falha", async () => {
+    // Arrange: the lookup rejects — the item must still be written.
+    const getRawItem = vi
+      .fn<RoutinesClient["getRawItem"]>()
+      .mockRejectedValue(new Error("api down"));
+    const fetchArticle = vi.fn();
+    const generate = vi.fn().mockResolvedValue(generated());
+
+    // Act
+    const summary = await runEnrich({
+      client: clientWith(
+        vi.fn().mockResolvedValue([proposal("a")]),
+        vi
+          .fn<RoutinesClient["submitDraft"]>()
+          .mockResolvedValue(draftResult({ created: true })),
+        getRawItem,
+      ),
+      generate,
+      fetchArticle,
+      logger: silentLogger,
+    });
+
+    // Assert: no fetch without a URL, and the write degraded to nulls.
+    expect(fetchArticle).not.toHaveBeenCalled();
+    const [input] = generate.mock.calls[0] as [EnrichInput];
+    expect(input.sourceUrl).toBeNull();
+    expect(input.article).toBeNull();
+    expect(summary).toMatchObject({ created: 1, failed: 0 });
+  });
+
+  it("Deve não buscar o raw item quando a proposta não tem rawItemId", async () => {
+    // Arrange
+    const getRawItem = vi.fn<RoutinesClient["getRawItem"]>();
+    const orphan: Proposal = { ...proposal("a"), rawItemId: null };
+    const generate = vi.fn().mockResolvedValue(generated());
+
+    // Act
+    await runEnrich({
+      client: clientWith(
+        vi.fn().mockResolvedValue([orphan]),
+        vi
+          .fn<RoutinesClient["submitDraft"]>()
+          .mockResolvedValue(draftResult({ created: true })),
+        getRawItem,
+      ),
+      generate,
+      logger: silentLogger,
+    });
+
+    // Assert
+    expect(getRawItem).not.toHaveBeenCalled();
+    const [input] = generate.mock.calls[0] as [EnrichInput];
+    expect(input.sourceUrl).toBeNull();
+  });
+
+  it("Deve manter o artigo nulo quando o fetch do artigo retorna null", async () => {
+    // Arrange: extraction failed (paywall/timeout) → null, never a throw.
+    const generate = vi.fn().mockResolvedValue(generated());
+
+    // Act
+    const summary = await runEnrich({
+      client: clientWith(
+        vi.fn().mockResolvedValue([proposal("a")]),
+        vi
+          .fn<RoutinesClient["submitDraft"]>()
+          .mockResolvedValue(draftResult({ created: true })),
+        vi
+          .fn<RoutinesClient["getRawItem"]>()
+          .mockResolvedValue(rawItemFixture()),
+      ),
+      generate,
+      fetchArticle: vi.fn().mockResolvedValue(null),
+      logger: silentLogger,
+    });
+
+    // Assert: URL still known for the citation; text absent.
+    const [input] = generate.mock.calls[0] as [EnrichInput];
+    expect(input.sourceUrl).toBe("https://example.com/artigo");
+    expect(input.article).toBeNull();
+    expect(summary).toMatchObject({ created: 1, failed: 0 });
   });
 
   it("Deve processar propostas em paralelo, respeitando o limite de concorrência (P4, Fase 12)", async () => {

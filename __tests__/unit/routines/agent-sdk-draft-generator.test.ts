@@ -4,6 +4,7 @@ import type {
   AgentResultMessage,
 } from "../../../routines/lib/agent-sdk-client";
 import { createAgentDraftGenerator } from "../../../routines/lib/agent-sdk-draft-generator";
+import type { EnrichInput } from "../../../routines/lib/enrich-prompt";
 import type { Proposal } from "../../../routines/lib/routines-client";
 
 const PROPOSAL: Proposal = {
@@ -18,6 +19,12 @@ const PROPOSAL: Proposal = {
   reviewedAt: "2026-06-01T00:00:00.000Z",
   createdAt: "2026-06-01T00:00:00.000Z",
   updatedAt: "2026-06-01T00:00:00.000Z",
+};
+
+const INPUT: EnrichInput = {
+  proposal: PROPOSAL,
+  sourceUrl: "https://example.com/edge-ai",
+  article: { text: "O artigo explica IA na borda.", truncated: false },
 };
 
 const VALID_WRITE = {
@@ -54,13 +61,14 @@ describe("Dado o gerador de drafts via Agent SDK", () => {
     });
 
     // Act
-    const result = await generate(PROPOSAL);
+    const result = await generate(INPUT);
 
     // Assert
     expect(result.value).toEqual(VALID_WRITE);
     expect(result.usage).toEqual({ inputTokens: 500, outputTokens: 4000 });
     expect(captured?.prompt).toContain("Edge AI");
-    expect(captured?.options.systemPrompt).toContain("senior engineer");
+    expect(captured?.prompt).toContain("O artigo explica IA na borda.");
+    expect(captured?.options.systemPrompt).toContain("pt-BR");
     expect(captured?.options.outputFormat.type).toBe("json_schema");
   });
 
@@ -72,6 +80,6 @@ describe("Dado o gerador de drafts via Agent SDK", () => {
     });
 
     // Act & Assert
-    await expect(generate(PROPOSAL)).rejects.toThrow();
+    await expect(generate(INPUT)).rejects.toThrow();
   });
 });

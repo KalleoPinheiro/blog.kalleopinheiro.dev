@@ -24,10 +24,30 @@ export const draftWriteSchema = z.object({
 /** A model-written draft (no `proposalId`/`slug`). */
 export type DraftWrite = z.infer<typeof draftWriteSchema>;
 
-/** Writes a {@link DraftWrite} from an approved proposal, reporting the tokens
+/** Extracted source-article text handed to the writer (spec 008 §5). */
+export interface EnrichArticle {
+  /** Plain text of the article body (possibly truncated). */
+  readonly text: string;
+  /** True when the text was cut at the extraction cap. */
+  readonly truncated: boolean;
+}
+
+/**
+ * Everything the enrich writer sees (spec 008 §5): the approved proposal, the
+ * source article's URL when its raw item is known, and the extracted article
+ * text when fetching succeeded. Both are `null`-able so a fetch failure
+ * degrades to writing from the proposal alone instead of failing the item.
+ */
+export interface EnrichInput {
+  readonly proposal: Proposal;
+  readonly sourceUrl: string | null;
+  readonly article: EnrichArticle | null;
+}
+
+/** Writes a {@link DraftWrite} from an enrich input, reporting the tokens
  * the model call consumed (Phase F budget). Injectable. */
 export type GenerateDraft = (
-  proposal: Proposal,
+  input: EnrichInput,
 ) => Promise<Generated<DraftWrite>>;
 
 /** A Bearer/`messages` system + user prompt pair. */
@@ -54,24 +74,59 @@ export function slugify(title: string): string {
 }
 
 const SYSTEM_PROMPT = [
-  "You are a senior engineer writing an in-depth technical blog post in",
-  "Markdown for a personal engineering blog.",
-  "Write the full post body from the approved proposal — follow its angle and",
-  "outline, but expand each section with real depth, examples, and a clear",
-  "narrative. Favour concrete evidence, code, and trade-offs over",
-  "unsubstantiated personal opinion. Also write a one-paragraph excerpt, a",
-  "category, tags, and an optional cover-image prompt (or null if none fits).",
+  "You are the author of a personal Brazilian tech blog. Write, in Brazilian",
+  "Portuguese (pt-BR) and Markdown, a full blog post that retells the source",
+  "article in the blog's own voice (spec 008 §4): simplified, professional",
+  "and succinct, equally clear to technical and non-technical readers.",
+  "Follow the approved proposal's angle and outline.",
+  "Explain the source's ideas entirely in your own words — never copy or",
+  "translate its sentences.",
+  "Write like an experienced human author: vary sentence length and rhythm,",
+  "prefer flowing prose over bullet-point listicles, open directly without",
+  "formulaic introductions, avoid hedging filler and clichês, and never",
+  "mention AI or that the text was generated.",
+  'The post MUST end with a "Fonte" section crediting the source article',
+  "with its link.",
+  "Also write a one-paragraph excerpt in pt-BR, a category, tags, and an",
+  "optional cover-image prompt (or null if none fits).",
   `The category MUST be one of: ${CATEGORY_KEYS.join(", ")}`,
   "(ia = AI/LLMs, prompt = prompt engineering, dev = general development,",
   "arch = software architecture, ts = TypeScript).",
 ].join(" ");
 
+/** The source-material block of the user prompt, by input completeness. */
+function sourceSection(input: EnrichInput): string[] {
+  if (input.article) {
+    return [
+      `Source article URL: ${input.sourceUrl ?? "(unknown)"}`,
+      input.article.truncated
+        ? "Source article content (truncated at the extraction cap):"
+        : "Source article content:",
+      input.article.text,
+    ];
+  }
+  if (input.sourceUrl) {
+    return [
+      `Source article URL: ${input.sourceUrl}`,
+      "The source article content could not be fetched. Write from the",
+      'proposal alone, and still credit the source URL in the "Fonte"',
+      "section.",
+    ];
+  }
+  return [
+    "No source article is available for this proposal. Write from the",
+    'proposal alone; credit any source it mentions in the "Fonte" section.',
+  ];
+}
+
 /**
- * Builds the enrichment prompt for an approved proposal. Pure and deterministic
- * so the wording is unit-tested without calling the model; the SDK call lives in
- * the entrypoint (`routines/enrich.ts`).
+ * Builds the enrichment prompt for an approved proposal plus its fetched
+ * source article (spec 008 §5). Pure and deterministic so the wording is
+ * unit-tested without calling the model; the SDK call lives in the entrypoint
+ * (`routines/enrich.ts`).
  */
-export function buildDraftPrompt(proposal: Proposal): DraftPrompt {
+export function buildDraftPrompt(input: EnrichInput): DraftPrompt {
+  const { proposal } = input;
   const outline = proposal.outline.map((s) => `- ${s}`).join("\n");
   const user = [
     `Proposal title: ${proposal.title}`,
@@ -80,8 +135,10 @@ export function buildDraftPrompt(proposal: Proposal): DraftPrompt {
     "Outline:",
     outline,
     "",
-    "Write the full Markdown post body, an excerpt, a category, tags, and a",
-    "cover-image prompt (or null).",
+    ...sourceSection(input),
+    "",
+    "Write the full pt-BR Markdown post body retelling the source, an",
+    "excerpt, a category, tags, and a cover-image prompt (or null).",
   ].join("\n");
 
   return { system: SYSTEM_PROMPT, user };

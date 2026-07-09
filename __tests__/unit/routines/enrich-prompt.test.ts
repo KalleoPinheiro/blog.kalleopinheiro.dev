@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDraftPrompt,
   type DraftWrite,
+  type EnrichInput,
   parseDraftWrite,
   slugify,
   toDraftPayload,
@@ -48,13 +49,25 @@ describe("Dada a slugificação do título", () => {
   });
 });
 
+/** Convenience: an input with source URL and extracted article text. */
+function inputWith(overrides: Partial<EnrichInput> = {}): EnrichInput {
+  return {
+    proposal: PROPOSAL,
+    sourceUrl: "https://example.com/edge-ai",
+    article: {
+      text: "O artigo explica como rodar IA na borda.",
+      truncated: false,
+    },
+    ...overrides,
+  };
+}
+
 describe("Dada a construção do prompt de enriquecimento", () => {
   it("Deve incluir título, ângulo, audiência e o outline da proposta", () => {
     // Arrange / Act
-    const { system, user } = buildDraftPrompt(PROPOSAL);
+    const { user } = buildDraftPrompt(inputWith());
 
     // Assert
-    expect(system).toContain("technical blog post");
     expect(user).toContain("Edge AI");
     expect(user).toContain("Lições de produção");
     expect(user).toContain("Engenheiros de plataforma");
@@ -62,9 +75,59 @@ describe("Dada a construção do prompt de enriquecimento", () => {
     expect(user).toContain("- Arquitetura");
   });
 
+  it("Deve instruir uma releitura em pt-BR com citação da fonte (spec 008 §4)", () => {
+    // Arrange / Act
+    const { system } = buildDraftPrompt(inputWith());
+
+    // Assert
+    expect(system).toContain("pt-BR");
+    expect(system.toLowerCase()).toContain("retell");
+    expect(system).toContain("Fonte");
+    expect(system.toLowerCase()).toContain("own words");
+  });
+
+  it("Deve embutir o texto extraído do artigo fonte no prompt (spec 008 §5)", () => {
+    // Arrange / Act
+    const { user } = buildDraftPrompt(inputWith());
+
+    // Assert
+    expect(user).toContain("https://example.com/edge-ai");
+    expect(user).toContain("O artigo explica como rodar IA na borda.");
+    expect(user).not.toContain("truncated at the extraction cap");
+  });
+
+  it("Deve sinalizar truncamento quando o texto foi cortado no cap", () => {
+    // Arrange / Act
+    const { user } = buildDraftPrompt(
+      inputWith({ article: { text: "Texto cortado", truncated: true } }),
+    );
+
+    // Assert
+    expect(user).toContain("truncated at the extraction cap");
+  });
+
+  it("Deve instruir escrita a partir da proposta quando o artigo não pôde ser lido", () => {
+    // Arrange: URL conhecida, extração falhou.
+    const { user } = buildDraftPrompt(inputWith({ article: null }));
+
+    // Assert: still credits the known source URL.
+    expect(user).toContain("could not be fetched");
+    expect(user).toContain("https://example.com/edge-ai");
+  });
+
+  it("Deve instruir escrita da proposta sozinha quando não há fonte conhecida", () => {
+    // Arrange / Act
+    const { user } = buildDraftPrompt(
+      inputWith({ sourceUrl: null, article: null }),
+    );
+
+    // Assert
+    expect(user).toContain("No source article is available");
+  });
+
   it("Deve listar as categorias válidas no prompt", () => {
     // Arrange / Act
-    const { system } = buildDraftPrompt(PROPOSAL);
+    const { system } = buildDraftPrompt(inputWith());
 
     // Assert
     for (const category of ["ia", "prompt", "dev", "arch", "ts"]) {

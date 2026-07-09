@@ -122,6 +122,8 @@ export interface RoutinesClient {
   ingestRawItem(payload: RawItemPayload): Promise<IngestRawItemResult>;
   /** Lists raw items from `GET /api/routines/raw-items`, optionally by status. */
   listRawItems(status?: RawItemStatus): Promise<RawItem[]>;
+  /** Fetches one raw item by id (spec 008 §5); `null` on 404. */
+  getRawItem(id: string): Promise<RawItem | null>;
   /** Submits an ideation proposal to `POST /api/routines/proposals`. */
   submitProposal(payload: ProposalPayload): Promise<SubmitProposalResult>;
   /** Lists proposals from `GET /api/routines/proposals`, optionally by status. */
@@ -271,6 +273,19 @@ export function createRoutinesClient(
         deduplicated,
         data: envelope?.data,
       };
+    },
+
+    async getRawItem(id) {
+      const route = `/api/routines/raw-items/${encodeURIComponent(id)}`;
+      const response = await get(route);
+      if (response.status === 404) {
+        return null;
+      }
+      const envelope = await readEnvelope(response);
+      if (!response.ok || envelope?.data == null) {
+        throw new RoutinesApiError(response.status, route, envelope);
+      }
+      return envelope.data as RawItem;
     },
 
     listRawItems(status) {
