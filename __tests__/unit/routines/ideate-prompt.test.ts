@@ -21,14 +21,33 @@ const RAW_ITEM: RawItem = {
 describe("Dada a construção do prompt de ideação", () => {
   it("Deve incluir título, URL, resumo e tags do item no prompt do usuário", () => {
     // Arrange / Act
-    const { system, user } = buildProposalPrompt(RAW_ITEM);
+    const { user } = buildProposalPrompt(RAW_ITEM);
 
     // Assert
-    expect(system).toContain("technical editor");
     expect(user).toContain("Servidores de IA na borda");
     expect(user).toContain("https://example.com/post");
     expect(user).toContain("Como rodar modelos na edge");
     expect(user).toContain("ia, edge");
+  });
+
+  it("Deve instruir uma releitura do artigo fonte em pt-BR (spec 008 §4)", () => {
+    // Arrange / Act
+    const { system } = buildProposalPrompt(RAW_ITEM);
+
+    // Assert: the proposal is a retelling angle for the source article —
+    // written in pt-BR, neither an unrelated idea nor a raw summary.
+    expect(system).toContain("pt-BR");
+    expect(system.toLowerCase()).toContain("retell");
+    expect(system.toLowerCase()).toContain("source");
+  });
+
+  it("Deve exigir uma seção final de crédito à fonte no outline", () => {
+    // Arrange / Act
+    const { system } = buildProposalPrompt(RAW_ITEM);
+
+    // Assert
+    expect(system).toContain("Fonte");
+    expect(system.toLowerCase()).toContain("credit");
   });
 
   it("Deve indicar resumo ausente e tags vazias quando faltam", () => {
