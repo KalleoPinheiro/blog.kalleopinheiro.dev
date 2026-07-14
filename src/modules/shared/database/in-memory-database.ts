@@ -1,5 +1,10 @@
 import type { User } from "@/modules/auth/domain/auth.types";
 import type {
+  StoredCmsDocument,
+  StoredCmsGlobal,
+  StoredCmsVersion,
+} from "@/modules/cms/data/stored.types";
+import type {
   Draft,
   Proposal,
   PushSubscription,
@@ -26,6 +31,12 @@ export interface InMemoryDatabase {
   routineHealth: Map<string, { consecutiveFailures: number; alerted: boolean }>;
   /** Failed-login attempts for rate limiting, keyed by a random id. */
   loginAttempts: Map<string, { identifier: string; createdAt: string }>;
+  /** Headless CMS document store (docs/cms.md), keyed by document id. */
+  cmsDocuments: Map<string, StoredCmsDocument>;
+  /** CMS version snapshots, keyed by version id. */
+  cmsVersions: Map<string, StoredCmsVersion>;
+  /** CMS globals (singletons), keyed by slug. */
+  cmsGlobals: Map<string, StoredCmsGlobal>;
 }
 
 /**
@@ -55,6 +66,9 @@ export function getDatabase(): InMemoryDatabase {
       idempotencyKeys: new Map(),
       routineHealth: new Map(),
       loginAttempts: new Map(),
+      cmsDocuments: new Map(),
+      cmsVersions: new Map(),
+      cmsGlobals: new Map(),
     };
     seedDatabase(database);
     globalScope[DATABASE_KEY] = database;
