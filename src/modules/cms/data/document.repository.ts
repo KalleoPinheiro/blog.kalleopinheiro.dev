@@ -16,7 +16,10 @@ import type { StoredCmsDocument } from "./stored.types";
  */
 export interface CmsDocumentRepository {
   list(collection: string): Promise<StoredCmsDocument[]>;
-  findById(collection: string, id: string): Promise<StoredCmsDocument | undefined>;
+  findById(
+    collection: string,
+    id: string,
+  ): Promise<StoredCmsDocument | undefined>;
   create(
     collection: string,
     data: Readonly<Record<string, unknown>>,

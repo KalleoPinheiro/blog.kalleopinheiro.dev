@@ -42,7 +42,9 @@ export const cmsVersions = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("cms_versions_parent_idx").on(table.collection, table.parentId)],
+  (table) => [
+    index("cms_versions_parent_idx").on(table.collection, table.parentId),
+  ],
 );
 
 /** Singleton documents (Globals), keyed by slug. */

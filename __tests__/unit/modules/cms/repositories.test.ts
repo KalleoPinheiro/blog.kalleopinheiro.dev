@@ -8,15 +8,15 @@ import {
   InMemoryCmsGlobalRepository,
   PostgresCmsGlobalRepository,
 } from "@/modules/cms/data/global.repository";
-import {
-  InMemoryCmsVersionRepository,
-  PostgresCmsVersionRepository,
-} from "@/modules/cms/data/version.repository";
 import type {
   StoredCmsDocument,
   StoredCmsGlobal,
   StoredCmsVersion,
 } from "@/modules/cms/data/stored.types";
+import {
+  InMemoryCmsVersionRepository,
+  PostgresCmsVersionRepository,
+} from "@/modules/cms/data/version.repository";
 import type { DatabaseExecutor } from "@/modules/shared/database/client";
 
 describe("Dado o repositório in-memory de documentos", () => {
@@ -113,6 +113,7 @@ function chain(rows: readonly unknown[]): Record<string, unknown> {
   const promise = Promise.resolve(rows);
   const node: Record<string, unknown> = {
     returning: () => Promise.resolve(rows),
+    // biome-ignore lint/suspicious/noThenProperty: o builder do Drizzle é awaitable por design; o stub replica isso.
     then: promise.then.bind(promise),
     catch: promise.catch.bind(promise),
   };

@@ -26,7 +26,9 @@ export class InMemoryFileStorage implements FileStorage {
 
 /** Disk adapter: writes under `public/` so uploads are served statically. */
 export class DiskFileStorage implements FileStorage {
-  constructor(private readonly root: string = path.join(process.cwd(), "public")) {}
+  constructor(
+    private readonly root: string = path.join(process.cwd(), "public"),
+  ) {}
 
   private resolve(dir: string, filename: string): string {
     const target = path.join(this.root, dir, filename);

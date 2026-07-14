@@ -67,7 +67,10 @@ export const cmsConfig: CmsConfig = {
         mimeTypes: ["image/", "application/pdf"],
         maxFileSize: 5 * 1024 * 1024,
       },
-      admin: { useAsTitle: "filename", defaultColumns: ["filename", "mimeType", "alt"] },
+      admin: {
+        useAsTitle: "filename",
+        defaultColumns: ["filename", "mimeType", "alt"],
+      },
       access: {
         read: () => true,
         create: ({ user }) => isEditor(user),
@@ -190,7 +193,12 @@ export const cmsConfig: CmsConfig = {
               slug: "hero",
               labels: { singular: "Hero", plural: "Heroes" },
               fields: [
-                { name: "heading", type: "text", required: true, localized: true },
+                {
+                  name: "heading",
+                  type: "text",
+                  required: true,
+                  localized: true,
+                },
                 { name: "subheading", type: "text", localized: true },
                 { name: "image", type: "upload", relationTo: "media" },
               ],
@@ -227,7 +235,13 @@ export const cmsConfig: CmsConfig = {
       fields: [
         { name: "siteTitle", type: "text", required: true, localized: true },
         { name: "tagline", type: "textarea", localized: true },
-        { name: "postsPerPage", type: "number", min: 1, max: 50, defaultValue: 10 },
+        {
+          name: "postsPerPage",
+          type: "number",
+          min: 1,
+          max: 50,
+          defaultValue: 10,
+        },
         {
           name: "social",
           type: "array",

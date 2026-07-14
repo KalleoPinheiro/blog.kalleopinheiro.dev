@@ -16,14 +16,14 @@ const textareaClass =
 
 function Label({ field }: { readonly field: FormField }): React.ReactElement {
   return (
-    <label
+    <span
       className="block text-[12px] font-mono uppercase tracking-wider mb-1"
       style={{ color: "var(--text-3)" }}
     >
       {field.label}
       {field.required ? " *" : ""}
       {field.localized ? " · i18n" : ""}
-    </label>
+    </span>
   );
 }
 
@@ -131,7 +131,10 @@ function JsonInput({ value, onChange }: Omit<FieldInputProps, "field">) {
         }}
       />
       {invalid ? (
-        <p className="text-[12px] mt-1" style={{ color: "var(--danger, #e5484d)" }}>
+        <p
+          className="text-[12px] mt-1"
+          style={{ color: "var(--danger, #e5484d)" }}
+        >
           JSON inválido — o valor anterior será mantido até corrigir.
         </p>
       ) : null}
@@ -215,7 +218,9 @@ function renderControl(
           value={typeof value === "number" ? value : ""}
           onChange={(event) =>
             onChange(
-              event.target.value === "" ? undefined : Number(event.target.value),
+              event.target.value === ""
+                ? undefined
+                : Number(event.target.value),
             )
           }
         />
@@ -296,7 +301,9 @@ function renderControl(
       );
     case "relationship":
     case "upload":
-      return <RelationshipInput field={field} value={value} onChange={onChange} />;
+      return (
+        <RelationshipInput field={field} value={value} onChange={onChange} />
+      );
     case "group": {
       const groupValue =
         typeof value === "object" && value !== null && !Array.isArray(value)

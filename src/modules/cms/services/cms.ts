@@ -9,6 +9,14 @@
  * module's discipline; controllers map them to HTTP statuses.
  */
 
+import { hashPassword } from "@/modules/auth/services/password";
+import type { CmsDocumentRepository } from "../data/document.repository";
+import { getCmsDocumentRepository } from "../data/document.repository";
+import type { CmsGlobalRepository } from "../data/global.repository";
+import { getCmsGlobalRepository } from "../data/global.repository";
+import type { StoredCmsDocument } from "../data/stored.types";
+import type { CmsVersionRepository } from "../data/version.repository";
+import { getCmsVersionRepository } from "../data/version.repository";
 import {
   type CmsConfig,
   type CollectionConfig,
@@ -45,14 +53,6 @@ import {
 } from "../domain/validation";
 import { combineWhere, matchesWhere } from "../domain/where";
 import type { Where } from "../domain/where.types";
-import type { CmsDocumentRepository } from "../data/document.repository";
-import { getCmsDocumentRepository } from "../data/document.repository";
-import type { CmsGlobalRepository } from "../data/global.repository";
-import { getCmsGlobalRepository } from "../data/global.repository";
-import type { StoredCmsDocument } from "../data/stored.types";
-import type { CmsVersionRepository } from "../data/version.repository";
-import { getCmsVersionRepository } from "../data/version.repository";
-import { hashPassword } from "@/modules/auth/services/password";
 import { evaluateAccess } from "./access";
 import {
   dedupeFilename,
@@ -197,7 +197,10 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       createdAt: stored.createdAt,
       updatedAt: stored.updatedAt,
     };
-    if (resolveVersionOptions(col.versions)?.drafts && doc._status === undefined) {
+    if (
+      resolveVersionOptions(col.versions)?.drafts &&
+      doc._status === undefined
+    ) {
       doc._status = "published";
     }
     return doc as CmsDocument;
@@ -478,14 +481,19 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     if (!allowedMime) {
       return {
         data,
-        issues: [{ path: "file", message: `Tipo não permitido: ${file.mimeType}` }],
+        issues: [
+          { path: "file", message: `Tipo não permitido: ${file.mimeType}` },
+        ],
       };
     }
     if (file.size > options.maxFileSize) {
       return {
         data,
         issues: [
-          { path: "file", message: `Arquivo acima de ${options.maxFileSize} bytes` },
+          {
+            path: "file",
+            message: `Arquivo acima de ${options.maxFileSize} bytes`,
+          },
         ],
       };
     }
@@ -568,7 +576,10 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     const filtered = where
       ? views.filter((view) => matchesWhere(where, view))
       : views;
-    const sorted = sortDocs(filtered, args.sort ?? col.defaultSort ?? "-createdAt");
+    const sorted = sortDocs(
+      filtered,
+      args.sort ?? col.defaultSort ?? "-createdAt",
+    );
     const pageResult = paginateDocs(
       sorted,
       args.limit ?? DEFAULT_PAGE_LIMIT,
@@ -594,7 +605,10 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     const user = args.user ?? null;
     let accessWhere: Where | undefined;
     if (!args.overrideAccess) {
-      const access = await evaluateAccess(col.access?.read, { user, id: args.id });
+      const access = await evaluateAccess(col.access?.read, {
+        user,
+        id: args.id,
+      });
       if (!access.allowed) {
         return forbidden;
       }
@@ -668,7 +682,8 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     );
 
     const stored = await documents.create(col.slug, payload);
-    const status: DocumentStatus = payload._status === "draft" ? "draft" : "published";
+    const status: DocumentStatus =
+      payload._status === "draft" ? "draft" : "published";
     await snapshot(col, stored.id, stored.data, status);
 
     const view = flatView(col, fields, stored, locale);
@@ -732,7 +747,13 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     if (issues.length > 0) {
       return invalid(issues);
     }
-    data = await runBeforeChange(col, withFile.data, "update", user, originalView);
+    data = await runBeforeChange(
+      col,
+      withFile.data,
+      "update",
+      user,
+      originalView,
+    );
 
     const localized = localization
       ? localizeWrite(fields, data, stored.data, localization, locale ?? "")
@@ -808,7 +829,12 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       }
     }
     for (const hook of col.hooks?.beforeDelete ?? []) {
-      await hook({ collection: col.slug, operation: "delete", user, doc: view });
+      await hook({
+        collection: col.slug,
+        operation: "delete",
+        user,
+        doc: view,
+      });
     }
     const uploadOptions = resolveUploadOptions(col.upload);
     if (uploadOptions && typeof stored.data.filename === "string") {
@@ -822,13 +848,20 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     await documents.delete(col.slug, args.id);
     await versions.deleteByParent(col.slug, args.id);
     for (const hook of col.hooks?.afterDelete ?? []) {
-      await hook({ collection: col.slug, operation: "delete", user, doc: view });
+      await hook({
+        collection: col.slug,
+        operation: "delete",
+        user,
+        doc: view,
+      });
     }
     const doc = applyFieldReadAccess(col, fields, view, user) as CmsDocument;
     return { ok: true, data: doc };
   }
 
-  async function count(args: CountArgs): Promise<CmsResult<{ totalDocs: number }>> {
+  async function count(
+    args: CountArgs,
+  ): Promise<CmsResult<{ totalDocs: number }>> {
     const result = await find({
       collection: args.collection,
       user: args.user,
@@ -852,7 +885,10 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     }
     const user = args.user ?? null;
     if (!args.overrideAccess) {
-      const access = await evaluateAccess(col.access?.read, { user, id: args.id });
+      const access = await evaluateAccess(col.access?.read, {
+        user,
+        id: args.id,
+      });
       if (!access.allowed) {
         return forbidden;
       }
@@ -876,6 +912,7 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       return { ok: false, reason: "unknown_collection" };
     }
     const user = args.user ?? null;
+    const fieldsForAccess = effectiveFields(col);
     if (!args.overrideAccess) {
       const access = await evaluateAccess(col.access?.update, {
         user,
@@ -883,6 +920,21 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       });
       if (!access.allowed) {
         return forbidden;
+      }
+      if (access.where) {
+        const parent = await documents.findById(col.slug, version.parentId);
+        if (!parent) {
+          return notFound;
+        }
+        const parentView = flatView(
+          col,
+          fieldsForAccess,
+          parent,
+          readLocale(undefined),
+        );
+        if (!matchesWhere(access.where, parentView)) {
+          return forbidden;
+        }
       }
     }
     const updated = await documents.update(
@@ -894,7 +946,7 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       return notFound;
     }
     await snapshot(col, updated.id, updated.data, version.status);
-    const fields = effectiveFields(col);
+    const fields = fieldsForAccess;
     const locale = readLocale(undefined);
     const view = flatView(col, fields, updated, locale);
     const doc = await shapeDoc(col, fields, view, {

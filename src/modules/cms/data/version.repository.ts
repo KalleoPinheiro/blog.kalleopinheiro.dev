@@ -19,7 +19,10 @@ export interface CreateVersionInput {
 /** Persistence port for version snapshots (newest first per parent). */
 export interface CmsVersionRepository {
   create(input: CreateVersionInput): Promise<StoredCmsVersion>;
-  listByParent(collection: string, parentId: string): Promise<StoredCmsVersion[]>;
+  listByParent(
+    collection: string,
+    parentId: string,
+  ): Promise<StoredCmsVersion[]>;
   findById(id: string): Promise<StoredCmsVersion | undefined>;
   /** Deletes the oldest versions beyond `max` for the parent. */
   prune(collection: string, parentId: string, max: number): Promise<void>;
@@ -60,7 +63,11 @@ export class InMemoryCmsVersionRepository implements CmsVersionRepository {
     return this.store.get(id);
   }
 
-  async prune(collection: string, parentId: string, max: number): Promise<void> {
+  async prune(
+    collection: string,
+    parentId: string,
+    max: number,
+  ): Promise<void> {
     const versions = await this.listByParent(collection, parentId);
     for (const version of versions.slice(max)) {
       this.store.delete(version.id);
@@ -128,7 +135,11 @@ export class PostgresCmsVersionRepository implements CmsVersionRepository {
     return rows[0] ? toStoredVersion(rows[0]) : undefined;
   }
 
-  async prune(collection: string, parentId: string, max: number): Promise<void> {
+  async prune(
+    collection: string,
+    parentId: string,
+    max: number,
+  ): Promise<void> {
     const rows = await this.db
       .select({ id: cmsVersions.id })
       .from(cmsVersions)

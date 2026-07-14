@@ -4,18 +4,17 @@
  * Pure config normalization — the single list every pipeline step runs on.
  */
 
-import type {
-  CollectionConfig,
-} from "./collection.types";
-import {
-  resolveAuthOptions,
-  resolveUploadOptions,
-} from "./collection.types";
+import type { CollectionConfig } from "./collection.types";
+import { resolveAuthOptions, resolveUploadOptions } from "./collection.types";
 import type { CmsUser } from "./document.types";
 import type { Field } from "./field.types";
 
 /** Server-managed keys of auth collections, never exposed on reads. */
-export const AUTH_INTERNAL_KEYS = ["hash", "loginAttempts", "lockUntil"] as const;
+export const AUTH_INTERNAL_KEYS = [
+  "hash",
+  "loginAttempts",
+  "lockUntil",
+] as const;
 
 /** File-metadata keys of upload collections, set only by the server. */
 export const UPLOAD_META_KEYS = [
@@ -43,7 +42,9 @@ const UPLOAD_FIELDS: readonly Field[] = [
 ];
 
 /** The configured fields plus auth/upload implicit fields. */
-export function effectiveFields(collection: CollectionConfig): readonly Field[] {
+export function effectiveFields(
+  collection: CollectionConfig,
+): readonly Field[] {
   const fields: Field[] = [];
   const auth = resolveAuthOptions(collection.auth);
   if (auth) {

@@ -1,4 +1,9 @@
-import { type Where, type WhereCondition, WHERE_OPERATORS, type WhereOperator } from "./where.types";
+import {
+  WHERE_OPERATORS,
+  type Where,
+  type WhereCondition,
+  type WhereOperator,
+} from "./where.types";
 
 /** Reads a dot-notation path (e.g. "meta.title") from a document. */
 export function getByPath(
@@ -47,7 +52,9 @@ function matchesOperator(
     case "in":
       return Array.isArray(expected) && expected.some((item) => item === value);
     case "not_in":
-      return Array.isArray(expected) && !expected.some((item) => item === value);
+      return (
+        Array.isArray(expected) && !expected.some((item) => item === value)
+      );
     case "like":
       return (
         typeof value === "string" &&
@@ -116,7 +123,10 @@ export function matchesWhere(
     }
     if (key === "or") {
       const children = value as readonly Where[];
-      return children.length === 0 || children.some((child) => matchesWhere(child, data));
+      return (
+        children.length === 0 ||
+        children.some((child) => matchesWhere(child, data))
+      );
     }
     return matchesCondition(value as WhereCondition, getByPath(data, key));
   });
@@ -150,12 +160,18 @@ type MutableWhere = { [key: string]: unknown };
  */
 export function parseWhereParam(
   searchParams: URLSearchParams,
-): { readonly ok: true; readonly where: Where | undefined } | { readonly ok: false } {
+):
+  | { readonly ok: true; readonly where: Where | undefined }
+  | { readonly ok: false } {
   const json = searchParams.get("where");
   if (json !== null) {
     try {
       const parsed: unknown = JSON.parse(json);
-      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      if (
+        parsed === null ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed)
+      ) {
         return { ok: false };
       }
       return { ok: true, where: parsed as Where };
@@ -232,8 +248,7 @@ function normalizeArrays(node: unknown): unknown {
   }
   const record = node as MutableWhere;
   const keys = Object.keys(record);
-  const isArrayLike =
-    keys.length > 0 && keys.every((key) => /^\d+$/.test(key));
+  const isArrayLike = keys.length > 0 && keys.every((key) => /^\d+$/.test(key));
   if (isArrayLike) {
     return keys
       .sort((a, b) => Number(a) - Number(b))

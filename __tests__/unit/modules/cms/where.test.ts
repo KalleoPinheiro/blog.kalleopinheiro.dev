@@ -23,12 +23,16 @@ describe("Dado o matcher de where-queries", () => {
   });
 
   it("Deve casar equals e not_equals quando os valores são escalares", () => {
-    expect(matchesWhere({ title: { equals: "Meu primeiro post" } }, doc)).toBe(true);
+    expect(matchesWhere({ title: { equals: "Meu primeiro post" } }, doc)).toBe(
+      true,
+    );
     expect(matchesWhere({ views: { not_equals: 42 } }, doc)).toBe(false);
   });
 
   it("Deve casar equals quando o valor é um array idêntico", () => {
-    expect(matchesWhere({ tags: { equals: ["cms", "typescript"] } }, doc)).toBe(true);
+    expect(matchesWhere({ tags: { equals: ["cms", "typescript"] } }, doc)).toBe(
+      true,
+    );
   });
 
   it("Deve casar in e not_in quando o valor pertence à lista", () => {
@@ -68,11 +72,15 @@ describe("Dado o matcher de where-queries", () => {
     const where = {
       and: [
         { featured: { equals: true } },
-        { or: [{ views: { greater_than: 100 } }, { tags: { contains: "cms" } }] },
+        {
+          or: [{ views: { greater_than: 100 } }, { tags: { contains: "cms" } }],
+        },
       ],
     };
     expect(matchesWhere(where, doc)).toBe(true);
-    expect(matchesWhere({ and: [{ featured: { equals: false } }] }, doc)).toBe(false);
+    expect(matchesWhere({ and: [{ featured: { equals: false } }] }, doc)).toBe(
+      false,
+    );
   });
 
   it("Deve rejeitar operadores desconhecidos quando presentes na condição", () => {
@@ -101,8 +109,12 @@ describe("Dado o parser de where na query string", () => {
   });
 
   it("Deve rejeitar a forma JSON quando o param where é inválido", () => {
-    expect(parseWhereParam(new URLSearchParams({ where: "not-json" })).ok).toBe(false);
-    expect(parseWhereParam(new URLSearchParams({ where: "[1,2]" })).ok).toBe(false);
+    expect(parseWhereParam(new URLSearchParams({ where: "not-json" })).ok).toBe(
+      false,
+    );
+    expect(parseWhereParam(new URLSearchParams({ where: "[1,2]" })).ok).toBe(
+      false,
+    );
   });
 
   it("Deve aceitar a forma bracket com coerção de escalares", () => {

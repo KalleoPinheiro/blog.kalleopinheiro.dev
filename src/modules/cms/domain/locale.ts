@@ -4,8 +4,8 @@
  * so no marker is needed in the data (the Payload storage model).
  */
 
-import type { Field } from "./field.types";
 import type { LocalizationConfig } from "./collection.types";
+import type { Field } from "./field.types";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -52,7 +52,12 @@ export function localizeRead(
       continue;
     }
     if (field.type === "group" && isPlainObject(value)) {
-      result[field.name] = localizeRead(field.fields, value, localization, locale);
+      result[field.name] = localizeRead(
+        field.fields,
+        value,
+        localization,
+        locale,
+      );
       continue;
     }
     if (field.type === "array" && Array.isArray(value)) {

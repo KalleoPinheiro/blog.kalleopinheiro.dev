@@ -39,7 +39,10 @@ function authCollection(
   slug: string,
 ):
   | { readonly ok: true; readonly col: CollectionConfig }
-  | { readonly ok: false; readonly reason: "unknown_collection" | "not_auth_collection" } {
+  | {
+      readonly ok: false;
+      readonly reason: "unknown_collection" | "not_auth_collection";
+    } {
   const col = cms.collection(slug);
   if (!col) {
     return { ok: false, reason: "unknown_collection" };
@@ -65,7 +68,9 @@ export interface CmsAuthService {
   regenerateApiKey(
     collection: string,
     id: string,
-  ): Promise<{ readonly ok: true; readonly apiKey: string } | { readonly ok: false }>;
+  ): Promise<
+    { readonly ok: true; readonly apiKey: string } | { readonly ok: false }
+  >;
 }
 
 interface AuthInternalDeps {
@@ -81,10 +86,11 @@ interface AuthInternalDeps {
     patch: Readonly<Record<string, unknown>>,
   ) => Promise<void>;
   /** Raw list used to match emails/API keys against stored data. */
-  readonly listRawData: (
-    collection: string,
-  ) => Promise<
-    ReadonlyArray<{ readonly id: string; readonly data: Readonly<Record<string, unknown>> }>
+  readonly listRawData: (collection: string) => Promise<
+    ReadonlyArray<{
+      readonly id: string;
+      readonly data: Readonly<Record<string, unknown>>;
+    }>
   >;
 }
 
@@ -125,10 +131,7 @@ export function createCmsAuthService(
     }
 
     const lockUntil = row.data.lockUntil;
-    if (
-      typeof lockUntil === "string" &&
-      Date.parse(lockUntil) > Date.now()
-    ) {
+    if (typeof lockUntil === "string" && Date.parse(lockUntil) > Date.now()) {
       return { ok: false, reason: "locked" };
     }
 
@@ -138,7 +141,10 @@ export function createCmsAuthService(
     if (!valid) {
       const attempts = Number(row.data.loginAttempts ?? 0) + 1;
       const patch: Record<string, unknown> = { loginAttempts: attempts };
-      if (options.maxLoginAttempts > 0 && attempts >= options.maxLoginAttempts) {
+      if (
+        options.maxLoginAttempts > 0 &&
+        attempts >= options.maxLoginAttempts
+      ) {
         patch.lockUntil = new Date(Date.now() + options.lockTime).toISOString();
         patch.loginAttempts = 0;
       }
@@ -207,7 +213,9 @@ export function createCmsAuthService(
   async function regenerateApiKey(
     collection: string,
     id: string,
-  ): Promise<{ readonly ok: true; readonly apiKey: string } | { readonly ok: false }> {
+  ): Promise<
+    { readonly ok: true; readonly apiKey: string } | { readonly ok: false }
+  > {
     const found = authCollection(cms, collection);
     if (!found.ok) {
       return { ok: false };

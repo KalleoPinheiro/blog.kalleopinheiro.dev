@@ -101,16 +101,24 @@ describe("Dada a validação config-driven de documentos", () => {
 
   it("Deve validar email, date, checkbox e select quando malformados", () => {
     expect(issuesFor({ title: "válido", email: "nope" })).toContain("email");
-    expect(issuesFor({ title: "válido", publishedAt: "ontem" })).toContain("publishedAt");
-    expect(issuesFor({ title: "válido", featured: "sim" })).toContain("featured");
-    expect(issuesFor({ title: "válido", status: "archived" })).toContain("status");
+    expect(issuesFor({ title: "válido", publishedAt: "ontem" })).toContain(
+      "publishedAt",
+    );
+    expect(issuesFor({ title: "válido", featured: "sim" })).toContain(
+      "featured",
+    );
+    expect(issuesFor({ title: "válido", status: "archived" })).toContain(
+      "status",
+    );
     expect(issuesFor({ title: "válido", tags: "cms" })).toContain("tags");
     expect(issuesFor({ title: "válido", tags: ["python"] })).toContain("tags");
   });
 
   it("Deve validar relationships como id ou lista de ids", () => {
     expect(issuesFor({ title: "válido", author: 7 })).toContain("author");
-    expect(issuesFor({ title: "válido", related: "page-1" })).toContain("related");
+    expect(issuesFor({ title: "válido", related: "page-1" })).toContain(
+      "related",
+    );
     expect(issuesFor({ title: "válido", related: [1] })).toContain("related");
   });
 
@@ -122,10 +130,17 @@ describe("Dada a validação config-driven de documentos", () => {
     expect(issues.map((issue) => issue.path)).toContain("gallery.1.caption");
     expect(issuesFor({ title: "válido", gallery: [] })).toContain("gallery");
     expect(
-      issuesFor({ title: "válido", gallery: [{ caption: "a" }, { caption: "b" }, { caption: "c" }] }),
+      issuesFor({
+        title: "válido",
+        gallery: [{ caption: "a" }, { caption: "b" }, { caption: "c" }],
+      }),
     ).toContain("gallery");
-    expect(issuesFor({ title: "válido", gallery: "nope" })).toContain("gallery");
-    expect(issuesFor({ title: "válido", gallery: ["nope"] })).toContain("gallery.0");
+    expect(issuesFor({ title: "válido", gallery: "nope" })).toContain(
+      "gallery",
+    );
+    expect(issuesFor({ title: "válido", gallery: ["nope"] })).toContain(
+      "gallery.0",
+    );
   });
 
   it("Deve validar groups e blocks aninhados", () => {

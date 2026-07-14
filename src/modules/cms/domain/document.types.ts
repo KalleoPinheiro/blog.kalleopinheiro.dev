@@ -73,7 +73,9 @@ export type CmsFailure =
       readonly issues: readonly ValidationIssue[];
     };
 
-export type CmsResult<TData> = { readonly ok: true; readonly data: TData } | CmsFailure;
+export type CmsResult<TData> =
+  | { readonly ok: true; readonly data: TData }
+  | CmsFailure;
 
 /** A stored version snapshot of a document (or of a global). */
 export interface CmsVersion {

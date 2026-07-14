@@ -69,6 +69,11 @@ api/         Controllers / route-handler helpers (Bearer, idempotency)
 actions/     Next.js server actions
 ```
 
+`src/modules/cms/` is the **config-driven headless CMS** (Payload model, no
+GraphQL): collections/globals declared in `cms.config.ts`, generic JSONB
+persistence, REST API under `/api/cms` (catch-all route), and the admin UI at
+`/admin/cms` — all derived from that one config. See `docs/cms.md`.
+
 `src/modules/shared/` holds cross-cutting infrastructure rather than a feature:
 `database/` (Drizzle schema + migrations + in-memory store + mode resolver),
 `http/`, `idempotency/`, and `logging/` (the server-side `pino` instance).

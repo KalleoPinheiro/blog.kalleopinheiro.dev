@@ -69,7 +69,10 @@ export default async function CmsDashboard() {
                 {collection.total} docs
               </span>
             </div>
-            <p className="text-[12px] mt-1 font-mono" style={{ color: "var(--text-3)" }}>
+            <p
+              className="text-[12px] mt-1 font-mono"
+              style={{ color: "var(--text-3)" }}
+            >
               {[
                 collection.isAuth ? "auth" : null,
                 collection.isUpload ? "upload" : null,
@@ -96,10 +99,16 @@ export default async function CmsDashboard() {
             className="rounded-lg gradient-border card-hover p-4 block"
             style={{ background: "var(--surface)" }}
           >
-            <span className="font-medium text-[15px]" style={{ color: "var(--text)" }}>
+            <span
+              className="font-medium text-[15px]"
+              style={{ color: "var(--text)" }}
+            >
               {globalConfig.label ?? globalConfig.slug}
             </span>
-            <p className="text-[12px] mt-1 font-mono" style={{ color: "var(--text-3)" }}>
+            <p
+              className="text-[12px] mt-1 font-mono"
+              style={{ color: "var(--text-3)" }}
+            >
               global
             </p>
           </Link>

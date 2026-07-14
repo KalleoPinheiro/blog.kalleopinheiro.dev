@@ -43,7 +43,9 @@ describe("Dada a localização de documentos", () => {
 
   it("Deve cair no locale default quando a tradução falta e fallback está ativo", () => {
     const read = localizeRead(fields, stored, localization, "en");
-    expect((read.meta as Record<string, unknown>).description).toBe("Descrição");
+    expect((read.meta as Record<string, unknown>).description).toBe(
+      "Descrição",
+    );
   });
 
   it("Deve manter undefined quando fallback está desativado", () => {

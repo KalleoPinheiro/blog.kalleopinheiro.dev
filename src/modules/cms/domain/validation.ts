@@ -3,15 +3,13 @@
  * data shape (a single locale) — the service localizes writes afterwards.
  */
 
-import type { BlockConfig, Field } from "./field.types";
 import type { ValidationIssue } from "./document.types";
+import type { BlockConfig, Field } from "./field.types";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" && value !== null && !Array.isArray(value)
-  );
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isEmpty(value: unknown): boolean {
@@ -40,7 +38,9 @@ export function sanitizeData(
       continue;
     }
     if (field.type === "blocks" && Array.isArray(value)) {
-      result[field.name] = value.map((row) => sanitizeBlockRow(field.blocks, row));
+      result[field.name] = value.map((row) =>
+        sanitizeBlockRow(field.blocks, row),
+      );
       continue;
     }
     result[field.name] = value;
@@ -70,7 +70,9 @@ export function applyDefaults(
   const result: Record<string, unknown> = { ...data };
   for (const field of fields) {
     if (field.type === "group") {
-      const current = isPlainObject(result[field.name]) ? result[field.name] : {};
+      const current = isPlainObject(result[field.name])
+        ? result[field.name]
+        : {};
       result[field.name] = applyDefaults(
         field.fields,
         current as Record<string, unknown>,
@@ -93,7 +95,11 @@ interface ValidateContext {
   readonly rootData: Readonly<Record<string, unknown>>;
 }
 
-function pushIssue(context: ValidateContext, name: string, message: string): void {
+function pushIssue(
+  context: ValidateContext,
+  name: string,
+  message: string,
+): void {
   const path = context.path === "" ? name : `${context.path}.${name}`;
   context.issues.push({ path, message });
 }
@@ -245,7 +251,11 @@ function validateOption(
 ): void {
   const allowed = options.map((option) => option.value);
   if (typeof value !== "string" || !allowed.includes(value)) {
-    pushIssue(context, name, `Valor inválido (esperado: ${allowed.join(", ")})`);
+    pushIssue(
+      context,
+      name,
+      `Valor inválido (esperado: ${allowed.join(", ")})`,
+    );
   }
 }
 
@@ -274,7 +284,10 @@ function validateRelationship(
   context: ValidateContext,
 ): void {
   if (hasMany) {
-    if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    if (
+      !Array.isArray(value) ||
+      value.some((item) => typeof item !== "string")
+    ) {
       pushIssue(context, name, "Deve ser uma lista de ids");
     }
     return;
@@ -351,7 +364,9 @@ function validateBlocks(
       pushIssue(context, rowPath, "Bloco sem blockType");
       return;
     }
-    const block = field.blocks.find((candidate) => candidate.slug === row.blockType);
+    const block = field.blocks.find(
+      (candidate) => candidate.slug === row.blockType,
+    );
     if (!block) {
       pushIssue(context, rowPath, `blockType desconhecido: ${row.blockType}`);
       return;

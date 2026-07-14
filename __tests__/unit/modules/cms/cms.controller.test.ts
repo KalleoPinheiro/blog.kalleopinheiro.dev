@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { handleCmsRequest } from "@/modules/cms/api/cms.controller";
 import { InMemoryCmsDocumentRepository } from "@/modules/cms/data/document.repository";
 import { InMemoryCmsGlobalRepository } from "@/modules/cms/data/global.repository";
-import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
 import type {
   StoredCmsDocument,
   StoredCmsGlobal,
   StoredCmsVersion,
 } from "@/modules/cms/data/stored.types";
+import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
 import type { CmsConfig } from "@/modules/cms/domain/collection.types";
 import type { CmsUser } from "@/modules/cms/domain/document.types";
 import { createCmsAuthServiceFromRepository } from "@/modules/cms/services/auth.service";
@@ -39,7 +39,8 @@ const config: CmsConfig = {
         { name: "slug", type: "text", unique: true },
       ],
       access: {
-        read: ({ user }) => (user ? true : { _status: { equals: "published" } }),
+        read: ({ user }) =>
+          user ? true : { _status: { equals: "published" } },
       },
     },
     {
@@ -68,8 +69,12 @@ beforeEach(() => {
   );
   const cms = createCms(config, {
     documents,
-    versions: new InMemoryCmsVersionRepository(new Map<string, StoredCmsVersion>()),
-    globals: new InMemoryCmsGlobalRepository(new Map<string, StoredCmsGlobal>()),
+    versions: new InMemoryCmsVersionRepository(
+      new Map<string, StoredCmsVersion>(),
+    ),
+    globals: new InMemoryCmsGlobalRepository(
+      new Map<string, StoredCmsGlobal>(),
+    ),
     storage: new InMemoryFileStorage(),
   });
   deps = { cms, auth: createCmsAuthServiceFromRepository(cms, documents) };
@@ -101,7 +106,9 @@ function segmentsOf(path: string): string[] {
 async function call(
   method: string,
   path: string,
-  options: Parameters<typeof request>[2] & { fallbackUser?: CmsUser | null } = {},
+  options: Parameters<typeof request>[2] & {
+    fallbackUser?: CmsUser | null;
+  } = {},
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   const { fallbackUser, ...requestOptions } = options;
   const response = await handleCmsRequest(
@@ -210,20 +217,23 @@ describe("Dado o controller REST do CMS", () => {
     const versionList = versions.json.data as Array<Record<string, unknown>>;
     expect(versionList.length).toBe(2);
 
-    const oldest = versionList[versionList.length - 1];
-    const restored = await call(
-      "POST",
-      `/pages/versions/${String(oldest.id)}`,
-      { fallbackUser: admin },
+    // Timestamps podem empatar no mesmo ms — seleciona pelo conteúdo.
+    const v1 = versionList.find(
+      (version) => (version.data as Record<string, unknown>).title === "V1",
     );
+    const restored = await call("POST", `/pages/versions/${String(v1?.id)}`, {
+      fallbackUser: admin,
+    });
     expect(restored.status).toBe(200);
     expect(dataOf(restored.json).title).toBe("V1");
 
-    const removed = await call("DELETE", `/pages/${id}`, { fallbackUser: admin });
+    const removed = await call("DELETE", `/pages/${id}`, {
+      fallbackUser: admin,
+    });
     expect(removed.status).toBe(200);
-    expect((await call("GET", `/pages/${id}`, { fallbackUser: admin })).status).toBe(
-      404,
-    );
+    expect(
+      (await call("GET", `/pages/${id}`, { fallbackUser: admin })).status,
+    ).toBe(404);
   });
 
   it("Deve fazer login com cookie httpOnly, me e logout", async () => {
@@ -260,16 +270,16 @@ describe("Dado o controller REST do CMS", () => {
       headers: { authorization: `Bearer ${login.data.token}` },
     });
     expect(me.status).toBe(200);
-    expect(
-      (dataOf(me.json).user as Record<string, unknown>).email,
-    ).toBe("k@blog.dev");
+    expect((dataOf(me.json).user as Record<string, unknown>).email).toBe(
+      "k@blog.dev",
+    );
 
     const meCookie = await call("GET", "/users/me", {
       headers: { cookie: `cms-token=${login.data.token}` },
     });
-    expect(
-      (dataOf(meCookie.json).user as Record<string, unknown>).email,
-    ).toBe("k@blog.dev");
+    expect((dataOf(meCookie.json).user as Record<string, unknown>).email).toBe(
+      "k@blog.dev",
+    );
 
     const meAnon = await call("GET", "/users/me");
     expect(dataOf(meAnon.json).user).toBeNull();
@@ -300,9 +310,9 @@ describe("Dado o controller REST do CMS", () => {
     const viaKey = await call("GET", "/users/me", {
       headers: { authorization: `users API-Key ${apiKey}` },
     });
-    expect(
-      (dataOf(viaKey.json).user as Record<string, unknown>).email,
-    ).toBe("k@blog.dev");
+    expect((dataOf(viaKey.json).user as Record<string, unknown>).email).toBe(
+      "k@blog.dev",
+    );
   });
 
   it("Deve aceitar multipart com arquivo + _payload no create de uploads", async () => {
@@ -323,8 +333,12 @@ describe("Dado o controller REST do CMS", () => {
     const badPayload = new FormData();
     badPayload.set("_payload", "{nope");
     expect(
-      (await call("POST", "/media", { formData: badPayload, fallbackUser: admin }))
-        .status,
+      (
+        await call("POST", "/media", {
+          formData: badPayload,
+          fallbackUser: admin,
+        })
+      ).status,
     ).toBe(400);
   });
 
@@ -346,12 +360,122 @@ describe("Dado o controller REST do CMS", () => {
 
     expect((await call("GET", "/globals/nope")).status).toBe(404);
     expect(
-      (await call("DELETE", "/globals/settings", { fallbackUser: admin })).status,
+      (await call("DELETE", "/globals/settings", { fallbackUser: admin }))
+        .status,
     ).toBe(405);
   });
 
   it("Deve responder 404 na raiz e para rotas profundas desconhecidas", async () => {
     expect((await call("GET", "/")).status).toBe(404);
     expect((await call("GET", "/pages/a/b/c")).status).toBe(404);
+  });
+
+  it("Deve aceitar where em bracket-form e params de depth/locale/sort", async () => {
+    await call("POST", "/pages", {
+      body: { title: "Um", slug: "um" },
+      fallbackUser: admin,
+    });
+    const result = await call(
+      "GET",
+      "/pages?where[slug][equals]=um&depth=0&sort=-title&limit=abc",
+      { fallbackUser: admin },
+    );
+    expect(result.status).toBe(200);
+    expect(dataOf(result.json).totalDocs).toBe(1);
+  });
+
+  it("Deve mapear login em collection inexistente/sem auth e corpo não-objeto", async () => {
+    expect(
+      (
+        await call("POST", "/nope/login", {
+          body: { email: "a@b.c", password: "x" },
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call("POST", "/pages/login", {
+          body: { email: "a@b.c", password: "x" },
+        })
+      ).status,
+    ).toBe(404);
+    const arrayBody = await call("POST", "/pages", {
+      body: [1, 2],
+      fallbackUser: admin,
+    });
+    expect(arrayBody.status).toBe(400);
+  });
+
+  it("Deve responder 403 na API key de outro usuário e PATCH em globals", async () => {
+    const created = await call("POST", "/users", {
+      body: { email: "k@blog.dev", password: "senha-forte" },
+      fallbackUser: admin,
+    });
+    const id = String(dataOf(created.json).id);
+    const other = await call("POST", "/users", {
+      body: { email: "o@blog.dev", password: "senha-forte" },
+      fallbackUser: admin,
+    });
+    const otherId = String(dataOf(other.json).id);
+
+    const loginResponse = await handleCmsRequest(
+      deps,
+      request("POST", "/users/login", {
+        body: { email: "k@blog.dev", password: "senha-forte" },
+      }),
+      ["users", "login"],
+    );
+    const login = (await loginResponse.json()) as { data: { token: string } };
+    const forbidden = await call("POST", `/users/${otherId}/api-key`, {
+      headers: { authorization: `Bearer ${login.data.token}` },
+    });
+    expect(forbidden.status).toBe(403);
+    const own = await call("POST", `/users/${id}/api-key`, {
+      headers: { authorization: `Bearer ${login.data.token}` },
+    });
+    expect(own.status).toBe(200);
+
+    const viaPatch = await call("PATCH", "/globals/settings", {
+      body: { title: "Site 2" },
+      fallbackUser: admin,
+    });
+    expect(viaPatch.status).toBe(200);
+
+    // me de outra collection não vaza o usuário logado
+    const wrongMe = await call("GET", "/pages/me", {
+      headers: { authorization: `Bearer ${login.data.token}` },
+    });
+    expect(dataOf(wrongMe.json).user).toBeNull();
+  });
+
+  it("Deve responder 423 quando a conta trava por tentativas", async () => {
+    await call("POST", "/users", {
+      body: { email: "lock@blog.dev", password: "senha-forte" },
+      fallbackUser: admin,
+    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await call("POST", "/users/login", {
+        body: { email: "lock@blog.dev", password: "errada!!" },
+      });
+    }
+    const locked = await call("POST", "/users/login", {
+      body: { email: "lock@blog.dev", password: "senha-forte" },
+    });
+    expect(locked.status).toBe(423);
+  });
+
+  it("Deve ignorar Authorization inválido caindo no fallback/anonimato", async () => {
+    const withBadBearer = await call("GET", "/pages", {
+      headers: { authorization: "Bearer token-podre" },
+    });
+    expect(withBadBearer.status).toBe(200);
+    const withBadApiKey = await call("GET", "/pages", {
+      headers: { authorization: "users API-Key inexistente" },
+    });
+    expect(withBadApiKey.status).toBe(200);
+    const withBadCookie = await call("GET", "/pages", {
+      headers: { cookie: "outra=1; cms-token=podre" },
+    });
+    expect(withBadCookie.status).toBe(200);
   });
 });

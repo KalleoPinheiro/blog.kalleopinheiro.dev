@@ -2,17 +2,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCmsDocumentRepository } from "@/modules/cms/data/document.repository";
 import { InMemoryCmsGlobalRepository } from "@/modules/cms/data/global.repository";
-import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
 import type {
   StoredCmsDocument,
   StoredCmsGlobal,
   StoredCmsVersion,
 } from "@/modules/cms/data/stored.types";
+import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
 import type { CmsConfig } from "@/modules/cms/domain/collection.types";
 import type { CmsUser } from "@/modules/cms/domain/document.types";
-import {
-  createCmsAuthServiceFromRepository,
-} from "@/modules/cms/services/auth.service";
+import { createCmsAuthServiceFromRepository } from "@/modules/cms/services/auth.service";
 import { type Cms, createCms } from "@/modules/cms/services/cms";
 import { InMemoryFileStorage } from "@/modules/cms/services/storage";
 
@@ -160,7 +158,12 @@ function makeHarness(): Harness {
     new Map<string, StoredCmsGlobal>(),
   );
   const storage = new InMemoryFileStorage();
-  const cms = createCms(testConfig(), { documents, versions, globals, storage });
+  const cms = createCms(testConfig(), {
+    documents,
+    versions,
+    globals,
+    storage,
+  });
   const auth = createCmsAuthServiceFromRepository(cms, documents);
   return { cms, storage, documents, auth };
 }
@@ -191,8 +194,14 @@ async function createPage(
 describe("Dado o Local API do CMS (CRUD + pipeline)", () => {
   it("Deve rejeitar collection desconhecida em todas as operações", async () => {
     const { cms } = harness;
-    expect((await cms.find({ collection: "nope", user: admin })).ok).toBe(false);
-    const result = await cms.create({ collection: "nope", data: {}, user: admin });
+    expect((await cms.find({ collection: "nope", user: admin })).ok).toBe(
+      false,
+    );
+    const result = await cms.create({
+      collection: "nope",
+      data: {},
+      user: admin,
+    });
     expect(result).toEqual({ ok: false, reason: "unknown_collection" });
   });
 
@@ -340,7 +349,10 @@ describe("Dado o access control", () => {
       user: null,
     });
     expect(anonCreate).toEqual({ ok: false, reason: "forbidden" });
-    const anonRead = await harness.cms.find({ collection: "categories", user: null });
+    const anonRead = await harness.cms.find({
+      collection: "categories",
+      user: null,
+    });
     expect(anonRead.ok).toBe(true);
   });
 
@@ -756,9 +768,7 @@ describe("Dado o auth de collections", () => {
 
   it("Deve autenticar por API key regenerável", async () => {
     const id = await createUser();
-    expect(
-      await harness.auth.userFromApiKey("users", "qualquer"),
-    ).toBeNull();
+    expect(await harness.auth.userFromApiKey("users", "qualquer")).toBeNull();
     const regen = await harness.auth.regenerateApiKey("users", id);
     expect(regen.ok).toBe(true);
     if (!regen.ok) {
@@ -769,9 +779,9 @@ describe("Dado o auth de collections", () => {
     expect(
       await harness.auth.regenerateApiKey("users", crypto.randomUUID()),
     ).toEqual({ ok: false });
-    expect(
-      await harness.auth.regenerateApiKey("categories", id),
-    ).toEqual({ ok: false });
+    expect(await harness.auth.regenerateApiKey("categories", id)).toEqual({
+      ok: false,
+    });
   });
 
   it("Deve recusar login em collection sem auth ou inexistente", async () => {
@@ -841,9 +851,9 @@ describe("Dados os globals", () => {
     expect(
       await harness.cms.findGlobal({ slug: "site-settings", user: null }),
     ).toEqual({ ok: false, reason: "forbidden" });
-    expect(
-      await harness.cms.findGlobal({ slug: "nope", user: admin }),
-    ).toEqual({ ok: false, reason: "unknown_global" });
+    expect(await harness.cms.findGlobal({ slug: "nope", user: admin })).toEqual(
+      { ok: false, reason: "unknown_global" },
+    );
     expect(
       await harness.cms.updateGlobal({ slug: "nope", data: {}, user: admin }),
     ).toEqual({ ok: false, reason: "unknown_global" });

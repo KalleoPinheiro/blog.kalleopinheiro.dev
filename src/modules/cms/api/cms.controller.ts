@@ -26,7 +26,11 @@ import {
   jsonOk,
   readJsonBody,
 } from "@/modules/shared/http/http";
-import type { CmsUser, CmsFailure, ValidationIssue } from "../domain/document.types";
+import type {
+  CmsFailure,
+  CmsUser,
+  ValidationIssue,
+} from "../domain/document.types";
 import { parseWhereParam } from "../domain/where";
 import type { Where } from "../domain/where.types";
 import type { CmsAuthService } from "../services/auth.service";
@@ -61,9 +65,9 @@ function parseNumber(value: string | null): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function parseQuery(url: URL):
-  | { readonly ok: true; readonly query: ParsedQuery }
-  | { readonly ok: false } {
+function parseQuery(
+  url: URL,
+): { readonly ok: true; readonly query: ParsedQuery } | { readonly ok: false } {
   const where = parseWhereParam(url.searchParams);
   if (!where.ok) {
     return { ok: false };
@@ -158,7 +162,9 @@ interface IncomingBody {
 /** Reads a JSON or multipart body ("file" + optional `_payload` JSON field). */
 async function readBody(
   request: Request,
-): Promise<{ ok: true; body: IncomingBody } | { ok: false; response: Response }> {
+): Promise<
+  { ok: true; body: IncomingBody } | { ok: false; response: Response }
+> {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("multipart/form-data")) {
     let form: FormData;
@@ -172,7 +178,11 @@ async function readBody(
     if (typeof payload === "string" && payload !== "") {
       try {
         const parsed: unknown = JSON.parse(payload);
-        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        if (
+          parsed === null ||
+          typeof parsed !== "object" ||
+          Array.isArray(parsed)
+        ) {
           return { ok: false, response: jsonError("_payload inválido", 400) };
         }
         data = parsed as Record<string, unknown>;
@@ -207,7 +217,10 @@ async function readBody(
     typeof body.value !== "object" ||
     Array.isArray(body.value)
   ) {
-    return { ok: false, response: jsonError("Corpo deve ser um objeto JSON", 400) };
+    return {
+      ok: false,
+      response: jsonError("Corpo deve ser um objeto JSON", 400),
+    };
   }
   return { ok: true, body: { data: body.value as Record<string, unknown> } };
 }
@@ -347,7 +360,11 @@ export async function handleCmsRequest(
     return jsonOk({ user: me });
   }
 
-  if (segments.length === 3 && segments[1] === "versions" && method === "POST") {
+  if (
+    segments.length === 3 &&
+    segments[1] === "versions" &&
+    method === "POST"
+  ) {
     const result = await deps.cms.restoreVersion({
       collection,
       versionId: segments[2],
@@ -385,7 +402,12 @@ export async function handleCmsRequest(
   if (segments.length === 2) {
     const id = segments[1];
     if (method === "GET") {
-      const result = await deps.cms.findById({ collection, id, user, ...query });
+      const result = await deps.cms.findById({
+        collection,
+        id,
+        user,
+        ...query,
+      });
       return result.ok ? jsonOk(result.data) : failureResponse(result, user);
     }
     if (method === "PATCH" || method === "PUT") {

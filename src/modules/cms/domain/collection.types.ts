@@ -48,12 +48,15 @@ export interface HookArgs {
 /** Write hooks may return replacement data; read hooks a replacement doc. */
 export type BeforeValidateHook = (
   args: HookArgs,
-) => Record<string, unknown> | void | Promise<Record<string, unknown> | void>;
+) =>
+  | Record<string, unknown>
+  | undefined
+  | Promise<Record<string, unknown> | undefined>;
 export type BeforeChangeHook = BeforeValidateHook;
 export type AfterChangeHook = (args: HookArgs) => void | Promise<void>;
 export type AfterReadHook = (
   args: HookArgs,
-) => CmsDocument | void | Promise<CmsDocument | void>;
+) => CmsDocument | undefined | Promise<CmsDocument | undefined>;
 export type BeforeDeleteHook = (args: HookArgs) => void | Promise<void>;
 export type AfterDeleteHook = (args: HookArgs) => void | Promise<void>;
 export type AfterLoginHook = (args: {
