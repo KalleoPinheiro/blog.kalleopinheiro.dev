@@ -23,11 +23,11 @@
     "routine:ideate:smoke": "tsx --env-file-if-exists=.env.local routines/agent-sdk-smoke.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "cypress run",
-    "test:e2e:open": "cypress open",
+    "test:e2e": "playwright test",
+    "test:e2e:open": "playwright test --ui",
     "test:coverage": "vitest run --coverage",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:ci": "bash -c 'export USE_IN_MEMORY=true; export AUTH_SECRET=${AUTH_SECRET:?set AUTH_SECRET for the E2E server}; export ROUTINES_API_KEY=${ROUTINES_API_KEY:?set ROUTINES_API_KEY for the E2E run}; export E2E_ADMIN_EMAIL=${E2E_ADMIN_EMAIL:?set E2E_ADMIN_EMAIL}; export E2E_ADMIN_PASSWORD=${E2E_ADMIN_PASSWORD:?set E2E_ADMIN_PASSWORD}; export AUTH_ADMIN_EMAIL=$E2E_ADMIN_EMAIL; export AUTH_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD; pnpm build && pnpm dev > /tmp/test-ci-server.log 2>&1 & SERVER_PID=$!; trap \"kill $SERVER_PID 2>/dev/null || true\" EXIT; sleep 2; timeout 30 bash -c \"until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 0.5; done\" && pnpm test:coverage && pnpm test:e2e'"
+    "test:ci": "bash -c 'export DATABASE_URL=${DATABASE_URL:?set DATABASE_URL for the E2E run}; export AUTH_SECRET=${AUTH_SECRET:?set AUTH_SECRET for the E2E server}; export ROUTINES_API_KEY=${ROUTINES_API_KEY:?set ROUTINES_API_KEY for the E2E run}; export E2E_ADMIN_EMAIL=${E2E_ADMIN_EMAIL:?set E2E_ADMIN_EMAIL}; export E2E_ADMIN_PASSWORD=${E2E_ADMIN_PASSWORD:?set E2E_ADMIN_PASSWORD}; export AUTH_ADMIN_EMAIL=$E2E_ADMIN_EMAIL; export AUTH_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD; pnpm build && pnpm test:coverage && pnpm db:migrate && pnpm db:seed && pnpm test:e2e'"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.186",
@@ -48,6 +48,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.2.0",
+    "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
@@ -61,7 +62,6 @@
     "@vitest/coverage-v8": "^4.1.7",
     "@vitest/ui": "^4.1.7",
     "babel-plugin-react-compiler": "1.0.0",
-    "cypress": "^15.16.0",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
     "jsdom": "^29.1.1",
