@@ -27,7 +27,7 @@ This project uses a three-tier testing approach:
 |------|------|-------|-------|
 | **Unit** | Vitest + React Testing Library | Fast (~10s) | Individual components, functions |
 | **Coverage** | Vitest coverage v8 | Medium | Code coverage tracking (80% threshold) |
-| **E2E** | Cypress | Slow (~1min) | Complete user flows |
+| **E2E** | Playwright | Slow (~2min) | Complete user flows |
 
 ## Test Files Organization
 
@@ -270,7 +270,7 @@ Then open `chrome://inspect` in Chrome.
 ### E2E Tests
 
 ```bash
-# Interactive Cypress UI (recommended)
+# Interactive Playwright UI (recommended)
 pnpm test:e2e:open
 
 # Headless with detailed logs
@@ -279,8 +279,8 @@ pnpm test:e2e --verbose
 
 Failed E2E tests save:
 
-- Videos: `cypress/videos/`
-- Screenshots: `cypress/screenshots/`
+- HTML report: `pnpm exec playwright show-report`
+- Traces/screenshots: `test-results/` (on failure)
 
 ### Print Debug Info
 
@@ -397,7 +397,7 @@ open coverage/index.html
 
 - [Vitest](https://vitest.dev/)
 - [React Testing Library](https://testing-library.com/react)
-- [Cypress](https://docs.cypress.io/)
+- [Playwright](https://playwright.dev/docs/intro)
 
 ### Testing Strategies
 
@@ -452,11 +452,11 @@ describe('Navigation', () => {
 - Check documentation above
 - Look at example test files in `__tests__/`
 - Run tests in watch/interactive mode
-- Use `debug()` or Cypress inspector
+- Use `debug()` or `pnpm test:e2e:open` (Playwright UI)
 - Check CI logs for failure details
 - Ask team for patterns used in project
 
 ---
 
 **Last updated**: 2026-05-26  
-**Test Framework**: Vitest v4.1.7 + React Testing Library v16.3.2 + Cypress v15.16.0
+**Test Framework**: Vitest 4 + React Testing Library 16 + Playwright

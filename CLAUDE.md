@@ -35,9 +35,11 @@ standalone `tsx` entrypoints under `routines/` that POST to Bearer-guarded
 `/api/routines/*` endpoints. Logic lives in unit-tested `routines/lib/`. See
 AGENTS.md for why they live at the top level.
 
-**Persistence is dual-adapter behind async ports** (every repository has an
-in-memory and a Postgres/Drizzle adapter, chosen by `resolveDbMode()`). Depend on
-the port, never a concrete adapter — this is what lets unit tests run with no DB.
+**Persistence is PostgreSQL-only behind async ports.** Every repository is a
+Postgres/Drizzle adapter over the shared client; `DATABASE_URL` is required in
+every environment, including tests (which run against a real Postgres). Depend
+on the port, never the concrete adapter, and run multi-step writes through the
+`with*Transaction` helpers. There is no in-memory adapter.
 
 **Side effects are best-effort and never-throw (spec G6).** Notifications
 (`src/modules/notifications`: Web Push with a Telegram fallback) and publish-time
@@ -108,13 +110,13 @@ Biome (v2.2.0) handles linting and formatting for TS/JS with 2-space indentation
 **Tests, database, and routines**:
 
 ```bash
-pnpm test                    # Vitest unit run (in-memory adapters; no DB needed)
+pnpm test                    # Vitest (requires DATABASE_URL — real Postgres)
 pnpm test:watch              # Vitest watch mode
-pnpm test:coverage           # Unit run with coverage (80% enforced)
+pnpm test:coverage           # Coverage run (90% thresholds enforced)
 pnpm exec vitest run path/to/file.test.ts   # Run a single test file
 pnpm exec vitest run -t "Deve ..."           # Run tests matching a name
-pnpm test:e2e                # Cypress E2E (expects a server on :3000)
-pnpm test:ci                 # Full gate: build + dev server + coverage + E2E
+pnpm test:e2e                # Playwright E2E (starts the dev server itself)
+pnpm test:ci                 # Full gate: build + coverage + seed + E2E
 
 pnpm db:up / db:down         # Local Postgres via docker compose
 pnpm db:generate             # Drizzle: generate a migration from schema changes
@@ -135,10 +137,13 @@ API credits. See `.env.example` for the variables. The routine scripts read
 your shell, or run with Node's `--env-file=.env.local` (as
 `routine:ideate:smoke` does).
 
-Unit tests run on the in-memory adapters with no Postgres: when `DATABASE_URL` is
-unset, `resolveDbMode()` selects in-memory in test mode — `NODE_ENV=test` (which
-Vitest sets) or `USE_IN_MEMORY=true`. CI runs `pnpm lint`, `pnpm lint:md`,
-coverage, and E2E.
+Tests run against a **real Postgres** (`pnpm db:up && pnpm db:migrate`, then
+export `DATABASE_URL`, e.g. `postgresql://blog:blog@localhost:5432/blog`).
+Vitest's globalSetup applies migrations; DB-touching tests call
+`truncateAllTables()` (`__tests__/setup/test-db.ts`) in `beforeEach`; test
+files run serially because the database is shared. There is no in-memory
+mode. CI runs `pnpm lint`, `pnpm lint:md`, coverage, and Playwright E2E
+against a Postgres service container.
 
 **Markdown**: markdownlint-cli2 standardizes all `.md` files via the root
 `.markdownlint-cli2.jsonc` (e.g. fenced blocks must declare a language — MD040).
@@ -180,6 +185,6 @@ locally; CI enforces it as a dedicated step alongside `pnpm lint`.
 - **TypeScript:** Strict mode enabled. Path alias: `@/*` → `src/*`.
 - **React:** Version 19.2.4. Use latest hook patterns.
 - **React Compiler:** v1.0.0 enabled (`babel-plugin-react-compiler`) — automatic memoization; no explicit optimizations needed.
-- **Testing:** Vitest + React Testing Library for unit tests (80% coverage enforced), Cypress for E2E tests. See `__tests__/TESTING.md` for guides. Commands: `pnpm test` (unit), `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm test:ci`.
+- **Testing:** Vitest + React Testing Library against real Postgres (90% coverage enforced), Playwright for E2E tests under `e2e/`. See `__tests__/TESTING.md` for guides. Commands: `pnpm test`, `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm test:ci` (all DB commands need `DATABASE_URL`).
 - **Tailwind CSS:** v4 with @tailwindcss/postcss (PostCSS v4). See `tailwind.config.ts` for customization.
 - **CI/CD:** Configured with GitHub Actions (pnpm caching, linting, tests). See `.github/workflows/ci.yml`.

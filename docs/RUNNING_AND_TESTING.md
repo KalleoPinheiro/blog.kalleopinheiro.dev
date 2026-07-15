@@ -25,11 +25,11 @@ Edite o `.env.local`. Para um teste local completo, os mínimos são:
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push | só p/ notificações |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | fallback Telegram | opcional |
 
-\* Sem Postgres você ainda roda via adaptador em memória (ver §2, opção B).
+\* O Postgres é obrigatório em todos os fluxos — inclusive nos testes.
 
 ## 2. Subir o app
 
-### Opção A — com Postgres (fluxo realista, recomendado)
+### Subir o banco e o app
 
 ```bash
 pnpm db:up        # sobe o Postgres via docker compose
@@ -38,15 +38,9 @@ pnpm db:seed      # cria o admin + posts de exemplo (idempotente)
 pnpm dev          # http://localhost:3000
 ```
 
-### Opção B — sem Postgres (demo rápida, dados voláteis)
-
-```bash
-USE_IN_MEMORY=true pnpm dev
-```
-
-O app **falha rápido** se `DATABASE_URL` faltar fora do modo de teste — não há
-fallback silencioso. O adaptador em memória só é usado com `USE_IN_MEMORY=true`
-(ou `NODE_ENV=test`).
+O app **falha rápido** se `DATABASE_URL` faltar — o PostgreSQL é o único modo
+de persistência do projeto (não existe adaptador em memória). Sem Docker, use
+qualquer Postgres 15+ acessível e aponte o `DATABASE_URL` para ele.
 
 ### Entrar como admin
 
@@ -55,21 +49,47 @@ Acesse `http://localhost:3000/login` e use `AUTH_ADMIN_EMAIL` /
 
 ## 3. Testes automatizados
 
-Os testes unitários usam os adaptadores em memória — **não precisam de Postgres**.
+Os testes rodam contra **PostgreSQL real** — suba e migre o banco antes
+(`pnpm db:up && pnpm db:migrate`) e exporte o `DATABASE_URL` (o mesmo do
+docker compose: `postgresql://blog:blog@localhost:5432/blog`). O globalSetup
+do Vitest aplica as migrações e cada teste de banco trunca as tabelas no
+`beforeEach`, então os arquivos rodam em série.
 
 ```bash
-pnpm test                                   # todos os testes unitários
+export DATABASE_URL=postgresql://blog:blog@localhost:5432/blog
+
+pnpm test                                   # Vitest: unidade + integração
 pnpm test:watch                             # modo watch
-pnpm test:coverage                          # com cobertura (mínimo 80%)
+pnpm test:coverage                          # com cobertura (gate de 90%)
 
 pnpm exec vitest run path/to/file.test.ts   # um único arquivo
 pnpm exec vitest run -t "Deve ..."          # testes que casam com o nome
-
-pnpm test:e2e                               # Cypress (precisa do server na :3000)
-pnpm test:ci                                # build + server + cobertura + E2E (gate completo)
 ```
 
-`pnpm lint` (Biome) e `pnpm lint:md` (markdownlint) reproduzem as checagens do CI.
+### E2E (Playwright)
+
+Os specs em `e2e/` cobrem os CRUDs completos do CMS via REST e via admin UI,
+incluindo os cenários de exceção (401/403/404/400/423, unicidade, mime de
+upload, lockout de conta, rascunhos, versões e localização). O Playwright
+**sobe o dev server sozinho** — não deixe outro processo na porta 3000.
+
+```bash
+export DATABASE_URL=postgresql://blog:blog@localhost:5432/blog
+export AUTH_SECRET=dev-secret
+export AUTH_ADMIN_EMAIL=admin@blog.dev
+export AUTH_ADMIN_PASSWORD=uma-senha-forte
+export ROUTINES_API_KEY=dev-key
+
+pnpm db:seed        # garante o admin no banco
+pnpm test:e2e       # headless
+pnpm test:e2e:open  # modo interativo (UI do Playwright)
+```
+
+Na primeira vez em uma máquina nova, instale o navegador do Playwright:
+`pnpm exec playwright install chromium`.
+
+`pnpm lint` (Biome) e `pnpm lint:md` (markdownlint) reproduzem as checagens do
+CI; `pnpm test:ci` roda o gate completo (build + cobertura + seed + E2E).
 
 ## 4. Exercitar o pipeline de curadoria (ponta a ponta)
 
@@ -144,7 +164,9 @@ dispara um alerta de push para o admin.
 
 | Sintoma | Causa provável / solução |
 | --- | --- |
-| App não sobe e cita `DATABASE_URL` | Postgres não está de pé — `pnpm db:up`, ou use `USE_IN_MEMORY=true pnpm dev` |
+| App não sobe e cita `DATABASE_URL` | Postgres não está de pé — `pnpm db:up && pnpm db:migrate` |
+| `pnpm test` falha citando `DATABASE_URL` | exporte `DATABASE_URL` apontando para o Postgres local antes de rodar |
+| E2E falha ao abrir o navegador | rode `pnpm exec playwright install chromium` (uma vez por máquina) |
 | Rotina retorna 401 | `ROUTINES_API_KEY` do `.env.local` ≠ do servidor, ou o `pnpm dev` não está rodando |
 | `ideate`/`enrich` falham | `CLAUDE_CODE_OAUTH_TOKEN` (ou `ANTHROPIC_API_KEY`) ausente/inválido |
 | `ideate` não acha nada | rode `routine:ingest` antes; só itens `queued` viram proposal |

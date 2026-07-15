@@ -1,7 +1,7 @@
 # Headless CMS (config-driven, estilo Payload — sem GraphQL)
 
 Implementação própria de um headless CMS no módulo `src/modules/cms`,
-seguindo a arquitetura do projeto (domínio puro → repositórios duais →
+seguindo a arquitetura do projeto (domínio puro → repositórios Postgres →
 serviços → API/UI). Todo o comportamento deriva de um único config
 (`src/modules/cms/cms.config.ts`): validação, REST API, access control,
 hooks, versões/rascunhos, localização, auth, uploads e a admin UI.
@@ -13,7 +13,7 @@ src/modules/cms/
   cms.config.ts    Config do site: collections + globals (fonte da verdade)
   instance.ts      Singleton (globalThis) usado por rotas e páginas server
   domain/          Puro: fields, where, validação, locale, query, tipos
-  data/            Repositórios (ports) com adapters in-memory e Postgres
+  data/            Repositórios (ports) com o adapter Postgres + transação
   services/        Local API (cms.ts), auth, storage de arquivos, access
   api/             Controller REST + form-schema serializável do admin
 src/app/api/cms/[[...segments]]/route.ts   Rota catch-all da REST API
@@ -36,7 +36,7 @@ src/app/admin/cms/                          Admin UI config-driven
 | Versions + drafts | snapshots por escrita, `maxPerDoc`, `_status`, leitura `draft: true`, restore |
 | Localização | `localized: true` por campo; leitura por `locale` com fallback e `locale=all` |
 | Auth por collection | `auth: true`: login JWT (cookie httpOnly + Bearer), lockout, `me`, API keys |
-| Uploads | `upload: true`: multipart, mime/tamanho, dedupe de nome, storage em disco sob `public/` |
+| Uploads | `upload: true`: multipart, mime/tamanho, dedupe de nome, storage em disco (dev) ou Supabase Storage (produção) |
 | Where queries | `equals, not_equals, in, not_in, like, contains, exists, greater_than[_equal], less_than[_equal]` + `and`/`or` |
 | Paginação/ordenação | envelope Payload (`docs, totalDocs, page, totalPages, …`), `sort: "-campo"` |
 | Populate | `depth` resolve relationships/uploads recursivamente respeitando o access da collection alvo |
@@ -107,13 +107,21 @@ Erros seguem o envelope compartilhado (`jsonError`): 400 validação (com
 - **Admin UI v1**: campos escalares/relationships têm inputs nativos;
   array/blocks/json/richText são editados como JSON. Localização via
   seletor de locale por documento.
-- **Uploads em disco** sob `public/<staticDir>` (adapter in-memory nos
-  testes). Sem redimensionamento de imagem (sem dependência nativa) — ponto
-  de extensão do `FileStorage`.
+- **Uploads atrás do port `FileStorage`**: disco sob `public/<staticDir>`
+  em dev, **Supabase Storage** em produção (selecionado pelas envs
+  `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` + `CMS_STORAGE_BUCKET`, via
+  REST puro, sem SDK). Sem redimensionamento de imagem (sem dependência
+  nativa) — ponto de extensão do port.
+- **Escritas multi-passo são transacionais**: documento + snapshot de versão
+  (create/update/restore) e delete + limpeza de versões commitam ou revertem
+  juntos (`withCmsTransaction`); hooks e side effects ficam fora da
+  transação.
 
 ## Testes
 
 `__tests__/unit/modules/cms/` cobre domínio (where/validação/locale/query),
-repositórios (in-memory + Postgres com spy-db), o pipeline completo do
-serviço, auth (login/lockout/API key), storage, o controller REST e o
-`cms.config.ts` real. Rodam nos adapters in-memory, sem Postgres.
+repositórios (integração real), o pipeline completo do serviço (incluindo
+rollback transacional), auth (login/lockout/API key), storage (disco +
+Supabase com fetch mockado), o controller REST e o `cms.config.ts` real.
+Rodam contra **PostgreSQL real** (o globalSetup do Vitest migra o banco e
+cada teste trunca as tabelas); os cenários E2E vivem em `e2e/` (Playwright).
