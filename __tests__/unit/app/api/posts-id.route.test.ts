@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { truncateAllTables } from "../../../setup/test-db";
 
 vi.mock("@/modules/auth/services/session", () => ({
   requireAdminSession: vi.fn(),
@@ -34,7 +35,8 @@ function seedOne() {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await truncateAllTables();
   sessionMock.mockReset();
   sessionMock.mockResolvedValue(adminClaims);
 });

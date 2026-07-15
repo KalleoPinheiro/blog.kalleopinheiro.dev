@@ -1,7 +1,8 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/routines/raw-items/[id]/route";
-import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -22,10 +23,8 @@ describe("Dado o GET /api/routines/raw-items/[id] (spec 008 §5)", () => {
 
   beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.rawItems.clear();
-    const repo = new InMemoryRawItemRepository(db.rawItems);
-    const item = await repo.create({
+    await truncateAllTables();
+    const item = await getRawItemRepository().create({
       sourceType: "rss",
       sourceUrl: "https://example.com/artigo",
       title: "Artigo",

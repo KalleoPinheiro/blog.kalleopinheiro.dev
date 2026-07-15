@@ -806,7 +806,11 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
 
     // Document update + version snapshot commit or roll back together.
     const updated = await transaction(async (tx) => {
-      const updatedDoc = await tx.documents.update(col.slug, args.id, candidate);
+      const updatedDoc = await tx.documents.update(
+        col.slug,
+        args.id,
+        candidate,
+      );
       if (!updatedDoc) {
         return undefined;
       }
@@ -975,7 +979,13 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       if (!updatedDoc) {
         return undefined;
       }
-      await snapshot(tx.versions, col, updatedDoc.id, updatedDoc.data, version.status);
+      await snapshot(
+        tx.versions,
+        col,
+        updatedDoc.id,
+        updatedDoc.data,
+        version.status,
+      );
       return updatedDoc;
     });
     if (!updated) {

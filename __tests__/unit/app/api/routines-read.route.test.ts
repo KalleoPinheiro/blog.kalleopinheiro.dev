@@ -1,9 +1,10 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getProposals } from "@/app/api/routines/proposals/route";
 import { GET as getRawItems } from "@/app/api/routines/raw-items/route";
-import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
-import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -19,11 +20,9 @@ function authed(url: string): Request {
   return request(url, `Bearer ${KEY}`);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubEnv("ROUTINES_API_KEY", KEY);
-  const db = getDatabase();
-  db.rawItems.clear();
-  db.proposals.clear();
+  await truncateAllTables();
 });
 
 afterEach(() => {
@@ -32,8 +31,7 @@ afterEach(() => {
 
 describe("Dado o GET /api/routines/raw-items", () => {
   async function seedRawItems(): Promise<void> {
-    const repo = new InMemoryRawItemRepository(getDatabase().rawItems);
-    const queued = await repo.create({
+    const queued = await getRawItemRepository().create({
       sourceType: "rss",
       sourceUrl: "https://example.com/a",
       title: "Na fila",
@@ -41,8 +39,8 @@ describe("Dado o GET /api/routines/raw-items", () => {
       publishedAt: null,
       tags: [],
     });
-    await repo.queue(queued.id);
-    await repo.create({
+    await getRawItemRepository().queue(queued.id);
+    await getRawItemRepository().create({
       sourceType: "rss",
       sourceUrl: "https://example.com/b",
       title: "Novo",
@@ -93,16 +91,15 @@ describe("Dado o GET /api/routines/raw-items", () => {
 
 describe("Dado o GET /api/routines/proposals", () => {
   async function seedProposals(): Promise<void> {
-    const repo = new InMemoryProposalRepository(getDatabase().proposals);
-    const approved = await repo.create({
+    const approved = await getProposalRepository().create({
       rawItemId: null,
       title: "Aprovada",
       angle: "Ângulo",
       targetAudience: "Devs",
       outline: ["Intro"],
     });
-    await repo.approve(approved.id);
-    await repo.create({
+    await getProposalRepository().approve(approved.id);
+    await getProposalRepository().create({
       rawItemId: null,
       title: "Pendente",
       angle: "Ângulo",

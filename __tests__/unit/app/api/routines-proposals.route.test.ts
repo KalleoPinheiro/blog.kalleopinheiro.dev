@@ -1,7 +1,9 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/routines/proposals/route";
-import { InMemoryRawItemRepository } from "@/modules/curation/data/raw-item.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -42,12 +44,8 @@ describe("Dado o POST /api/routines/proposals", () => {
 
   beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.rawItems.clear();
-    db.proposals.clear();
-    db.idempotencyKeys.clear();
-    const repo = new InMemoryRawItemRepository(db.rawItems);
-    const item = await repo.create({
+    await truncateAllTables();
+    const item = await getRawItemRepository().create({
       sourceType: "rss",
       sourceUrl: "https://example.com/origin",
       title: "Origem",
@@ -55,7 +53,7 @@ describe("Dado o POST /api/routines/proposals", () => {
       publishedAt: null,
       tags: [],
     });
-    await repo.queue(item.id);
+    await getRawItemRepository().queue(item.id);
     queuedRawItemId = item.id;
   });
 
@@ -102,7 +100,9 @@ describe("Dado o POST /api/routines/proposals", () => {
     // Assert
     expect(response.status).toBe(201);
     expect(json.data.status).toBe("pending");
-    expect(getDatabase().rawItems.get(queuedRawItemId)?.status).toBe("ideated");
+    expect(
+      (await getRawItemRepository().findById(queuedRawItemId))?.status,
+    ).toBe("ideated");
   });
 
   it("Deve repetir a resposta original quando a mesma chave reentrega", async () => {
@@ -116,7 +116,7 @@ describe("Dado o POST /api/routines/proposals", () => {
     // Assert
     expect(replay.status).toBe(201);
     expect(json.data.id).toBe(created.data.id);
-    expect(getDatabase().proposals.size).toBe(1);
+    expect(await getProposalRepository().findAll()).toHaveLength(1);
   });
 
   it("Deve responder 409 quando o RawItem não está mais queued (já consumido)", async () => {
@@ -130,7 +130,7 @@ describe("Dado o POST /api/routines/proposals", () => {
 
     // Assert
     expect(response.status).toBe(409);
-    expect(getDatabase().proposals.size).toBe(1);
+    expect(await getProposalRepository().findAll()).toHaveLength(1);
   });
 
   it("Deve responder 409 quando a mesma chave traz um payload diferente", async () => {
@@ -152,6 +152,6 @@ describe("Dado o POST /api/routines/proposals", () => {
 
     // Assert
     expect(response.status).toBe(201);
-    expect(getDatabase().proposals.size).toBe(1);
+    expect(await getProposalRepository().findAll()).toHaveLength(1);
   });
 });

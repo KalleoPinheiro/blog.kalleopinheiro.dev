@@ -15,8 +15,8 @@ import {
   DiskFileStorage,
   dedupeFilename,
   getFileStorage,
-  sanitizeFilename,
   SupabaseFileStorage,
+  sanitizeFilename,
 } from "@/modules/cms/services/storage";
 
 let root: string;
@@ -75,17 +75,20 @@ describe("Dado o storage Supabase (produção)", () => {
   });
 
   it("Deve fazer upload via POST autenticado com upsert", async () => {
-    const fetchMock = vi.fn(
-      async () => new Response(null, { status: 200 }),
-    );
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const storage = new SupabaseFileStorage(options);
     await storage.save("media", "a.png", new Uint8Array([7]));
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://proj.supabase.co/storage/v1/object/cms/media/a.png");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(
+      "https://proj.supabase.co/storage/v1/object/cms/media/a.png",
+    );
     expect(init.method).toBe("POST");
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer service-key");

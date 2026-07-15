@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/services/session", () => ({
@@ -5,9 +6,12 @@ vi.mock("@/modules/auth/services/session", () => ({
 }));
 
 import { POST } from "@/app/api/push/unsubscribe/route";
+import { hashPassword } from "@/modules/auth/services/password";
 import { requireApiSession } from "@/modules/auth/services/session";
 import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getDb } from "@/modules/shared/database/client";
+import { users } from "@/modules/shared/database/schema/users";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const sessionMock = vi.mocked(requireApiSession);
 
@@ -18,7 +22,31 @@ const adminClaims = {
   role: "admin" as const,
 };
 
+const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+
 const ENDPOINT = "https://push.example.com/abc";
+
+/** `push_subscriptions.user_id` FKs to `users` — seeds both potential owners. */
+async function seedUsers(): Promise<void> {
+  await getDb()
+    .insert(users)
+    .values([
+      {
+        id: adminClaims.sub,
+        email: adminClaims.email,
+        name: adminClaims.name,
+        role: adminClaims.role,
+        passwordHash: hashPassword("admin123"),
+      },
+      {
+        id: OTHER_USER_ID,
+        email: "other@blog.dev",
+        name: "Outro",
+        role: "admin",
+        passwordHash: hashPassword("other123"),
+      },
+    ]);
+}
 
 function jsonRequest(
   body: unknown,
@@ -31,9 +59,10 @@ function jsonRequest(
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   sessionMock.mockReset();
-  getDatabase().pushSubscriptions.clear();
+  await truncateAllTables();
+  await seedUsers();
 });
 
 async function seedSubscription(): Promise<void> {
@@ -64,7 +93,9 @@ describe("Dado o POST /api/push/unsubscribe", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(body.data.removed).toBe(true);
-    expect(getDatabase().pushSubscriptions.size).toBe(0);
+    expect(
+      await getPushSubscriptionRepository().findByUserId(adminClaims.sub),
+    ).toHaveLength(0);
   });
 
   it("Deve ser idempotente (removed: false) quando o endpoint não existe", async () => {
@@ -77,7 +108,7 @@ describe("Dado o POST /api/push/unsubscribe", () => {
     // Arrange: subscription belongs to a different user than the session
     sessionMock.mockResolvedValue(adminClaims);
     await getPushSubscriptionRepository().register({
-      userId: "22222222-2222-4222-8222-222222222222",
+      userId: OTHER_USER_ID,
       endpoint: ENDPOINT,
       p256dh: "p256dh-key",
       auth: "auth-secret",
@@ -89,7 +120,9 @@ describe("Dado o POST /api/push/unsubscribe", () => {
 
     // Assert: not removed, the other user's subscription survives
     expect(body.data.removed).toBe(false);
-    expect(getDatabase().pushSubscriptions.size).toBe(1);
+    expect(
+      await getPushSubscriptionRepository().findByUserId(OTHER_USER_ID),
+    ).toHaveLength(1);
   });
 
   it("Deve responder 400 quando o endpoint é inválido", async () => {

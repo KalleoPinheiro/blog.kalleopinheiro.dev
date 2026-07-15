@@ -30,7 +30,7 @@ afterEach(() => {
 describe("Dado o endpoint GET /api/healthcheck sem Bearer (S6)", () => {
   it("Deve responder 200 só com status, sem uptime/database, quando o banco está acessível", async () => {
     // Arrange
-    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "in-memory" });
+    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "postgres" });
 
     // Act
     const response = await GET(request());
@@ -56,7 +56,7 @@ describe("Dado o endpoint GET /api/healthcheck sem Bearer (S6)", () => {
 
   it("Deve responder 200 só com status quando o Bearer é inválido", async () => {
     // Arrange
-    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "in-memory" });
+    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "postgres" });
 
     // Act
     const response = await GET(request("Bearer wrong"));
@@ -71,7 +71,7 @@ describe("Dado o endpoint GET /api/healthcheck sem Bearer (S6)", () => {
 describe("Dado o endpoint GET /api/healthcheck com Bearer válido", () => {
   it("Deve responder com o payload completo (uptime, timestamp, database)", async () => {
     // Arrange
-    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "in-memory" });
+    checkDatabaseMock.mockResolvedValue({ status: "ok", mode: "postgres" });
 
     // Act
     const response = await GET(request(`Bearer ${KEY}`));
@@ -80,7 +80,7 @@ describe("Dado o endpoint GET /api/healthcheck com Bearer válido", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(body.status).toBe("ok");
-    expect(body.database).toEqual({ status: "ok", mode: "in-memory" });
+    expect(body.database).toEqual({ status: "ok", mode: "postgres" });
     expect(typeof body.uptimeSeconds).toBe("number");
     expect(typeof body.timestamp).toBe("string");
   });

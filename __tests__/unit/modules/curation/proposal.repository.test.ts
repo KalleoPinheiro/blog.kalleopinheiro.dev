@@ -1,6 +1,13 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
+import {
+  getProposalRepository,
+  PostgresProposalRepository,
+} from "@/modules/curation/data/proposal.repository";
 import type { CreateProposalInput } from "@/modules/curation/domain/curation.types";
+import { truncateAllTables } from "../../../setup/test-db";
+
+const MISSING_ID = "99999999-9999-4999-8999-999999999999";
 
 const input: CreateProposalInput = {
   rawItemId: null,
@@ -10,15 +17,19 @@ const input: CreateProposalInput = {
   outline: ["Intro", "Corpo"],
 };
 
-describe("Dado o InMemoryProposalRepository", () => {
-  let repository: InMemoryProposalRepository;
+describe("Dado o PostgresProposalRepository", () => {
+  beforeEach(truncateAllTables);
 
-  beforeEach(() => {
-    repository = new InMemoryProposalRepository(new Map());
+  it("Deve retornar o adapter Postgres via getProposalRepository", () => {
+    // Act + Assert
+    expect(getProposalRepository()).toBeInstanceOf(PostgresProposalRepository);
   });
 
   it("Deve criar uma proposta com status 'pending' e campos de revisão nulos", async () => {
-    const created = await repository.create(input);
+    // Act
+    const created = await getProposalRepository().create(input);
+
+    // Assert
     expect(created.status).toBe("pending");
     expect(created.revisionNotes).toBeNull();
     expect(created.reviewedAt).toBeNull();
@@ -26,57 +37,90 @@ describe("Dado o InMemoryProposalRepository", () => {
   });
 
   it("Deve recuperar uma proposta pelo id", async () => {
-    const created = await repository.create(input);
-    expect(await repository.findById(created.id)).toEqual(created);
+    // Arrange
+    const created = await getProposalRepository().create(input);
+
+    // Act + Assert
+    expect(await getProposalRepository().findById(created.id)).toEqual(created);
   });
 
   it("Deve aprovar registrando reviewedAt", async () => {
-    const created = await repository.create(input);
-    const approved = await repository.approve(created.id);
+    // Arrange
+    const created = await getProposalRepository().create(input);
+
+    // Act
+    const approved = await getProposalRepository().approve(created.id);
+
+    // Assert
     expect(approved?.status).toBe("approved");
     expect(approved?.reviewedAt).not.toBeNull();
   });
 
   it("Deve rejeitar registrando reviewedAt", async () => {
-    const created = await repository.create(input);
-    const rejected = await repository.reject(created.id);
+    // Arrange
+    const created = await getProposalRepository().create(input);
+
+    // Act
+    const rejected = await getProposalRepository().reject(created.id);
+
+    // Assert
     expect(rejected?.status).toBe("rejected");
     expect(rejected?.reviewedAt).not.toBeNull();
   });
 
   it("Deve solicitar revisão guardando as notas e reviewedAt", async () => {
-    const created = await repository.create(input);
-    const revised = await repository.requestRevision(
+    // Arrange
+    const created = await getProposalRepository().create(input);
+
+    // Act
+    const revised = await getProposalRepository().requestRevision(
       created.id,
       "Ajuste o título",
     );
+
+    // Assert
     expect(revised?.status).toBe("revision_requested");
     expect(revised?.revisionNotes).toBe("Ajuste o título");
     expect(revised?.reviewedAt).not.toBeNull();
   });
 
   it("Deve limpar notas e reviewedAt ao reenviar (reset G16)", async () => {
-    const created = await repository.create(input);
-    await repository.requestRevision(created.id, "Ajuste");
-    const resubmitted = await repository.resubmit(created.id);
+    // Arrange
+    const created = await getProposalRepository().create(input);
+    await getProposalRepository().requestRevision(created.id, "Ajuste");
+
+    // Act
+    const resubmitted = await getProposalRepository().resubmit(created.id);
+
+    // Assert
     expect(resubmitted?.status).toBe("pending");
     expect(resubmitted?.revisionNotes).toBeNull();
     expect(resubmitted?.reviewedAt).toBeNull();
   });
 
   it("Deve marcar como drafted a partir de approved", async () => {
-    const created = await repository.create(input);
-    await repository.approve(created.id);
-    expect((await repository.markDrafted(created.id))?.status).toBe("drafted");
+    // Arrange
+    const created = await getProposalRepository().create(input);
+    await getProposalRepository().approve(created.id);
+
+    // Act + Assert
+    expect(
+      (await getProposalRepository().markDrafted(created.id))?.status,
+    ).toBe("drafted");
   });
 
   it("Deve retornar undefined em CAS miss (transição fora do estado)", async () => {
-    const created = await repository.create(input);
-    // markDrafted exige 'approved'; ainda está 'pending'
-    expect(await repository.markDrafted(created.id)).toBeUndefined();
+    // Arrange
+    const created = await getProposalRepository().create(input);
+
+    // Act + Assert: markDrafted exige 'approved'; ainda está 'pending'
+    expect(
+      await getProposalRepository().markDrafted(created.id),
+    ).toBeUndefined();
   });
 
   it("Deve retornar undefined ao transicionar id inexistente", async () => {
-    expect(await repository.approve("missing")).toBeUndefined();
+    // Act + Assert
+    expect(await getProposalRepository().approve(MISSING_ID)).toBeUndefined();
   });
 });

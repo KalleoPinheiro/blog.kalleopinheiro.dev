@@ -1,11 +1,13 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   type RoutinePostConfig,
   runRoutinePost,
 } from "@/modules/routines/api/routine-post";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getIdempotencyStore } from "@/modules/shared/idempotency/idempotency.store";
 import { computeRequestFingerprint } from "@/modules/shared/idempotency/request-fingerprint";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 const ROUTE = "/api/routines/_test";
@@ -52,9 +54,9 @@ function authed(overrides: Partial<Parameters<typeof makeRequest>[0]> = {}) {
 }
 
 describe("Dado o runRoutinePost", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    getDatabase().idempotencyKeys.clear();
+    await truncateAllTables();
   });
 
   afterEach(() => {
@@ -104,10 +106,7 @@ describe("Dado o runRoutinePost", () => {
       payload: { x: 1 },
       authScope: "routine",
     });
-    getDatabase().idempotencyKeys.set(IDEMPOTENCY_KEY, {
-      key: IDEMPOTENCY_KEY,
-      fingerprint,
-    });
+    await getIdempotencyStore().reserve(IDEMPOTENCY_KEY, fingerprint);
 
     // Act + Assert
     expect((await runRoutinePost(authed(), config)).status).toBe(409);
@@ -115,10 +114,10 @@ describe("Dado o runRoutinePost", () => {
 
   it("Deve responder 409 (conflito) quando a chave foi usada com outro fingerprint", async () => {
     // Arrange: registro existente com fingerprint diferente
-    getDatabase().idempotencyKeys.set(IDEMPOTENCY_KEY, {
-      key: IDEMPOTENCY_KEY,
-      fingerprint: "outro-fingerprint",
-      response: { status: 201, body: {} },
+    await getIdempotencyStore().reserve(IDEMPOTENCY_KEY, "outro-fingerprint");
+    await getIdempotencyStore().finalize(IDEMPOTENCY_KEY, {
+      status: 201,
+      body: {},
     });
 
     // Act + Assert
