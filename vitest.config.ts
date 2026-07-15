@@ -8,7 +8,18 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
-    exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/worktrees/**"],
+    globalSetup: ["./__tests__/setup/global-setup.ts"],
+    // A shared real Postgres database backs every test file now (no more
+    // in-memory adapter): parallel files would race on the same tables, so
+    // files run serially. Tests within a file are still concurrent as usual.
+    fileParallelism: false,
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/.claude/worktrees/**",
+      // Playwright specs live in e2e/ and run via `pnpm test:e2e`, not Vitest.
+      "e2e/**",
+    ],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],

@@ -4,6 +4,7 @@
  * Postgres. Curation entities (raw-items, proposals, drafts,
  * push-subscriptions) follow in later PRs. See persistence.md.
  */
+export * from "./cms";
 export * from "./drafts";
 export * from "./idempotency-keys";
 export * from "./login-attempts";

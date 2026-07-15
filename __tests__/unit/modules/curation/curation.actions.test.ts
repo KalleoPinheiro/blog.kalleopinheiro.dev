@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({
@@ -51,6 +52,7 @@ import {
 } from "@/modules/curation/services/linkedin.service";
 import { getPostRepository } from "@/modules/posts/data/post.repository";
 import { HOME_POSTS_CACHE_TAG } from "@/modules/posts/services/home-posts-cache";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const sessionMock = vi.mocked(readSession);
 const admin = {
@@ -68,8 +70,11 @@ const proposalInput: CreateProposalInput = {
   outline: ["Intro", "Corpo"],
 };
 
+// `proposalId` is a FK (spec §1.3) — refilled every test (below) with a real,
+// seeded Proposal id (Drafts don't need it to be unique, so one shared
+// Proposal backs every `draftInput`-based draft in a given test).
 const draftInput: CreateDraftInput = {
-  proposalId: "11111111-1111-4111-8111-111111111111",
+  proposalId: "",
   title: "Título",
   slug: "rascunho-acao",
   content: "# corpo",
@@ -81,12 +86,15 @@ const draftInput: CreateDraftInput = {
 
 const MISSING_ID = "22222222-2222-4222-8222-222222222222";
 
-beforeEach(() => {
+beforeEach(async () => {
   sessionMock.mockReset();
   // Clear call history on the side-effect mocks so per-test assertions about
   // whether they were invoked don't see calls leaked from earlier tests.
   vi.mocked(generateCoverImage).mockClear();
   vi.mocked(crossPostToLinkedIn).mockClear();
+  await truncateAllTables();
+  const proposal = await getProposalRepository().create(proposalInput);
+  draftInput.proposalId = proposal.id;
 });
 
 // Unstub any env overrides (e.g. SITE_URL) so they never leak between tests,

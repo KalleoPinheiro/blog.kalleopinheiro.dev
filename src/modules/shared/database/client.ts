@@ -23,8 +23,9 @@ let db: Database | undefined;
  * created once from `DATABASE_URL`.
  *
  * A missing `DATABASE_URL` is a fatal misconfiguration — there is **no silent
- * fallback** to an ephemeral store. The in-memory adapter is reachable only via
- * the repository factories in explicit test mode (see persistence.md §7).
+ * fallback** to an ephemeral store; every repository factory requires
+ * Postgres (see persistence.md §7). Tests point this at a real database via
+ * the Vitest global setup (`__tests__/setup/global-setup.ts`).
  *
  * `pg` (not postgres.js) is deliberate: postgres.js pipelines concurrent
  * queries over a single connection, which Supabase's transaction-mode pooler
@@ -41,8 +42,7 @@ export function getDb(): Database {
     if (!url) {
       throw new Error(
         "DATABASE_URL is required to connect to Postgres. Set it in your " +
-          "environment (see .env.example). The in-memory adapter is only " +
-          "available in explicit test mode (NODE_ENV=test or USE_IN_MEMORY=true).",
+          "environment (see .env.example).",
       );
     }
     const pool = new Pool({

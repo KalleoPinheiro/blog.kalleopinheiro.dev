@@ -6,8 +6,6 @@ import type {
 } from "@/modules/curation/domain/curation.types";
 import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type DraftRow, drafts } from "@/modules/shared/database/schema/drafts";
 
 /**
@@ -36,110 +34,6 @@ interface DraftPatch {
   editNotes?: string | null;
   approvedAt?: string | null;
   publishedPostId?: string | null;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryDraftRepository implements DraftRepository {
-  constructor(private readonly store: Map<string, Draft>) {}
-
-  async create(input: CreateDraftInput): Promise<Draft> {
-    const now = new Date().toISOString();
-    const draft: Draft = {
-      ...input,
-      id: crypto.randomUUID(),
-      status: "pending",
-      editNotes: null,
-      approvedAt: null,
-      publishedPostId: null,
-      coverImageUrl: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(draft.id, draft);
-    return draft;
-  }
-
-  async findById(id: string): Promise<Draft | undefined> {
-    return this.store.get(id);
-  }
-
-  async findAll(): Promise<Draft[]> {
-    return Array.from(this.store.values());
-  }
-
-  async findByStatus(status: DraftStatus): Promise<Draft[]> {
-    return Array.from(this.store.values()).filter(
-      (draft) => draft.status === status,
-    );
-  }
-
-  async findByPublishedPostId(postId: string): Promise<Draft | undefined> {
-    return Array.from(this.store.values()).find(
-      (draft) => draft.publishedPostId === postId,
-    );
-  }
-
-  async approve(id: string): Promise<Draft | undefined> {
-    return this.casFrom(
-      id,
-      ["pending"],
-      nextState("draft", "pending", "approve"),
-      {
-        approvedAt: new Date().toISOString(),
-      },
-    );
-  }
-
-  async requestEdit(id: string, notes: string): Promise<Draft | undefined> {
-    return this.casFrom(
-      id,
-      ["pending"],
-      nextState("draft", "pending", "request_edit"),
-      { editNotes: notes },
-    );
-  }
-
-  async resubmit(id: string): Promise<Draft | undefined> {
-    // G16: a resubmit re-enters the queue fresh — clear the prior edit notes.
-    return this.casFrom(
-      id,
-      ["edit_requested"],
-      nextState("draft", "edit_requested", "resubmit"),
-      { editNotes: null },
-    );
-  }
-
-  async publish(
-    id: string,
-    publishedPostId: string,
-  ): Promise<Draft | undefined> {
-    return this.casFrom(
-      id,
-      ["approved"],
-      nextState("draft", "approved", "publish"),
-      { publishedPostId },
-    );
-  }
-
-  private casFrom(
-    id: string,
-    from: readonly DraftStatus[],
-    to: DraftStatus,
-    patch: DraftPatch = {},
-  ): Draft | undefined {
-    const draft = this.store.get(id);
-    if (!draft || !from.includes(draft.status)) {
-      return undefined;
-    }
-    const updated: Draft = {
-      ...draft,
-      ...patch,
-      status: to,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
 }
 
 /** Maps a persisted row to the domain entity (timestamps → ISO, null-safe). */
@@ -276,13 +170,7 @@ export class PostgresDraftRepository implements DraftRepository {
   }
 }
 
-/**
- * Returns the Draft repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the Draft repository (Postgres, the only adapter — spec §7). */
 export function getDraftRepository(): DraftRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresDraftRepository(getDb());
-  }
-  return new InMemoryDraftRepository(getDatabase().drafts);
+  return new PostgresDraftRepository(getDb());
 }

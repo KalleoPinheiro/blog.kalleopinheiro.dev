@@ -1,6 +1,8 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/routines/raw-items/route";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getRawItemRepository } from "@/modules/curation/data/raw-item.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -45,11 +47,9 @@ function authed(overrides: Partial<Parameters<typeof makeRequest>[0]> = {}) {
 }
 
 describe("Dado o POST /api/routines/raw-items", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.rawItems.clear();
-    db.idempotencyKeys.clear();
+    await truncateAllTables();
   });
 
   afterEach(() => {
@@ -111,7 +111,7 @@ describe("Dado o POST /api/routines/raw-items", () => {
     // Assert
     expect(replay.status).toBe(201);
     expect(json.data.id).toBe(created.data.id);
-    expect(getDatabase().rawItems.size).toBe(1);
+    expect(await getRawItemRepository().findAll()).toHaveLength(1);
   });
 
   it("Deve deduplicar (200) quando outra chave traz o mesmo sourceUrl", async () => {
@@ -127,7 +127,7 @@ describe("Dado o POST /api/routines/raw-items", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(json.data).toEqual({ deduplicated: true });
-    expect(getDatabase().rawItems.size).toBe(1);
+    expect(await getRawItemRepository().findAll()).toHaveLength(1);
   });
 
   it("Deve repetir (não 409) quando a mesma chave traz um sourceUrl canonicamente igual", async () => {

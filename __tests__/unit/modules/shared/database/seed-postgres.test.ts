@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/modules/shared/database/client";
 import { posts as postsTable } from "@/modules/shared/database/schema/posts";
 import { users as usersTable } from "@/modules/shared/database/schema/users";
-import { seedPostgres } from "@/modules/shared/database/seed";
+import { seedPostgres } from "@/modules/shared/database/seed-postgres";
 
 describe("Dado o seedPostgres", () => {
   beforeEach(() => {

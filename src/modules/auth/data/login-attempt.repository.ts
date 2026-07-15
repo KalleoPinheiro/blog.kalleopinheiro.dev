@@ -1,7 +1,5 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import { type Database, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { loginAttempts } from "@/modules/shared/database/schema/login-attempts";
 
 /**
@@ -17,42 +15,6 @@ export interface LoginAttemptRepository {
   record(identifier: string): Promise<void>;
   /** Removes all attempts for `identifier` (called on a successful login). */
   clear(identifier: string): Promise<void>;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryLoginAttemptRepository implements LoginAttemptRepository {
-  constructor(
-    private readonly store: Map<
-      string,
-      { identifier: string; createdAt: string }
-    >,
-  ) {}
-
-  async countSince(identifier: string, since: Date): Promise<number> {
-    const sinceIso = since.toISOString();
-    let total = 0;
-    for (const attempt of this.store.values()) {
-      if (attempt.identifier === identifier && attempt.createdAt >= sinceIso) {
-        total += 1;
-      }
-    }
-    return total;
-  }
-
-  async record(identifier: string): Promise<void> {
-    this.store.set(crypto.randomUUID(), {
-      identifier,
-      createdAt: new Date().toISOString(),
-    });
-  }
-
-  async clear(identifier: string): Promise<void> {
-    for (const [id, attempt] of this.store) {
-      if (attempt.identifier === identifier) {
-        this.store.delete(id);
-      }
-    }
-  }
 }
 
 /** Postgres adapter backed by Drizzle. */
@@ -83,13 +45,7 @@ export class PostgresLoginAttemptRepository implements LoginAttemptRepository {
   }
 }
 
-/**
- * Returns the LoginAttempt repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the LoginAttempt repository (Postgres, the only adapter — spec §7). */
 export function getLoginAttemptRepository(): LoginAttemptRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresLoginAttemptRepository(getDb());
-  }
-  return new InMemoryLoginAttemptRepository(getDatabase().loginAttempts);
+  return new PostgresLoginAttemptRepository(getDb());
 }

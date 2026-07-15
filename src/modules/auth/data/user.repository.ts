@@ -1,7 +1,5 @@
 import { eq } from "drizzle-orm";
 import { type Database, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type UserRow, users } from "@/modules/shared/database/schema/users";
 import type { User } from "../domain/auth.types";
 
@@ -12,19 +10,6 @@ import type { User } from "../domain/auth.types";
 export interface UserRepository {
   findByEmail(email: string): Promise<User | undefined>;
   findById(id: string): Promise<User | undefined>;
-}
-
-/** In-memory adapter backed by the database's users table. */
-export class InMemoryUserRepository implements UserRepository {
-  constructor(private readonly store: Map<string, User>) {}
-
-  async findByEmail(email: string): Promise<User | undefined> {
-    return Array.from(this.store.values()).find((user) => user.email === email);
-  }
-
-  async findById(id: string): Promise<User | undefined> {
-    return this.store.get(id);
-  }
 }
 
 /** Maps a persisted Postgres row to the `User` domain entity. */
@@ -56,13 +41,7 @@ export class PostgresUserRepository implements UserRepository {
   }
 }
 
-/**
- * Returns the Users repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the Users repository (Postgres, the only adapter — spec §7). */
 export function getUserRepository(): UserRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresUserRepository(getDb());
-  }
-  return new InMemoryUserRepository(getDatabase().users);
+  return new PostgresUserRepository(getDb());
 }

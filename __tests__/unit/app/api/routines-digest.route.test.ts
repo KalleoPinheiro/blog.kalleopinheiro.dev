@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/notifications/services/notify", () => ({
@@ -6,7 +7,7 @@ vi.mock("@/modules/notifications/services/notify", () => ({
 
 import { POST } from "@/app/api/routines/digest/route";
 import { notifyDailyDigest } from "@/modules/notifications/services/notify";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -51,10 +52,10 @@ function authed(overrides: Partial<Parameters<typeof makeRequest>[0]> = {}) {
 }
 
 describe("Dado o POST /api/routines/digest (spec 008 §3)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
     notifyMock.mockClear();
-    getDatabase().idempotencyKeys.clear();
+    await truncateAllTables();
   });
 
   afterEach(() => {

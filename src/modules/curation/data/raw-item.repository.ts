@@ -6,8 +6,6 @@ import type {
 } from "@/modules/curation/domain/curation.types";
 import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type RawItemRow,
   rawItems,
@@ -54,98 +52,6 @@ export interface RawItemRepository {
   queue(id: string): Promise<RawItem | undefined>;
   ideate(id: string): Promise<RawItem | undefined>;
   discard(id: string): Promise<RawItem | undefined>;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryRawItemRepository implements RawItemRepository {
-  constructor(private readonly store: Map<string, RawItem>) {}
-
-  async create(input: CreateRawItemInput): Promise<RawItem> {
-    // Mirror the schema's unique(source_url): the Postgres adapter would reject
-    // a duplicate on insert, so the in-memory adapter must behave the same.
-    for (const existing of this.store.values()) {
-      if (existing.sourceUrl === input.sourceUrl) {
-        throw new Error(`Duplicate sourceUrl: ${input.sourceUrl}`);
-      }
-    }
-    const now = new Date().toISOString();
-    const item: RawItem = {
-      ...input,
-      id: crypto.randomUUID(),
-      status: "new",
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(item.id, item);
-    return item;
-  }
-
-  async ingest(input: CreateRawItemInput): Promise<RawItem | undefined> {
-    // ON CONFLICT DO NOTHING: a known sourceUrl re-ingest is a no-op.
-    for (const existing of this.store.values()) {
-      if (existing.sourceUrl === input.sourceUrl) {
-        return undefined;
-      }
-    }
-    return this.create(input);
-  }
-
-  async findById(id: string): Promise<RawItem | undefined> {
-    return this.store.get(id);
-  }
-
-  async findAll(): Promise<RawItem[]> {
-    return Array.from(this.store.values());
-  }
-
-  async findByStatus(status: RawItemStatus): Promise<RawItem[]> {
-    return Array.from(this.store.values()).filter(
-      (item) => item.status === status,
-    );
-  }
-
-  async queue(id: string): Promise<RawItem | undefined> {
-    return this.casFrom(id, ["new"], nextState("rawItem", "new", "queue"));
-  }
-
-  async ideate(id: string): Promise<RawItem | undefined> {
-    return this.casFrom(
-      id,
-      ["queued"],
-      nextState("rawItem", "queued", "ideate"),
-    );
-  }
-
-  async discard(id: string): Promise<RawItem | undefined> {
-    const item = this.store.get(id);
-    if (!item) {
-      return undefined;
-    }
-    const to = resolveDiscardTarget(item.status);
-    if (to === undefined) {
-      return undefined;
-    }
-    return this.casFrom(id, [item.status], to);
-  }
-
-  /** Compare-and-set: applies `to` only if the item is in one of `from`. */
-  private casFrom(
-    id: string,
-    from: readonly RawItemStatus[],
-    to: RawItemStatus,
-  ): RawItem | undefined {
-    const item = this.store.get(id);
-    if (!item || !from.includes(item.status)) {
-      return undefined;
-    }
-    const updated: RawItem = {
-      ...item,
-      status: to,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
 }
 
 /** Maps an ingest payload to the row shape (publishedAt ISO → Date, null-safe). */
@@ -271,13 +177,7 @@ export class PostgresRawItemRepository implements RawItemRepository {
   }
 }
 
-/**
- * Returns the RawItem repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the RawItem repository (Postgres, the only adapter — spec §7). */
 export function getRawItemRepository(): RawItemRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresRawItemRepository(getDb());
-  }
-  return new InMemoryRawItemRepository(getDatabase().rawItems);
+  return new PostgresRawItemRepository(getDb());
 }

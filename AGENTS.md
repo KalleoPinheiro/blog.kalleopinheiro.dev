@@ -16,7 +16,7 @@ commands, and the git workflow, see `CLAUDE.md`.
 src/                 Next.js app + domain modules (see below)
 routines/            Standalone scheduled scripts (ingest/ideate/enrich)
 __tests__/           Vitest unit tests, mirroring src/ and routines/
-cypress/             Cypress E2E tests
+e2e/                 Playwright E2E tests (specs + shared helpers)
 specs/               Feature specs, plans, and the curation roadmap
 scripts/             One-off operational scripts (e.g. db-seed)
 public/              Static assets
@@ -63,17 +63,26 @@ src/modules/          Feature modules (the domain core; DDD-style)
 
 ```text
 domain/     Types, zod schemas, state machines (pure, no I/O)
-data/        Repositories — async ports with in-memory + Postgres adapters
+data/        Repositories — async ports with the Postgres/Drizzle adapter
 services/    Business logic and side-effect wrappers (push, etc.)
 api/         Controllers / route-handler helpers (Bearer, idempotency)
 actions/     Next.js server actions
 ```
 
-`src/modules/shared/` holds cross-cutting infrastructure rather than a feature:
-`database/` (Drizzle schema + migrations + in-memory store + mode resolver),
-`http/`, `idempotency/`, and `logging/` (the server-side `pino` instance).
+`src/modules/cms/` is the **config-driven headless CMS** (Payload model, no
+GraphQL): collections/globals declared in `cms.config.ts`, generic JSONB
+persistence, REST API under `/api/cms` (catch-all route), and the admin UI at
+`/admin/cms` — all derived from that one config. See `docs/cms.md`.
 
-Persistence is **dual-adapter behind async ports**: every repository has an
-in-memory adapter (test mode) and a Postgres/Drizzle adapter, selected by
-`resolveDbMode()` with no silent fallback. Controllers, pages, and routes depend
-only on the port, never on a concrete adapter.
+`src/modules/shared/` holds cross-cutting infrastructure rather than a feature:
+`database/` (Drizzle client + schema + migrations + Postgres seed), `http/`,
+`idempotency/`, and `logging/` (the server-side `pino` instance).
+
+Persistence is **PostgreSQL-only behind async ports**: every repository is a
+Postgres/Drizzle adapter over the shared client, and `DATABASE_URL` is required
+in every environment — including tests, which run against a real Postgres
+(Vitest's globalSetup migrates it; `__tests__/setup/test-db.ts` truncates
+between tests). There is no in-memory adapter. Controllers, pages, and routes
+depend only on the port, never on a concrete adapter, and multi-step writes go
+through the `with*Transaction` helpers so they commit or roll back together.
+See `docs/ARCHITECTURE.md` for the full picture.

@@ -99,7 +99,7 @@ env roda no **boot** do servidor e falha cedo se faltar um obrigatório.
 
 ## 6. E2E contra o ambiente real (opcional)
 
-A suíte E2E (Cypress) roda localmente contra `:3000` via `pnpm test:ci`. Para
+A suíte E2E (Playwright) roda localmente via `pnpm test:ci`. Para
 validar o ambiente deployado, o caminho prático é o smoke-test manual do §5
 (healthcheck + fluxo de publicação no admin: aprovar proposta → aprovar draft →
 publicar → conferir o post em `/`). O guia

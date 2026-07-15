@@ -1,7 +1,5 @@
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { type Database, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type IdempotencyKeyRow,
   idempotencyKeys,
@@ -40,50 +38,6 @@ export interface IdempotencyStore {
    * the already-consumed parent with 409, so no duplicate is created.
    */
   prune(olderThan: Date): Promise<void>;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryIdempotencyStore implements IdempotencyStore {
-  constructor(private readonly store: Map<string, IdempotencyRecord>) {}
-
-  async reserve(
-    key: string,
-    fingerprint: string,
-  ): Promise<IdempotencyRecord | undefined> {
-    const existing = this.store.get(key);
-    if (existing) {
-      return existing;
-    }
-    // Stamp `createdAt` so `prune` can expire stale entries — keeping the
-    // in-memory adapter a faithful mirror of the Postgres `created_at` column.
-    this.store.set(key, { key, fingerprint, createdAt: new Date() });
-    return undefined;
-  }
-
-  async finalize(key: string, response: StoredResponse): Promise<void> {
-    const existing = this.store.get(key);
-    if (existing) {
-      this.store.set(key, { ...existing, response });
-    }
-  }
-
-  async release(key: string): Promise<void> {
-    if (!this.store.get(key)?.response) {
-      this.store.delete(key);
-    }
-  }
-
-  async find(key: string): Promise<IdempotencyRecord | undefined> {
-    return this.store.get(key);
-  }
-
-  async prune(olderThan: Date): Promise<void> {
-    for (const [key, record] of this.store) {
-      if (record.createdAt && record.createdAt < olderThan) {
-        this.store.delete(key);
-      }
-    }
-  }
 }
 
 /** Maps a persisted row to the domain record (pending until finalized). */
@@ -155,13 +109,7 @@ export class PostgresIdempotencyStore implements IdempotencyStore {
   }
 }
 
-/**
- * Returns the idempotency store for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the idempotency store (Postgres, the only adapter — spec §7). */
 export function getIdempotencyStore(): IdempotencyStore {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresIdempotencyStore(getDb());
-  }
-  return new InMemoryIdempotencyStore(getDatabase().idempotencyKeys);
+  return new PostgresIdempotencyStore(getDb());
 }

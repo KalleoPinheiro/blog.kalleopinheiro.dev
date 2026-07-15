@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/auth/services/session", () => ({
@@ -5,8 +6,12 @@ vi.mock("@/modules/auth/services/session", () => ({
 }));
 
 import { POST } from "@/app/api/push/subscribe/route";
+import { hashPassword } from "@/modules/auth/services/password";
 import { requireApiSession } from "@/modules/auth/services/session";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getPushSubscriptionRepository } from "@/modules/curation/data/push-subscription.repository";
+import { getDb } from "@/modules/shared/database/client";
+import { users } from "@/modules/shared/database/schema/users";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const sessionMock = vi.mocked(requireApiSession);
 
@@ -16,6 +21,19 @@ const adminClaims = {
   name: "Admin",
   role: "admin" as const,
 };
+
+/** `push_subscriptions.user_id` FKs to `users` — seeds the claimed session user. */
+async function seedSessionUser(): Promise<void> {
+  await getDb()
+    .insert(users)
+    .values({
+      id: adminClaims.sub,
+      email: adminClaims.email,
+      name: adminClaims.name,
+      role: adminClaims.role,
+      passwordHash: hashPassword("admin123"),
+    });
+}
 
 const validBody = {
   endpoint: "https://push.example.com/abc",
@@ -42,9 +60,10 @@ function jsonRequest(
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   sessionMock.mockReset();
-  getDatabase().pushSubscriptions.clear();
+  await truncateAllTables();
+  await seedSessionUser();
 });
 
 describe("Dado o POST /api/push/subscribe", () => {
@@ -66,7 +85,9 @@ describe("Dado o POST /api/push/subscribe", () => {
     expect(body.data.userId).toBe(adminClaims.sub);
     expect(body.data.endpoint).toBe(validBody.endpoint);
     expect(body.data.userAgent).toBe("Mozilla/5.0");
-    expect(getDatabase().pushSubscriptions.size).toBe(1);
+    expect(
+      await getPushSubscriptionRepository().findByUserId(adminClaims.sub),
+    ).toHaveLength(1);
   });
 
   it("Deve gravar userAgent null quando o header está ausente", async () => {
@@ -79,7 +100,9 @@ describe("Dado o POST /api/push/subscribe", () => {
     sessionMock.mockResolvedValue(adminClaims);
     await POST(jsonRequest(validBody));
     await POST(jsonRequest({ ...validBody, p256dh: "rotated" }));
-    expect(getDatabase().pushSubscriptions.size).toBe(1);
+    expect(
+      await getPushSubscriptionRepository().findByUserId(adminClaims.sub),
+    ).toHaveLength(1);
   });
 
   it("Deve responder 400 quando o payload é inválido", async () => {

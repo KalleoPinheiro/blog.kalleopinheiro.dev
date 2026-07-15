@@ -1,13 +1,17 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryLoginAttemptRepository } from "@/modules/auth/data/login-attempt.repository";
+import { PostgresLoginAttemptRepository } from "@/modules/auth/data/login-attempt.repository";
+import { getDb } from "@/modules/shared/database/client";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const EMAIL = "admin@blog.dev";
 
-describe("Dado o InMemoryLoginAttemptRepository", () => {
-  let repository: InMemoryLoginAttemptRepository;
+describe("Dado o PostgresLoginAttemptRepository", () => {
+  let repository: PostgresLoginAttemptRepository;
 
-  beforeEach(() => {
-    repository = new InMemoryLoginAttemptRepository(new Map());
+  beforeEach(async () => {
+    await truncateAllTables();
+    repository = new PostgresLoginAttemptRepository(getDb());
   });
 
   it("Deve contar as tentativas do identificador quando estão dentro da janela", async () => {
@@ -30,7 +34,7 @@ describe("Dado o InMemoryLoginAttemptRepository", () => {
     // Act: a `since` in the future excludes the just-recorded attempt
     const count = await repository.countSince(
       EMAIL,
-      new Date(Date.now() + 1000),
+      new Date(Date.now() + 60_000),
     );
 
     // Assert

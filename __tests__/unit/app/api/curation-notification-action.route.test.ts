@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { truncateAllTables } from "../../../setup/test-db";
 
 vi.mock("@/modules/auth/services/session", () => ({
   requireAdminSession: vi.fn(),
@@ -45,8 +46,10 @@ async function seedPendingProposalId(): Promise<string> {
 }
 
 async function seedPendingDraftId(): Promise<string> {
+  // FK real do Postgres: o draft precisa apontar para uma proposal existente.
+  const proposalId = await seedPendingProposalId();
   const draft = await getDraftRepository().create({
-    proposalId: "22222222-2222-4222-8222-222222222222",
+    proposalId,
     title: "Título",
     slug: "rascunho-acao",
     content: "# corpo",
@@ -58,7 +61,8 @@ async function seedPendingDraftId(): Promise<string> {
   return draft.id;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await truncateAllTables();
   sessionMock.mockReset();
 });
 

@@ -1,7 +1,9 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/routines/drafts/route";
-import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getDraftRepository } from "@/modules/curation/data/draft.repository";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -45,19 +47,15 @@ describe("Dado o POST /api/routines/drafts", () => {
 
   beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.proposals.clear();
-    db.drafts.clear();
-    db.idempotencyKeys.clear();
-    const repo = new InMemoryProposalRepository(db.proposals);
-    const proposal = await repo.create({
+    await truncateAllTables();
+    const proposal = await getProposalRepository().create({
       rawItemId: null,
       title: "Origem",
       angle: "Ângulo",
       targetAudience: "Devs",
       outline: ["Intro", "Corpo"],
     });
-    await repo.approve(proposal.id);
+    await getProposalRepository().approve(proposal.id);
     approvedProposalId = proposal.id;
   });
 
@@ -94,9 +92,9 @@ describe("Dado o POST /api/routines/drafts", () => {
     // Assert
     expect(response.status).toBe(201);
     expect(json.data.status).toBe("pending");
-    expect(getDatabase().proposals.get(approvedProposalId)?.status).toBe(
-      "drafted",
-    );
+    expect(
+      (await getProposalRepository().findById(approvedProposalId))?.status,
+    ).toBe("drafted");
   });
 
   it("Deve repetir a resposta original quando a mesma chave reentrega", async () => {
@@ -110,7 +108,7 @@ describe("Dado o POST /api/routines/drafts", () => {
     // Assert
     expect(replay.status).toBe(201);
     expect(json.data.id).toBe(created.data.id);
-    expect(getDatabase().drafts.size).toBe(1);
+    expect(await getDraftRepository().findAll()).toHaveLength(1);
   });
 
   it("Deve responder 409 quando o Proposal não está mais approved (já consumido)", async () => {
@@ -124,6 +122,6 @@ describe("Dado o POST /api/routines/drafts", () => {
 
     // Assert
     expect(response.status).toBe(409);
-    expect(getDatabase().drafts.size).toBe(1);
+    expect(await getDraftRepository().findAll()).toHaveLength(1);
   });
 });

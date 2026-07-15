@@ -1,13 +1,13 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyNotificationAction } from "@/modules/curation/api/curation.controller";
-import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
-import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { getDraftRepository } from "@/modules/curation/data/draft.repository";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
 import type {
   CreateDraftInput,
   CreateProposalInput,
-  Draft,
-  Proposal,
 } from "@/modules/curation/domain/curation.types";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const proposalInput: CreateProposalInput = {
   rawItemId: null,
@@ -17,34 +17,36 @@ const proposalInput: CreateProposalInput = {
   outline: ["Intro", "Corpo"],
 };
 
-const draftInput: CreateDraftInput = {
-  proposalId: "11111111-1111-4111-8111-111111111111",
-  title: "Título",
-  slug: "meu-rascunho",
-  content: "# corpo",
-  excerpt: "resumo",
-  tags: ["ts"],
-  category: "dev",
-  coverImagePrompt: null,
-};
-
 describe("Dado o applyNotificationAction (Phase E)", () => {
-  let proposals: InMemoryProposalRepository;
-  let drafts: InMemoryDraftRepository;
+  let draftInput: CreateDraftInput;
   let repositories: {
-    proposals: InMemoryProposalRepository;
-    drafts: InMemoryDraftRepository;
+    proposals: ReturnType<typeof getProposalRepository>;
+    drafts: ReturnType<typeof getDraftRepository>;
   };
 
-  beforeEach(() => {
-    proposals = new InMemoryProposalRepository(new Map<string, Proposal>());
-    drafts = new InMemoryDraftRepository(new Map<string, Draft>());
-    repositories = { proposals, drafts };
+  beforeEach(async () => {
+    await truncateAllTables();
+    const proposalForDraft =
+      await getProposalRepository().create(proposalInput);
+    draftInput = {
+      proposalId: proposalForDraft.id,
+      title: "Título",
+      slug: "meu-rascunho",
+      content: "# corpo",
+      excerpt: "resumo",
+      tags: ["ts"],
+      category: "dev",
+      coverImagePrompt: null,
+    };
+    repositories = {
+      proposals: getProposalRepository(),
+      drafts: getDraftRepository(),
+    };
   });
 
   it("Deve aprovar a proposta quando kind=proposal e action=approve", async () => {
     // Arrange
-    const proposal = await proposals.create(proposalInput);
+    const proposal = await getProposalRepository().create(proposalInput);
 
     // Act
     const result = await applyNotificationAction(repositories, {
@@ -55,12 +57,14 @@ describe("Dado o applyNotificationAction (Phase E)", () => {
 
     // Assert
     expect(result).toEqual({ ok: true });
-    expect((await proposals.findById(proposal.id))?.status).toBe("approved");
+    expect((await getProposalRepository().findById(proposal.id))?.status).toBe(
+      "approved",
+    );
   });
 
   it("Deve rejeitar a proposta quando kind=proposal e action=reject", async () => {
     // Arrange
-    const proposal = await proposals.create(proposalInput);
+    const proposal = await getProposalRepository().create(proposalInput);
 
     // Act
     const result = await applyNotificationAction(repositories, {
@@ -71,12 +75,14 @@ describe("Dado o applyNotificationAction (Phase E)", () => {
 
     // Assert
     expect(result).toEqual({ ok: true });
-    expect((await proposals.findById(proposal.id))?.status).toBe("rejected");
+    expect((await getProposalRepository().findById(proposal.id))?.status).toBe(
+      "rejected",
+    );
   });
 
   it("Deve aprovar o draft quando kind=draft e action=approve", async () => {
     // Arrange
-    const draft = await drafts.create(draftInput);
+    const draft = await getDraftRepository().create(draftInput);
 
     // Act
     const result = await applyNotificationAction(repositories, {
@@ -87,12 +93,14 @@ describe("Dado o applyNotificationAction (Phase E)", () => {
 
     // Assert
     expect(result).toEqual({ ok: true });
-    expect((await drafts.findById(draft.id))?.status).toBe("approved");
+    expect((await getDraftRepository().findById(draft.id))?.status).toBe(
+      "approved",
+    );
   });
 
   it("Deve retornar unsupported quando se tenta rejeitar um draft", async () => {
     // Arrange
-    const draft = await drafts.create(draftInput);
+    const draft = await getDraftRepository().create(draftInput);
 
     // Act
     const result = await applyNotificationAction(repositories, {
@@ -103,7 +111,9 @@ describe("Dado o applyNotificationAction (Phase E)", () => {
 
     // Assert
     expect(result).toEqual({ ok: false, reason: "unsupported" });
-    expect((await drafts.findById(draft.id))?.status).toBe("pending");
+    expect((await getDraftRepository().findById(draft.id))?.status).toBe(
+      "pending",
+    );
   });
 
   it("Deve retornar conflict quando a proposta não está no estado esperado", async () => {

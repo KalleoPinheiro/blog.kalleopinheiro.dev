@@ -1,6 +1,8 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/routines/runs/route";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getRoutineHealthRepository } from "@/modules/routines/data/routine-health.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -38,13 +40,11 @@ function authed(overrides: Partial<Parameters<typeof makeRequest>[0]> = {}) {
 }
 
 describe("Dado o POST /api/routines/runs", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
     // Shorten the threshold so the alert crossing is reachable in two reports.
     vi.stubEnv("ROUTINE_FAILURE_ALERT_THRESHOLD", "2");
-    const db = getDatabase();
-    db.routineHealth.clear();
-    db.idempotencyKeys.clear();
+    await truncateAllTables();
   });
 
   afterEach(() => {
@@ -86,7 +86,7 @@ describe("Dado o POST /api/routines/runs", () => {
     // Assert
     expect(response.status).toBe(200);
     expect(json.data).toEqual({ consecutiveFailures: 0, alerted: false });
-    expect(getDatabase().routineHealth.get("ideate")).toEqual({
+    expect(await getRoutineHealthRepository().get("ideate")).toEqual({
       consecutiveFailures: 0,
       alerted: false,
     });
@@ -124,7 +124,7 @@ describe("Dado o POST /api/routines/runs", () => {
     // Assert: o efeito colateral roda uma vez; o replay repete a resposta
     expect(first.data).toEqual({ consecutiveFailures: 1, alerted: false });
     expect(replay.data).toEqual({ consecutiveFailures: 1, alerted: false });
-    expect(getDatabase().routineHealth.get("ingest")).toEqual({
+    expect(await getRoutineHealthRepository().get("ingest")).toEqual({
       consecutiveFailures: 1,
       alerted: false,
     });

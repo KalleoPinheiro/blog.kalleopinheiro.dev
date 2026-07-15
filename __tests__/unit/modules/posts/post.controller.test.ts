@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   createPost,
@@ -8,8 +9,12 @@ import {
   updatePost,
 } from "@/modules/posts/api/post.controller";
 import { createMockPost } from "@/modules/posts/data/post.mock";
-import { InMemoryPostRepository } from "@/modules/posts/data/post.repository";
-import type { CreatePostInput, Post } from "@/modules/posts/domain/post.types";
+import {
+  getPostRepository,
+  type PostRepository,
+} from "@/modules/posts/data/post.repository";
+import type { CreatePostInput } from "@/modules/posts/domain/post.types";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const createInput: CreatePostInput = {
   slug: "controller-post",
@@ -22,40 +27,47 @@ const createInput: CreatePostInput = {
   tags: ["React"],
 };
 
-function storeOf(posts: Post[]): Map<string, Post> {
-  return new Map(posts.map((post) => [post.id, post]));
-}
-
-function buildRepository() {
-  return new InMemoryPostRepository(
-    storeOf([
-      createMockPost({
-        category: "dev",
-        tags: ["React"],
-        title: "RSC deep dive",
-        excerpt: "server",
-      }),
-      createMockPost({
-        category: "ts",
-        tags: ["TypeScript"],
-        title: "Narrowing",
-        excerpt: "types",
-      }),
-      createMockPost({
-        category: "dev",
-        tags: ["CSS"],
-        title: "Cascade",
-        excerpt: "layers",
-      }),
-    ]),
-  );
+async function seedThreePosts(repository: PostRepository): Promise<void> {
+  const a = createMockPost({
+    category: "dev",
+    tags: ["React"],
+    title: "RSC deep dive",
+    excerpt: "server",
+  });
+  const b = createMockPost({
+    category: "ts",
+    tags: ["TypeScript"],
+    title: "Narrowing",
+    excerpt: "types",
+  });
+  const c = createMockPost({
+    category: "dev",
+    tags: ["CSS"],
+    title: "Cascade",
+    excerpt: "layers",
+  });
+  for (const post of [a, b, c]) {
+    await repository.create({
+      slug: post.slug,
+      category: post.category,
+      title: post.title,
+      excerpt: post.excerpt,
+      date: post.date,
+      readMin: post.readMin,
+      author: post.author,
+      featured: post.featured,
+      tags: post.tags,
+    });
+  }
 }
 
 describe("Dado o listPosts", () => {
-  let repository: InMemoryPostRepository;
+  let repository: PostRepository;
 
-  beforeEach(() => {
-    repository = buildRepository();
+  beforeEach(async () => {
+    await truncateAllTables();
+    repository = getPostRepository();
+    await seedThreePosts(repository);
   });
 
   it("Deve retornar todos os posts quando não há filtro", async () => {
@@ -84,10 +96,11 @@ describe("Dado o listPosts", () => {
 });
 
 describe("Dado os comandos do controller", () => {
-  let repository: InMemoryPostRepository;
+  let repository: PostRepository;
 
-  beforeEach(() => {
-    repository = new InMemoryPostRepository(new Map());
+  beforeEach(async () => {
+    await truncateAllTables();
+    repository = getPostRepository();
   });
 
   it("Deve criar um post delegando ao repositório", async () => {
@@ -96,7 +109,9 @@ describe("Dado os comandos do controller", () => {
   });
 
   it("Deve retornar undefined ao buscar um post inexistente", async () => {
-    expect(await getPost(repository, "missing")).toBeUndefined();
+    expect(
+      await getPost(repository, "99999999-9999-4999-8999-999999999999"),
+    ).toBeUndefined();
   });
 
   it("Deve recuperar um post pelo slug", async () => {

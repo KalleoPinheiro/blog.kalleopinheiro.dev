@@ -1,9 +1,10 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PATCH as DRAFT_PATCH } from "@/app/api/routines/drafts/[id]/resubmit/route";
 import { PATCH as PROPOSAL_PATCH } from "@/app/api/routines/proposals/[id]/resubmit/route";
-import { InMemoryDraftRepository } from "@/modules/curation/data/draft.repository";
-import { InMemoryProposalRepository } from "@/modules/curation/data/proposal.repository";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getDraftRepository } from "@/modules/curation/data/draft.repository";
+import { getProposalRepository } from "@/modules/curation/data/proposal.repository";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const KEY = "a-very-long-random-routines-key-0123456789";
 
@@ -19,13 +20,9 @@ function contextFor(id: string) {
 }
 
 describe("Dado o PATCH /api/routines/proposals/{id}/resubmit", () => {
-  let repo: InMemoryProposalRepository;
-
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.proposals.clear();
-    repo = new InMemoryProposalRepository(db.proposals);
+    await truncateAllTables();
   });
 
   afterEach(() => {
@@ -33,14 +30,14 @@ describe("Dado o PATCH /api/routines/proposals/{id}/resubmit", () => {
   });
 
   async function seedInRevision(): Promise<string> {
-    const proposal = await repo.create({
+    const proposal = await getProposalRepository().create({
       rawItemId: null,
       title: "T",
       angle: "A",
       targetAudience: "Devs",
       outline: ["um", "dois"],
     });
-    await repo.requestRevision(proposal.id, "Ajuste");
+    await getProposalRepository().requestRevision(proposal.id, "Ajuste");
     return proposal.id;
   }
 
@@ -62,7 +59,7 @@ describe("Dado o PATCH /api/routines/proposals/{id}/resubmit", () => {
   });
 
   it("Deve responder 409 quando a proposta não está em revision_requested", async () => {
-    const proposal = await repo.create({
+    const proposal = await getProposalRepository().create({
       rawItemId: null,
       title: "T",
       angle: "A",
@@ -78,33 +75,47 @@ describe("Dado o PATCH /api/routines/proposals/{id}/resubmit", () => {
 });
 
 describe("Dado o PATCH /api/routines/drafts/{id}/resubmit", () => {
-  let repo: InMemoryDraftRepository;
+  let draftInput: {
+    proposalId: string;
+    title: string;
+    slug: string;
+    content: string;
+    excerpt: string;
+    tags: string[];
+    category: string;
+    coverImagePrompt: string | null;
+  };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv("ROUTINES_API_KEY", KEY);
-    const db = getDatabase();
-    db.drafts.clear();
-    repo = new InMemoryDraftRepository(db.drafts);
+    await truncateAllTables();
+    // Drafts require a real Proposal row (FK, spec §1.3).
+    const proposal = await getProposalRepository().create({
+      rawItemId: null,
+      title: "Origem",
+      angle: "Ângulo",
+      targetAudience: "Devs",
+      outline: ["Intro", "Corpo"],
+    });
+    draftInput = {
+      proposalId: proposal.id,
+      title: "T",
+      slug: "um-rascunho",
+      content: "# corpo",
+      excerpt: "resumo",
+      tags: ["ts"],
+      category: "dev",
+      coverImagePrompt: null,
+    };
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  const draftInput = {
-    proposalId: "11111111-1111-4111-8111-111111111111",
-    title: "T",
-    slug: "um-rascunho",
-    content: "# corpo",
-    excerpt: "resumo",
-    tags: ["ts"],
-    category: "dev",
-    coverImagePrompt: null,
-  };
-
   it("Deve reenviar (200) e voltar o rascunho para pending", async () => {
-    const created = await repo.create(draftInput);
-    await repo.requestEdit(created.id, "Revise");
+    const created = await getDraftRepository().create(draftInput);
+    await getDraftRepository().requestEdit(created.id, "Revise");
     const response = await DRAFT_PATCH(
       patch(created.id),
       contextFor(created.id),
@@ -115,7 +126,7 @@ describe("Dado o PATCH /api/routines/drafts/{id}/resubmit", () => {
   });
 
   it("Deve responder 409 quando o rascunho não está em edit_requested", async () => {
-    const created = await repo.create(draftInput);
+    const created = await getDraftRepository().create(draftInput);
     const response = await DRAFT_PATCH(
       patch(created.id),
       contextFor(created.id),

@@ -36,6 +36,13 @@ export default async function AdminLayout({
             curadoria
           </Link>
           <Link
+            href="/admin/cms"
+            className="text-[12.5px] font-mono"
+            style={{ color: "var(--text-2)" }}
+          >
+            cms
+          </Link>
+          <Link
             href="/"
             className="text-[12.5px] font-mono"
             style={{ color: "var(--text-2)" }}

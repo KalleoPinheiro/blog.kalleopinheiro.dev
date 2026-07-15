@@ -12,8 +12,9 @@
 
 # testing
 /coverage
-/cypress/videos
-/cypress/screenshots
+/playwright-report
+/test-results
+/blob-report
 
 # next.js
 /.next/
@@ -42,3 +43,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Uploads locais do CMS (dev: DiskFileStorage grava em public/media)
+/public/media/

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/modules/notifications/services/web-push.service", () => ({
@@ -13,6 +14,7 @@ vi.mock("@/modules/notifications/services/telegram.service", () => ({
 }));
 
 import * as userRepoModule from "@/modules/auth/data/user.repository";
+import { hashPassword } from "@/modules/auth/services/password";
 import * as pushRepoModule from "@/modules/curation/data/push-subscription.repository";
 import {
   notifyDailyDigest,
@@ -30,8 +32,10 @@ import {
   isPushConfigured,
   sendPush,
 } from "@/modules/notifications/services/web-push.service";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
+import { getDb } from "@/modules/shared/database/client";
+import { users } from "@/modules/shared/database/schema/users";
 import { logger } from "@/modules/shared/logging/logger";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const { getUserRepository } = userRepoModule;
 const { getPushSubscriptionRepository } = pushRepoModule;
@@ -44,6 +48,20 @@ const sendTelegramMessageMock = vi.mocked(sendTelegramMessage);
 const siteOriginMock = vi.mocked(siteOrigin);
 
 const ENDPOINT = "https://push.example.com/abc";
+
+/** notify.ts resolves the single admin by AUTH_ADMIN_EMAIL (default below). */
+async function seedAdminUser(): Promise<string> {
+  const rows = await getDb()
+    .insert(users)
+    .values({
+      email: process.env.AUTH_ADMIN_EMAIL ?? "admin@blog.dev",
+      name: "Admin",
+      role: "admin",
+      passwordHash: hashPassword("admin123"),
+    })
+    .returning({ id: users.id });
+  return rows[0].id;
+}
 
 async function adminId(): Promise<string> {
   const admin = await getUserRepository().findByEmail(
@@ -65,7 +83,12 @@ async function registerAdminSubscription(endpoint = ENDPOINT): Promise<void> {
   });
 }
 
-beforeEach(() => {
+async function adminSubscriptionCount(): Promise<number> {
+  return (await getPushSubscriptionRepository().findByUserId(await adminId()))
+    .length;
+}
+
+beforeEach(async () => {
   configuredMock.mockReset();
   sendPushMock.mockReset();
   telegramConfiguredMock.mockReset();
@@ -78,7 +101,8 @@ beforeEach(() => {
   sendTelegramMock.mockResolvedValue({ status: "sent" });
   sendTelegramMessageMock.mockResolvedValue({ status: "sent" });
   siteOriginMock.mockReturnValue(null);
-  getDatabase().pushSubscriptions.clear();
+  await truncateAllTables();
+  await seedAdminUser();
 });
 
 describe("Dado o notifyNewSubmission", () => {
@@ -235,14 +259,14 @@ describe("Dado o notifyNewSubmission", () => {
     await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
 
     // Assert
-    expect(getDatabase().pushSubscriptions.size).toBe(0);
+    expect(await adminSubscriptionCount()).toBe(0);
   });
 
   it("Deve preservar a inscrição quando o envio falha de forma transitória", async () => {
     await registerAdminSubscription();
     sendPushMock.mockResolvedValue({ status: "error" });
     await notifyNewSubmission({ kind: "proposal", id: "x", title: "T" });
-    expect(getDatabase().pushSubscriptions.size).toBe(1);
+    expect(await adminSubscriptionCount()).toBe(1);
   });
 
   it("Deve ser no-op quando o admin não tem inscrições", async () => {

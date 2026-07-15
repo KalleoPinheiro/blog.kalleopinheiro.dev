@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryLoginAttemptRepository } from "@/modules/auth/data/login-attempt.repository";
+import { PostgresLoginAttemptRepository } from "@/modules/auth/data/login-attempt.repository";
 import type { UserRepository } from "@/modules/auth/data/user.repository";
 import type { User } from "@/modules/auth/domain/auth.types";
 import {
@@ -9,6 +10,8 @@ import {
   requireRole,
 } from "@/modules/auth/services/auth-service";
 import { hashPassword } from "@/modules/auth/services/password";
+import { getDb } from "@/modules/shared/database/client";
+import { truncateAllTables } from "../../../setup/test-db";
 
 const admin: User = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -60,10 +63,11 @@ describe("Dado o authenticate", () => {
 });
 
 describe("Dado o authenticateWithThrottle", () => {
-  let attempts: InMemoryLoginAttemptRepository;
+  let attempts: PostgresLoginAttemptRepository;
 
-  beforeEach(() => {
-    attempts = new InMemoryLoginAttemptRepository(new Map());
+  beforeEach(async () => {
+    await truncateAllTables();
+    attempts = new PostgresLoginAttemptRepository(getDb());
   });
 
   const creds = { email: "admin@blog.dev", password: "admin123" };
