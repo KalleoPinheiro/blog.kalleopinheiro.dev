@@ -4,8 +4,6 @@ import type {
   PushSubscription,
 } from "@/modules/curation/domain/curation.types";
 import { type Database, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type PushSubscriptionRow,
   pushSubscriptions,
@@ -29,72 +27,6 @@ export interface PushSubscriptionRepository {
    * operates on the owner's own subscriptions.
    */
   removeByEndpointForUser(endpoint: string, userId: string): Promise<boolean>;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryPushSubscriptionRepository
-  implements PushSubscriptionRepository
-{
-  constructor(private readonly store: Map<string, PushSubscription>) {}
-
-  async register(
-    input: CreatePushSubscriptionInput,
-  ): Promise<PushSubscription> {
-    const now = new Date().toISOString();
-    const existing = Array.from(this.store.values()).find(
-      (subscription) => subscription.endpoint === input.endpoint,
-    );
-    if (existing) {
-      const updated: PushSubscription = {
-        ...existing,
-        userId: input.userId,
-        p256dh: input.p256dh,
-        auth: input.auth,
-        userAgent: input.userAgent,
-        updatedAt: now,
-      };
-      this.store.set(existing.id, updated);
-      return updated;
-    }
-    const subscription: PushSubscription = {
-      ...input,
-      id: crypto.randomUUID(),
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(subscription.id, subscription);
-    return subscription;
-  }
-
-  async findByUserId(userId: string): Promise<PushSubscription[]> {
-    return Array.from(this.store.values()).filter(
-      (subscription) => subscription.userId === userId,
-    );
-  }
-
-  async removeByEndpoint(endpoint: string): Promise<boolean> {
-    for (const [id, subscription] of this.store) {
-      if (subscription.endpoint === endpoint) {
-        return this.store.delete(id);
-      }
-    }
-    return false;
-  }
-
-  async removeByEndpointForUser(
-    endpoint: string,
-    userId: string,
-  ): Promise<boolean> {
-    for (const [id, subscription] of this.store) {
-      if (
-        subscription.endpoint === endpoint &&
-        subscription.userId === userId
-      ) {
-        return this.store.delete(id);
-      }
-    }
-    return false;
-  }
 }
 
 /** Maps a persisted row to the domain entity (timestamps → ISO). */
@@ -179,14 +111,9 @@ export class PostgresPushSubscriptionRepository
 }
 
 /**
- * Returns the PushSubscription repository for the active persistence mode (no
- * silent fallback): Postgres when configured, in-memory only in test mode.
+ * Returns the PushSubscription repository (Postgres, the only adapter — spec
+ * §7).
  */
 export function getPushSubscriptionRepository(): PushSubscriptionRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresPushSubscriptionRepository(getDb());
-  }
-  return new InMemoryPushSubscriptionRepository(
-    getDatabase().pushSubscriptions,
-  );
+  return new PostgresPushSubscriptionRepository(getDb());
 }

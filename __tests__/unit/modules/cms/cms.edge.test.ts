@@ -1,19 +1,20 @@
 // @vitest-environment node
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryCmsDocumentRepository } from "@/modules/cms/data/document.repository";
-import { InMemoryCmsGlobalRepository } from "@/modules/cms/data/global.repository";
-import type {
-  StoredCmsDocument,
-  StoredCmsGlobal,
-  StoredCmsVersion,
-} from "@/modules/cms/data/stored.types";
-import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
+import {
+  type CmsTransactionRunner,
+  withCmsTransaction,
+} from "@/modules/cms/data/cms.transaction";
+import { getCmsDocumentRepository } from "@/modules/cms/data/document.repository";
 import type { CmsConfig } from "@/modules/cms/domain/collection.types";
 import type { CmsDocument, CmsUser } from "@/modules/cms/domain/document.types";
 import { paginateDocs, sortDocs } from "@/modules/cms/domain/query";
 import { type Cms, createCms } from "@/modules/cms/services/cms";
 import { signCmsToken, verifyCmsToken } from "@/modules/cms/services/cms-jwt";
-import { InMemoryFileStorage } from "@/modules/cms/services/storage";
+import { DiskFileStorage } from "@/modules/cms/services/storage";
+import { truncateAllTables } from "../../../setup/test-db";
 
 process.env.AUTH_SECRET = "cms-edge-test-secret";
 
@@ -99,21 +100,11 @@ const config: CmsConfig = {
 };
 
 let cms: Cms;
-let storage: InMemoryFileStorage;
 
-beforeEach(() => {
-  storage = new InMemoryFileStorage();
+beforeEach(async () => {
+  await truncateAllTables();
   cms = createCms(config, {
-    documents: new InMemoryCmsDocumentRepository(
-      new Map<string, StoredCmsDocument>(),
-    ),
-    versions: new InMemoryCmsVersionRepository(
-      new Map<string, StoredCmsVersion>(),
-    ),
-    globals: new InMemoryCmsGlobalRepository(
-      new Map<string, StoredCmsGlobal>(),
-    ),
-    storage,
+    storage: new DiskFileStorage(mkdtempSync(path.join(tmpdir(), "cms-edge-"))),
   });
 });
 
@@ -354,6 +345,37 @@ describe("Dados os hooks de global", () => {
       expect(read.data.text).toBe("olá");
       expect(read.data.viaAfterRead).toBe("sim");
     }
+  });
+});
+
+describe("Dada a transação das escritas multi-passo", () => {
+  it("Deve reverter o documento quando o snapshot de versão falha (rollback)", async () => {
+    // Transação REAL do Postgres, com o passo de snapshot sabotado: o throw
+    // deve reverter também o INSERT do documento feito no mesmo tx.
+    const failingTransaction: CmsTransactionRunner = (work) =>
+      withCmsTransaction((tx) =>
+        work({
+          documents: tx.documents,
+          versions: {
+            ...tx.versions,
+            create: async () => {
+              throw new Error("snapshot falhou");
+            },
+          },
+        }),
+      );
+    const failingCms = createCms(config, { transaction: failingTransaction });
+
+    await expect(
+      failingCms.create({
+        collection: "notes",
+        data: { title: "Nunca persistida" },
+        overrideAccess: true,
+      }),
+    ).rejects.toThrow("snapshot falhou");
+
+    const documents = await getCmsDocumentRepository().list("notes");
+    expect(documents).toHaveLength(0);
   });
 });
 

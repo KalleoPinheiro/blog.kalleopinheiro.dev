@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { truncateAllTables } from "../../../setup/test-db";
 
 vi.mock("next/cache", () => ({
   unstable_cache:
@@ -10,34 +12,47 @@ vi.mock("next/cache", () => ({
 }));
 
 import { createMockPost } from "@/modules/posts/data/post.mock";
-
-const posts = [createMockPost(), createMockPost()];
-
-vi.mock("@/modules/posts/data/post.repository", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/modules/posts/data/post.repository")
-    >();
-  return {
-    ...actual,
-    getPostRepository: () =>
-      new actual.InMemoryPostRepository(
-        new Map(posts.map((post) => [post.id, post])),
-      ),
-  };
-});
-
+import { getPostRepository } from "@/modules/posts/data/post.repository";
 import { getCachedHomePosts } from "@/modules/posts/services/home-posts-cache";
 
 describe("Dado o getCachedHomePosts", () => {
+  beforeEach(truncateAllTables);
+
   it("Deve retornar todos os posts do repositório ativo", async () => {
+    // Arrange
+    const a = createMockPost();
+    const b = createMockPost({ slug: `${a.slug}-b` });
+    const repository = getPostRepository();
+    const createdA = await repository.create({
+      slug: a.slug,
+      category: a.category,
+      title: a.title,
+      excerpt: a.excerpt,
+      date: a.date,
+      readMin: a.readMin,
+      author: a.author,
+      featured: a.featured,
+      tags: a.tags,
+    });
+    const createdB = await repository.create({
+      slug: b.slug,
+      category: b.category,
+      title: b.title,
+      excerpt: b.excerpt,
+      date: b.date,
+      readMin: b.readMin,
+      author: b.author,
+      featured: b.featured,
+      tags: b.tags,
+    });
+
     // Act
     const result = await getCachedHomePosts();
 
     // Assert
     expect(result).toHaveLength(2);
     expect(result.map((p) => p.id).sort()).toEqual(
-      posts.map((p) => p.id).sort(),
+      [createdA.id, createdB.id].sort(),
     );
   });
 });

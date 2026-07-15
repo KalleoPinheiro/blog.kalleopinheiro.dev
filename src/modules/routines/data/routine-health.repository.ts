@@ -1,8 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { RoutineName } from "@/modules/routines/health/routine-run.schema";
 import { type Database, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { routineHealth } from "@/modules/shared/database/schema/routine-health";
 
 /** A routine's persisted failure streak and whether it has already alerted. */
@@ -28,36 +26,6 @@ export interface RoutineHealthRepository {
   markAlerted(routine: RoutineName): Promise<void>;
   reset(routine: RoutineName): Promise<void>;
   get(routine: RoutineName): Promise<RoutineHealthState>;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryRoutineHealthRepository
-  implements RoutineHealthRepository
-{
-  constructor(private readonly store: Map<string, RoutineHealthState>) {}
-
-  async recordFailure(routine: RoutineName): Promise<RoutineHealthState> {
-    const current = this.store.get(routine) ?? INITIAL_STATE;
-    const next: RoutineHealthState = {
-      consecutiveFailures: current.consecutiveFailures + 1,
-      alerted: current.alerted,
-    };
-    this.store.set(routine, next);
-    return next;
-  }
-
-  async markAlerted(routine: RoutineName): Promise<void> {
-    const current = this.store.get(routine) ?? INITIAL_STATE;
-    this.store.set(routine, { ...current, alerted: true });
-  }
-
-  async reset(routine: RoutineName): Promise<void> {
-    this.store.set(routine, { consecutiveFailures: 0, alerted: false });
-  }
-
-  async get(routine: RoutineName): Promise<RoutineHealthState> {
-    return this.store.get(routine) ?? INITIAL_STATE;
-  }
 }
 
 /** Postgres adapter backed by Drizzle. */
@@ -114,12 +82,8 @@ export class PostgresRoutineHealthRepository
 }
 
 /**
- * Returns the RoutineHealth repository for the active persistence mode (no
- * silent fallback): Postgres when configured, in-memory only in test mode.
+ * Returns the RoutineHealth repository (Postgres, the only adapter — spec §7).
  */
 export function getRoutineHealthRepository(): RoutineHealthRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresRoutineHealthRepository(getDb());
-  }
-  return new InMemoryRoutineHealthRepository(getDatabase().routineHealth);
+  return new PostgresRoutineHealthRepository(getDb());
 }

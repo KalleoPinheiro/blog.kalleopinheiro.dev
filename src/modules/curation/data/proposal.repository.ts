@@ -6,8 +6,6 @@ import type {
 } from "@/modules/curation/domain/curation.types";
 import { nextState } from "@/modules/curation/domain/transitions";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type ProposalRow,
   proposals,
@@ -36,112 +34,6 @@ export interface ProposalRepository {
 interface ReviewPatch {
   revisionNotes?: string | null;
   reviewedAt?: string | null;
-}
-
-/** In-memory adapter (explicit test mode only). */
-export class InMemoryProposalRepository implements ProposalRepository {
-  constructor(private readonly store: Map<string, Proposal>) {}
-
-  async create(input: CreateProposalInput): Promise<Proposal> {
-    const now = new Date().toISOString();
-    const proposal: Proposal = {
-      ...input,
-      id: crypto.randomUUID(),
-      status: "pending",
-      revisionNotes: null,
-      reviewedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(proposal.id, proposal);
-    return proposal;
-  }
-
-  async findById(id: string): Promise<Proposal | undefined> {
-    return this.store.get(id);
-  }
-
-  async findAll(): Promise<Proposal[]> {
-    return Array.from(this.store.values());
-  }
-
-  async findByStatus(status: ProposalStatus): Promise<Proposal[]> {
-    return Array.from(this.store.values()).filter(
-      (proposal) => proposal.status === status,
-    );
-  }
-
-  async approve(id: string): Promise<Proposal | undefined> {
-    return this.casFrom(
-      id,
-      ["pending"],
-      nextState("proposal", "pending", "approve"),
-      {
-        reviewedAt: new Date().toISOString(),
-      },
-    );
-  }
-
-  async reject(id: string): Promise<Proposal | undefined> {
-    return this.casFrom(
-      id,
-      ["pending"],
-      nextState("proposal", "pending", "reject"),
-      {
-        reviewedAt: new Date().toISOString(),
-      },
-    );
-  }
-
-  async requestRevision(
-    id: string,
-    notes: string,
-  ): Promise<Proposal | undefined> {
-    return this.casFrom(
-      id,
-      ["pending"],
-      nextState("proposal", "pending", "request_revision"),
-      { revisionNotes: notes, reviewedAt: new Date().toISOString() },
-    );
-  }
-
-  async resubmit(id: string): Promise<Proposal | undefined> {
-    // G16: a resubmit re-enters the queue fresh — clear the prior review.
-    return this.casFrom(
-      id,
-      ["revision_requested"],
-      nextState("proposal", "revision_requested", "resubmit"),
-      { revisionNotes: null, reviewedAt: null },
-    );
-  }
-
-  async markDrafted(id: string): Promise<Proposal | undefined> {
-    return this.casFrom(
-      id,
-      ["approved"],
-      nextState("proposal", "approved", "draft"),
-    );
-  }
-
-  private casFrom(
-    id: string,
-    from: readonly ProposalStatus[],
-    to: ProposalStatus,
-    patch: ReviewPatch = {},
-  ): Proposal | undefined {
-    const proposal = this.store.get(id);
-    if (!proposal || !from.includes(proposal.status)) {
-      return undefined;
-    }
-    const updated: Proposal = {
-      ...proposal,
-      ...patch,
-      status: to,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
 }
 
 /** Maps a persisted row to the domain entity (timestamps → ISO, null-safe). */
@@ -274,13 +166,7 @@ export class PostgresProposalRepository implements ProposalRepository {
   }
 }
 
-/**
- * Returns the Proposal repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the Proposal repository (Postgres, the only adapter — spec §7). */
 export function getProposalRepository(): ProposalRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresProposalRepository(getDb());
-  }
-  return new InMemoryProposalRepository(getDatabase().proposals);
+  return new PostgresProposalRepository(getDb());
 }

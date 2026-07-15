@@ -8,6 +8,11 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
+    globalSetup: ["./__tests__/setup/global-setup.ts"],
+    // A shared real Postgres database backs every test file now (no more
+    // in-memory adapter): parallel files would race on the same tables, so
+    // files run serially. Tests within a file are still concurrent as usual.
+    fileParallelism: false,
     exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/worktrees/**"],
     coverage: {
       provider: "v8",

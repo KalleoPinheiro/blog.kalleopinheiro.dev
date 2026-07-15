@@ -1,7 +1,5 @@
 import { eq } from "drizzle-orm";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type CmsDocumentRow,
   cmsDocuments,
@@ -31,67 +29,6 @@ export interface CmsDocumentRepository {
     data: Readonly<Record<string, unknown>>,
   ): Promise<StoredCmsDocument | undefined>;
   delete(collection: string, id: string): Promise<boolean>;
-}
-
-/** In-memory adapter backed by the shared Map "table". */
-export class InMemoryCmsDocumentRepository implements CmsDocumentRepository {
-  constructor(private readonly store: Map<string, StoredCmsDocument>) {}
-
-  async list(collection: string): Promise<StoredCmsDocument[]> {
-    return Array.from(this.store.values()).filter(
-      (doc) => doc.collection === collection,
-    );
-  }
-
-  async findById(
-    collection: string,
-    id: string,
-  ): Promise<StoredCmsDocument | undefined> {
-    const doc = this.store.get(id);
-    return doc?.collection === collection ? doc : undefined;
-  }
-
-  async create(
-    collection: string,
-    data: Readonly<Record<string, unknown>>,
-  ): Promise<StoredCmsDocument> {
-    const now = new Date().toISOString();
-    const doc: StoredCmsDocument = {
-      id: crypto.randomUUID(),
-      collection,
-      data,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(doc.id, doc);
-    return doc;
-  }
-
-  async update(
-    collection: string,
-    id: string,
-    data: Readonly<Record<string, unknown>>,
-  ): Promise<StoredCmsDocument | undefined> {
-    const existing = await this.findById(collection, id);
-    if (!existing) {
-      return undefined;
-    }
-    const updated: StoredCmsDocument = {
-      ...existing,
-      data,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
-
-  async delete(collection: string, id: string): Promise<boolean> {
-    const existing = await this.findById(collection, id);
-    if (!existing) {
-      return false;
-    }
-    return this.store.delete(id);
-  }
 }
 
 /** Maps a Postgres row to the stored shape (timestamps → ISO strings). */
@@ -167,10 +104,7 @@ export class PostgresCmsDocumentRepository implements CmsDocumentRepository {
   }
 }
 
-/** Repository for the active persistence mode (no silent fallback). */
+/** Returns the CMS document repository (Postgres, the only adapter — spec §7). */
 export function getCmsDocumentRepository(): CmsDocumentRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresCmsDocumentRepository(getDb());
-  }
-  return new InMemoryCmsDocumentRepository(getDatabase().cmsDocuments);
+  return new PostgresCmsDocumentRepository(getDb());
 }

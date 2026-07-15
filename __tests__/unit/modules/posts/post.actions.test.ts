@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { truncateAllTables } from "../../../setup/test-db";
 
 vi.mock("@/modules/auth/services/session", () => ({
   requireAdminSession: vi.fn(),
@@ -14,7 +16,7 @@ import {
 } from "@/modules/posts/actions/post.actions";
 import {
   getPostRepository,
-  InMemoryPostRepository,
+  PostgresPostRepository,
 } from "@/modules/posts/data/post.repository";
 import type { CreatePostInput } from "@/modules/posts/domain/post.types";
 
@@ -39,8 +41,9 @@ const createInput: CreatePostInput = {
   tags: ["React"],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   sessionMock.mockReset();
+  await truncateAllTables();
 });
 
 describe("Dado o listPostsAction", () => {
@@ -136,7 +139,7 @@ describe("Dado o createPostAction", () => {
     // Arrange
     sessionMock.mockResolvedValue(admin);
     const spy = vi
-      .spyOn(InMemoryPostRepository.prototype, "create")
+      .spyOn(PostgresPostRepository.prototype, "create")
       .mockRejectedValue(new Error("db down"));
 
     // Act
@@ -209,7 +212,7 @@ describe("Dado o updatePostAction", () => {
       slug: "action-update-throws",
     });
     const spy = vi
-      .spyOn(InMemoryPostRepository.prototype, "update")
+      .spyOn(PostgresPostRepository.prototype, "update")
       .mockRejectedValue(new Error("db down"));
 
     // Act
@@ -276,7 +279,7 @@ describe("Dado o deletePostAction", () => {
       slug: "action-delete-throws",
     });
     const spy = vi
-      .spyOn(InMemoryPostRepository.prototype, "remove")
+      .spyOn(PostgresPostRepository.prototype, "remove")
       .mockRejectedValue(new Error("db down"));
 
     // Act

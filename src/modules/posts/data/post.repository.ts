@@ -1,7 +1,5 @@
 import { and, arrayContains, eq, ilike, ne, or } from "drizzle-orm";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import { type PostRow, posts } from "@/modules/shared/database/schema/posts";
 import type {
   CreatePostInput,
@@ -37,112 +35,6 @@ export interface PostRepository {
    * server-managed, never author-editable.
    */
   markLinkedInCrossPosted(id: string): Promise<Post | undefined>;
-}
-
-function matchesCategory(
-  post: Post,
-  category: ListPostsQuery["category"],
-): boolean {
-  return category === undefined || post.category === category;
-}
-
-function matchesTag(post: Post, tag: ListPostsQuery["tag"]): boolean {
-  return tag === undefined || post.tags.includes(tag);
-}
-
-function matchesSearch(post: Post, q: ListPostsQuery["q"]): boolean {
-  if (q === undefined) {
-    return true;
-  }
-  const needle = q.toLowerCase();
-  return (
-    post.title.toLowerCase().includes(needle) ||
-    post.excerpt.toLowerCase().includes(needle)
-  );
-}
-
-function paginate(list: Post[], query: ListPostsQuery): Post[] {
-  const start = query.offset ?? 0;
-  const end = query.limit === undefined ? undefined : start + query.limit;
-  return list.slice(start, end);
-}
-
-/** In-memory adapter backed by a Map (one of the database "tables"). */
-export class InMemoryPostRepository implements PostRepository {
-  constructor(private readonly store: Map<string, Post>) {}
-
-  async findAll(): Promise<Post[]> {
-    return Array.from(this.store.values());
-  }
-
-  async findById(id: string): Promise<Post | undefined> {
-    return this.store.get(id);
-  }
-
-  async findBySlug(slug: string): Promise<Post | undefined> {
-    return Array.from(this.store.values()).find((post) => post.slug === slug);
-  }
-
-  async findMany(query: ListPostsQuery): Promise<Post[]> {
-    const filtered = Array.from(this.store.values()).filter(
-      (post) =>
-        matchesCategory(post, query.category) &&
-        matchesTag(post, query.tag) &&
-        matchesSearch(post, query.q),
-    );
-    return paginate(filtered, query);
-  }
-
-  async findRelated(slug: string, limit: number): Promise<Post[]> {
-    return Array.from(this.store.values())
-      .filter((post) => post.slug !== slug && !post.featured)
-      .slice(0, limit);
-  }
-
-  async create(input: CreatePostInput): Promise<Post> {
-    const now = new Date().toISOString();
-    const post: Post = {
-      ...input,
-      id: crypto.randomUUID(),
-      linkedinCrossPostedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.store.set(post.id, post);
-    return post;
-  }
-
-  async update(id: string, patch: UpdatePostInput): Promise<Post | undefined> {
-    const existing = this.store.get(id);
-    if (!existing) {
-      return undefined;
-    }
-    const updated: Post = {
-      ...existing,
-      ...patch,
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
-
-  async remove(id: string): Promise<boolean> {
-    return this.store.delete(id);
-  }
-
-  async markLinkedInCrossPosted(id: string): Promise<Post | undefined> {
-    const existing = this.store.get(id);
-    if (!existing) {
-      return undefined;
-    }
-    const updated: Post = {
-      ...existing,
-      linkedinCrossPostedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    this.store.set(id, updated);
-    return updated;
-  }
 }
 
 /** Maps a persisted Postgres row to the `Post` domain entity (timestamps → ISO). */
@@ -255,13 +147,7 @@ export class PostgresPostRepository implements PostRepository {
   }
 }
 
-/**
- * Returns the Posts repository for the active persistence mode (no silent
- * fallback): Postgres when configured, in-memory only in explicit test mode.
- */
+/** Returns the Posts repository (Postgres, the only adapter — spec §7). */
 export function getPostRepository(): PostRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresPostRepository(getDb());
-  }
-  return new InMemoryPostRepository(getDatabase().posts);
+  return new PostgresPostRepository(getDb());
 }

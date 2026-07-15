@@ -1,19 +1,16 @@
 // @vitest-environment node
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handleCmsRequest } from "@/modules/cms/api/cms.controller";
-import { InMemoryCmsDocumentRepository } from "@/modules/cms/data/document.repository";
-import { InMemoryCmsGlobalRepository } from "@/modules/cms/data/global.repository";
-import type {
-  StoredCmsDocument,
-  StoredCmsGlobal,
-  StoredCmsVersion,
-} from "@/modules/cms/data/stored.types";
-import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
+import { getCmsDocumentRepository } from "@/modules/cms/data/document.repository";
 import type { CmsConfig } from "@/modules/cms/domain/collection.types";
 import type { CmsUser } from "@/modules/cms/domain/document.types";
 import { createCmsAuthServiceFromRepository } from "@/modules/cms/services/auth.service";
 import { createCms } from "@/modules/cms/services/cms";
-import { InMemoryFileStorage } from "@/modules/cms/services/storage";
+import { DiskFileStorage } from "@/modules/cms/services/storage";
+import { truncateAllTables } from "../../../setup/test-db";
 
 process.env.AUTH_SECRET = "cms-controller-test-secret";
 
@@ -63,21 +60,17 @@ type Deps = Parameters<typeof handleCmsRequest>[0];
 
 let deps: Deps;
 
-beforeEach(() => {
-  const documents = new InMemoryCmsDocumentRepository(
-    new Map<string, StoredCmsDocument>(),
-  );
+beforeEach(async () => {
+  await truncateAllTables();
   const cms = createCms(config, {
-    documents,
-    versions: new InMemoryCmsVersionRepository(
-      new Map<string, StoredCmsVersion>(),
+    storage: new DiskFileStorage(
+      mkdtempSync(path.join(tmpdir(), "cms-controller-")),
     ),
-    globals: new InMemoryCmsGlobalRepository(
-      new Map<string, StoredCmsGlobal>(),
-    ),
-    storage: new InMemoryFileStorage(),
   });
-  deps = { cms, auth: createCmsAuthServiceFromRepository(cms, documents) };
+  deps = {
+    cms,
+    auth: createCmsAuthServiceFromRepository(cms, getCmsDocumentRepository()),
+  };
 });
 
 function request(

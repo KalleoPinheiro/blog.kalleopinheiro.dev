@@ -10,6 +10,10 @@
  */
 
 import { hashPassword } from "@/modules/auth/services/password";
+import {
+  type CmsTransactionRunner,
+  withCmsTransaction,
+} from "../data/cms.transaction";
 import type { CmsDocumentRepository } from "../data/document.repository";
 import { getCmsDocumentRepository } from "../data/document.repository";
 import type { CmsGlobalRepository } from "../data/global.repository";
@@ -121,6 +125,7 @@ export interface CmsDeps {
   readonly versions: CmsVersionRepository;
   readonly globals: CmsGlobalRepository;
   readonly storage: FileStorage;
+  readonly transaction: CmsTransactionRunner;
 }
 
 export interface Cms {
@@ -152,6 +157,7 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
   const versions = deps?.versions ?? getCmsVersionRepository();
   const globals = deps?.globals ?? getCmsGlobalRepository();
   const storage = deps?.storage ?? getFileStorage();
+  const transaction = deps?.transaction ?? withCmsTransaction;
   const localization = config.localization;
 
   function collection(slug: string): CollectionConfig | undefined {
@@ -509,14 +515,21 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
         filename,
         mimeType: file.mimeType,
         filesize: file.size,
-        url: `/${options.staticDir}/${filename}`,
+        url: storage.publicUrl(options.staticDir, filename),
       },
       issues: [],
     };
   }
 
-  /** Persists a version snapshot and prunes beyond `maxPerDoc`. */
+  /**
+   * Persists a version snapshot and prunes beyond `maxPerDoc`, against
+   * `versionsRepo` — the caller passes either the outer `versions` (the
+   * draft-only update, a single write) or a transaction's `tx.versions` (spec
+   * "Transações nas escritas multi-passo": the snapshot must commit or roll
+   * back atomically with its document write).
+   */
   async function snapshot(
+    versionsRepo: CmsVersionRepository,
     col: CollectionConfig,
     parentId: string,
     data: Readonly<Record<string, unknown>>,
@@ -526,8 +539,8 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
     if (!options) {
       return;
     }
-    await versions.create({ collection: col.slug, parentId, data, status });
-    await versions.prune(col.slug, parentId, options.maxPerDoc);
+    await versionsRepo.create({ collection: col.slug, parentId, data, status });
+    await versionsRepo.prune(col.slug, parentId, options.maxPerDoc);
   }
 
   /** `_status` is server-managed: kept only when drafts are enabled and valid. */
@@ -681,10 +694,14 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       args.data._status,
     );
 
-    const stored = await documents.create(col.slug, payload);
-    const status: DocumentStatus =
-      payload._status === "draft" ? "draft" : "published";
-    await snapshot(col, stored.id, stored.data, status);
+    // Document insert + version snapshot commit or roll back together.
+    const stored = await transaction(async (tx) => {
+      const created = await tx.documents.create(col.slug, payload);
+      const status: DocumentStatus =
+        payload._status === "draft" ? "draft" : "published";
+      await snapshot(tx.versions, col, created.id, created.data, status);
+      return created;
+    });
 
     const view = flatView(col, fields, stored, locale);
     await runAfterChange(col, view, "create", user);
@@ -768,8 +785,9 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
 
     const drafts = resolveVersionOptions(col.versions)?.drafts ?? false;
     if (drafts && args.draft) {
-      // Draft save: snapshot only — the published document stays untouched.
-      await snapshot(col, stored.id, candidate, "draft");
+      // Draft save: snapshot only (single write, no transaction needed) — the
+      // published document stays untouched.
+      await snapshot(versions, col, stored.id, candidate, "draft");
       const draftStored: StoredCmsDocument = {
         ...stored,
         data: candidate,
@@ -786,13 +804,20 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
       return { ok: true, data: doc };
     }
 
-    const updated = await documents.update(col.slug, args.id, candidate);
+    // Document update + version snapshot commit or roll back together.
+    const updated = await transaction(async (tx) => {
+      const updatedDoc = await tx.documents.update(col.slug, args.id, candidate);
+      if (!updatedDoc) {
+        return undefined;
+      }
+      const status: DocumentStatus =
+        candidate._status === "draft" ? "draft" : "published";
+      await snapshot(tx.versions, col, updatedDoc.id, updatedDoc.data, status);
+      return updatedDoc;
+    });
     if (!updated) {
       return notFound;
     }
-    const status: DocumentStatus =
-      candidate._status === "draft" ? "draft" : "published";
-    await snapshot(col, updated.id, updated.data, status);
     const view = flatView(col, fields, updated, locale);
     await runAfterChange(col, view, "update", user, originalView);
     const doc = await shapeDoc(col, fields, view, {
@@ -845,8 +870,11 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
         // mapped to a no-op: the document delete proceeds
       }
     }
-    await documents.delete(col.slug, args.id);
-    await versions.deleteByParent(col.slug, args.id);
+    // Document delete + version cleanup commit or roll back together.
+    await transaction(async (tx) => {
+      await tx.documents.delete(col.slug, args.id);
+      await tx.versions.deleteByParent(col.slug, args.id);
+    });
     for (const hook of col.hooks?.afterDelete ?? []) {
       await hook({
         collection: col.slug,
@@ -937,15 +965,22 @@ export function createCms(config: CmsConfig, deps?: Partial<CmsDeps>): Cms {
         }
       }
     }
-    const updated = await documents.update(
-      col.slug,
-      version.parentId,
-      version.data,
-    );
+    // Document update + version snapshot commit or roll back together.
+    const updated = await transaction(async (tx) => {
+      const updatedDoc = await tx.documents.update(
+        col.slug,
+        version.parentId,
+        version.data,
+      );
+      if (!updatedDoc) {
+        return undefined;
+      }
+      await snapshot(tx.versions, col, updatedDoc.id, updatedDoc.data, version.status);
+      return updatedDoc;
+    });
     if (!updated) {
       return notFound;
     }
-    await snapshot(col, updated.id, updated.data, version.status);
     const fields = fieldsForAccess;
     const locale = readLocale(undefined);
     const view = flatView(col, fields, updated, locale);

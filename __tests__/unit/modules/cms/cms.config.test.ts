@@ -1,11 +1,16 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { cmsConfig } from "@/modules/cms/cms.config";
 import type { CmsUser } from "@/modules/cms/domain/document.types";
 import { getCmsInstance } from "@/modules/cms/instance";
 import { createCms } from "@/modules/cms/services/cms";
+import { truncateAllTables } from "../../../setup/test-db";
 
 process.env.AUTH_SECRET = "cms-config-test-secret";
+
+beforeEach(async () => {
+  await truncateAllTables();
+});
 
 const blogAdmin: CmsUser = {
   id: "admin-1",
@@ -26,8 +31,7 @@ const editor: CmsUser = {
 };
 
 function makeCms() {
-  // Adapters resolvidos pelas fábricas (in-memory em modo de teste), mas com
-  // estado isolado por instância — o singleton fica para o teste dedicado.
+  // Fábricas reais (Postgres) — o banco é truncado a cada teste.
   return createCms(cmsConfig);
 }
 

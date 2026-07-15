@@ -1,28 +1,41 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { InMemoryIdempotencyStore } from "@/modules/shared/idempotency/idempotency.store";
-import type { IdempotencyRecord } from "@/modules/shared/idempotency/idempotency.types";
+import { getDb } from "@/modules/shared/database/client";
+import { idempotencyKeys } from "@/modules/shared/database/schema/idempotency-keys";
+import {
+  getIdempotencyStore,
+  PostgresIdempotencyStore,
+} from "@/modules/shared/idempotency/idempotency.store";
+import { truncateAllTables } from "../../../../setup/test-db";
 
 const KEY = "22222222-2222-2222-2222-222222222222";
 const FINGERPRINT = "fp";
 
-describe("Dado o InMemoryIdempotencyStore", () => {
-  let records: Map<string, IdempotencyRecord>;
-  let store: InMemoryIdempotencyStore;
+describe("Dado o PostgresIdempotencyStore", () => {
+  let store: PostgresIdempotencyStore;
 
-  beforeEach(() => {
-    records = new Map();
-    store = new InMemoryIdempotencyStore(records);
+  beforeEach(async () => {
+    await truncateAllTables();
+    store = new PostgresIdempotencyStore(getDb());
+  });
+
+  it("Deve retornar o adapter Postgres via getIdempotencyStore", () => {
+    // Act + Assert
+    expect(getIdempotencyStore()).toBeInstanceOf(PostgresIdempotencyStore);
   });
 
   it("Deve reservar a chave e retornar undefined quando ela está ausente", async () => {
     // Act
     const existing = await store.reserve(KEY, FINGERPRINT);
 
-    // Assert: stored with a creation timestamp so `prune` can expire it.
+    // Assert: the row is persisted, pending (no response yet).
     expect(existing).toBeUndefined();
-    const stored = records.get(KEY);
-    expect(stored).toMatchObject({ key: KEY, fingerprint: FINGERPRINT });
-    expect(stored?.createdAt).toBeInstanceOf(Date);
+    const stored = await store.find(KEY);
+    expect(stored).toEqual({
+      key: KEY,
+      fingerprint: FINGERPRINT,
+      response: undefined,
+    });
   });
 
   it("Deve retornar o registro existente em uma segunda reserva (claim perdido)", async () => {
@@ -43,8 +56,8 @@ describe("Dado o InMemoryIdempotencyStore", () => {
     // Act
     await store.finalize(KEY, { status: 201, body: { id: "1" } });
 
-    // Assert (createdAt is preserved through finalize, so match a subset)
-    expect(await store.find(KEY)).toMatchObject({
+    // Assert
+    expect(await store.find(KEY)).toEqual({
       key: KEY,
       fingerprint: FINGERPRINT,
       response: { status: 201, body: { id: "1" } },
@@ -77,18 +90,22 @@ describe("Dado o InMemoryIdempotencyStore", () => {
   });
 
   it("Deve podar chaves anteriores ao corte e preservar as mais recentes", async () => {
-    // Arrange — duas chaves: uma antiga, uma recente.
+    // Arrange — duas chaves: uma antiga, uma recente (createdAt explícito).
     const cutoff = new Date("2026-06-10T00:00:00.000Z");
-    records.set("old", {
-      key: "old",
-      fingerprint: FINGERPRINT,
-      createdAt: new Date("2026-06-01T00:00:00.000Z"),
-    });
-    records.set("recent", {
-      key: "recent",
-      fingerprint: FINGERPRINT,
-      createdAt: new Date("2026-06-20T00:00:00.000Z"),
-    });
+    await getDb()
+      .insert(idempotencyKeys)
+      .values([
+        {
+          key: "old",
+          fingerprint: FINGERPRINT,
+          createdAt: new Date("2026-06-01T00:00:00.000Z"),
+        },
+        {
+          key: "recent",
+          fingerprint: FINGERPRINT,
+          createdAt: new Date("2026-06-20T00:00:00.000Z"),
+        },
+      ]);
 
     // Act
     await store.prune(cutoff);
@@ -99,7 +116,7 @@ describe("Dado o InMemoryIdempotencyStore", () => {
   });
 
   it("Deve podar um registro criado por reserve (createdAt carimbado, não no-op)", async () => {
-    // Arrange — reserve carimba createdAt ~agora.
+    // Arrange — reserve carimba created_at ~agora (default now()).
     await store.reserve(KEY, FINGERPRINT);
 
     // Act — corte no futuro: o registro recém-reservado é anterior a ele.
@@ -111,11 +128,13 @@ describe("Dado o InMemoryIdempotencyStore", () => {
 
   it("Deve podar uma reserva pendente antiga (claim órfão de processo morto)", async () => {
     // Arrange — reserva pendente (sem response) e antiga.
-    records.set(KEY, {
-      key: KEY,
-      fingerprint: FINGERPRINT,
-      createdAt: new Date("2026-06-01T00:00:00.000Z"),
-    });
+    await getDb()
+      .insert(idempotencyKeys)
+      .values({
+        key: KEY,
+        fingerprint: FINGERPRINT,
+        createdAt: new Date("2026-06-01T00:00:00.000Z"),
+      });
 
     // Act
     await store.prune(new Date("2026-06-10T00:00:00.000Z"));

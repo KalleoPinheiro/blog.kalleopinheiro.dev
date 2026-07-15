@@ -1,7 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { type DatabaseExecutor, getDb } from "@/modules/shared/database/client";
-import { resolveDbMode } from "@/modules/shared/database/db-mode";
-import { getDatabase } from "@/modules/shared/database/in-memory-database";
 import {
   type CmsVersionRow,
   cmsVersions,
@@ -27,59 +25,6 @@ export interface CmsVersionRepository {
   /** Deletes the oldest versions beyond `max` for the parent. */
   prune(collection: string, parentId: string, max: number): Promise<void>;
   deleteByParent(collection: string, parentId: string): Promise<void>;
-}
-
-function newestFirst(a: StoredCmsVersion, b: StoredCmsVersion): number {
-  return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
-}
-
-/** In-memory adapter backed by the shared Map "table". */
-export class InMemoryCmsVersionRepository implements CmsVersionRepository {
-  constructor(private readonly store: Map<string, StoredCmsVersion>) {}
-
-  async create(input: CreateVersionInput): Promise<StoredCmsVersion> {
-    const version: StoredCmsVersion = {
-      id: crypto.randomUUID(),
-      ...input,
-      createdAt: new Date().toISOString(),
-    };
-    this.store.set(version.id, version);
-    return version;
-  }
-
-  async listByParent(
-    collection: string,
-    parentId: string,
-  ): Promise<StoredCmsVersion[]> {
-    return Array.from(this.store.values())
-      .filter(
-        (version) =>
-          version.collection === collection && version.parentId === parentId,
-      )
-      .sort(newestFirst);
-  }
-
-  async findById(id: string): Promise<StoredCmsVersion | undefined> {
-    return this.store.get(id);
-  }
-
-  async prune(
-    collection: string,
-    parentId: string,
-    max: number,
-  ): Promise<void> {
-    const versions = await this.listByParent(collection, parentId);
-    for (const version of versions.slice(max)) {
-      this.store.delete(version.id);
-    }
-  }
-
-  async deleteByParent(collection: string, parentId: string): Promise<void> {
-    const versions = await this.listByParent(collection, parentId);
-    for (const version of versions) {
-      this.store.delete(version.id);
-    }
-  }
 }
 
 function toStoredVersion(row: CmsVersionRow): StoredCmsVersion {
@@ -168,10 +113,7 @@ export class PostgresCmsVersionRepository implements CmsVersionRepository {
   }
 }
 
-/** Repository for the active persistence mode (no silent fallback). */
+/** Returns the CMS version repository (Postgres, the only adapter — spec §7). */
 export function getCmsVersionRepository(): CmsVersionRepository {
-  if (resolveDbMode() === "postgres") {
-    return new PostgresCmsVersionRepository(getDb());
-  }
-  return new InMemoryCmsVersionRepository(getDatabase().cmsVersions);
+  return new PostgresCmsVersionRepository(getDb());
 }

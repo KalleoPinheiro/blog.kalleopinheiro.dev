@@ -60,8 +60,8 @@ function pickMany<T>(rand: () => number, options: readonly T[]): T[] {
  * Builds one Post using the given random source — `Math.random` for a
  * standalone {@link createMockPost} call, or a seeded {@link mulberry32}
  * generator for a reproducible {@link seedPosts} batch. No dependency on
- * faker (spec S4): faker shipped in the production bundle via
- * `post.repository.ts → in-memory-database.ts → seed.ts → post.mock.ts`.
+ * faker (spec S4): faker used to ship in the production bundle via the
+ * repository → seed → mock import chain the in-memory adapter pulled in.
  */
 function buildPost(rand: () => number, overrides: Partial<Post>): Post {
   const daysAgo = Math.floor(rand() * 365);

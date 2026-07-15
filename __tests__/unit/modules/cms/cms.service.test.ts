@@ -1,18 +1,29 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { InMemoryCmsDocumentRepository } from "@/modules/cms/data/document.repository";
-import { InMemoryCmsGlobalRepository } from "@/modules/cms/data/global.repository";
-import type {
-  StoredCmsDocument,
-  StoredCmsGlobal,
-  StoredCmsVersion,
-} from "@/modules/cms/data/stored.types";
-import { InMemoryCmsVersionRepository } from "@/modules/cms/data/version.repository";
+import { mkdtempSync } from "node:fs";
+import { access } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  type CmsDocumentRepository,
+  getCmsDocumentRepository,
+} from "@/modules/cms/data/document.repository";
 import type { CmsConfig } from "@/modules/cms/domain/collection.types";
 import type { CmsUser } from "@/modules/cms/domain/document.types";
 import { createCmsAuthServiceFromRepository } from "@/modules/cms/services/auth.service";
 import { type Cms, createCms } from "@/modules/cms/services/cms";
-import { InMemoryFileStorage } from "@/modules/cms/services/storage";
+import { DiskFileStorage } from "@/modules/cms/services/storage";
+import { truncateAllTables } from "../../../setup/test-db";
+
+/** Checks whether the disk storage wrote (or removed) the given file. */
+async function fileExists(root: string, key: string): Promise<boolean> {
+  try {
+    await access(path.join(root, key));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 process.env.AUTH_SECRET = "cms-test-secret";
 
@@ -142,35 +153,27 @@ function testConfig(): CmsConfig {
 
 interface Harness {
   cms: Cms;
-  storage: InMemoryFileStorage;
-  documents: InMemoryCmsDocumentRepository;
+  storageRoot: string;
+  documents: CmsDocumentRepository;
   auth: ReturnType<typeof createCmsAuthServiceFromRepository>;
 }
 
+// Postgres real (globalSetup migra; truncate por teste) + storage em disco
+// temporário — nenhum adapter in-memory existe mais no projeto.
 function makeHarness(): Harness {
-  const documents = new InMemoryCmsDocumentRepository(
-    new Map<string, StoredCmsDocument>(),
-  );
-  const versions = new InMemoryCmsVersionRepository(
-    new Map<string, StoredCmsVersion>(),
-  );
-  const globals = new InMemoryCmsGlobalRepository(
-    new Map<string, StoredCmsGlobal>(),
-  );
-  const storage = new InMemoryFileStorage();
+  const storageRoot = mkdtempSync(path.join(tmpdir(), "cms-service-"));
+  const documents = getCmsDocumentRepository();
   const cms = createCms(testConfig(), {
-    documents,
-    versions,
-    globals,
-    storage,
+    storage: new DiskFileStorage(storageRoot),
   });
   const auth = createCmsAuthServiceFromRepository(cms, documents);
-  return { cms, storage, documents, auth };
+  return { cms, storageRoot, documents, auth };
 }
 
 let harness: Harness;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await truncateAllTables();
   harness = makeHarness();
   hookCalls.length = 0;
 });
@@ -658,7 +661,9 @@ describe("Dados uploads", () => {
     expect(first.data.url).toBe("/media/Foto-Linda.png");
     expect(first.data.mimeType).toBe("image/png");
     expect(first.data.filesize).toBe(50);
-    expect(harness.storage.files.has("media/Foto-Linda.png")).toBe(true);
+    expect(await fileExists(harness.storageRoot, "media/Foto-Linda.png")).toBe(
+      true,
+    );
 
     const second = await harness.cms.create({
       collection: "media",
@@ -674,7 +679,9 @@ describe("Dados uploads", () => {
       user: admin,
     });
     expect(removed.ok).toBe(true);
-    expect(harness.storage.files.has("media/Foto-Linda.png")).toBe(false);
+    expect(await fileExists(harness.storageRoot, "media/Foto-Linda.png")).toBe(
+      false,
+    );
   });
 });
 
@@ -736,34 +743,38 @@ describe("Dado o auth de collections", () => {
   });
 
   it("Deve travar a conta após exceder as tentativas e destravar após o lockTime", async () => {
-    vi.useFakeTimers();
-    try {
-      await createUser();
-      const attempt = () =>
-        harness.auth.login({
-          collection: "users",
-          email: "kalleo@blog.dev",
-          password: "errada!!",
-        });
-      expect((await attempt()).ok).toBe(false);
-      await attempt();
-      const locked = await harness.auth.login({
+    const id = await createUser();
+    const attempt = () =>
+      harness.auth.login({
         collection: "users",
         email: "kalleo@blog.dev",
-        password: "senha-forte",
+        password: "errada!!",
       });
-      expect(locked).toEqual({ ok: false, reason: "locked" });
+    expect((await attempt()).ok).toBe(false);
+    await attempt();
+    const locked = await harness.auth.login({
+      collection: "users",
+      email: "kalleo@blog.dev",
+      password: "senha-forte",
+    });
+    expect(locked).toEqual({ ok: false, reason: "locked" });
 
-      vi.advanceTimersByTime(61_000);
-      const unlocked = await harness.auth.login({
-        collection: "users",
-        email: "kalleo@blog.dev",
-        password: "senha-forte",
+    // Sem fake timers contra Postgres real: expira o lock gravando um
+    // lockUntil no passado direto no documento (estado server-managed).
+    const stored = await harness.documents.findById("users", id);
+    expect(stored).toBeDefined();
+    if (stored) {
+      await harness.documents.update("users", id, {
+        ...stored.data,
+        lockUntil: new Date(Date.now() - 1000).toISOString(),
       });
-      expect(unlocked.ok).toBe(true);
-    } finally {
-      vi.useRealTimers();
     }
+    const unlocked = await harness.auth.login({
+      collection: "users",
+      email: "kalleo@blog.dev",
+      password: "senha-forte",
+    });
+    expect(unlocked.ok).toBe(true);
   });
 
   it("Deve autenticar por API key regenerável", async () => {

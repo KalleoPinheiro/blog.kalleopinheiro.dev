@@ -2,13 +2,21 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   DiskFileStorage,
   dedupeFilename,
   getFileStorage,
-  InMemoryFileStorage,
   sanitizeFilename,
+  SupabaseFileStorage,
 } from "@/modules/cms/services/storage";
 
 let root: string;
@@ -47,20 +55,105 @@ describe("Dado o storage de uploads em disco", () => {
       storage.save("..", "fora.txt", new Uint8Array([1])),
     ).rejects.toThrow("fora do diretório público");
   });
+
+  it("Deve montar a URL pública relativa a public/", () => {
+    expect(new DiskFileStorage(root).publicUrl("media", "a.png")).toBe(
+      "/media/a.png",
+    );
+  });
 });
 
-describe("Dado o storage in-memory e a fábrica por modo", () => {
-  it("Deve guardar e remover buffers por chave dir/arquivo", async () => {
-    const storage = new InMemoryFileStorage();
-    await storage.save("media", "a.png", new Uint8Array([9]));
-    expect(storage.files.has("media/a.png")).toBe(true);
-    await storage.remove("media", "a.png");
-    expect(storage.files.size).toBe(0);
+describe("Dado o storage Supabase (produção)", () => {
+  const options = {
+    baseUrl: "https://proj.supabase.co",
+    serviceRoleKey: "service-key",
+    bucket: "cms",
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("Deve retornar o singleton in-memory em modo de teste", () => {
+  it("Deve fazer upload via POST autenticado com upsert", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(null, { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const storage = new SupabaseFileStorage(options);
+    await storage.save("media", "a.png", new Uint8Array([7]));
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://proj.supabase.co/storage/v1/object/cms/media/a.png");
+    expect(init.method).toBe("POST");
+    const headers = init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer service-key");
+    expect(headers["x-upsert"]).toBe("true");
+  });
+
+  it("Deve lançar erro com status e corpo quando o upload falha", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("bucket não existe", { status: 400 })),
+    );
+    const storage = new SupabaseFileStorage(options);
+    await expect(
+      storage.save("media", "a.png", new Uint8Array([7])),
+    ).rejects.toThrow("Falha ao gravar no Supabase Storage (400)");
+  });
+
+  it("Deve remover via DELETE tolerando 404 e propagando outros erros", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const storage = new SupabaseFileStorage(options);
+    await expect(storage.remove("media", "a.png")).resolves.toBeUndefined();
+    await expect(storage.remove("media", "a.png")).resolves.toBeUndefined();
+    await expect(storage.remove("media", "a.png")).rejects.toThrow(
+      "Falha ao remover do Supabase Storage (500)",
+    );
+  });
+
+  it("Deve montar a URL pública do bucket", () => {
+    expect(new SupabaseFileStorage(options).publicUrl("media", "a.png")).toBe(
+      "https://proj.supabase.co/storage/v1/object/public/cms/media/a.png",
+    );
+  });
+});
+
+describe("Dada a seleção de storage por ambiente", () => {
+  const STORAGE_KEY = Symbol.for("blog.cmsFileStorage");
+
+  function resetSingleton(): void {
+    delete (globalThis as { [STORAGE_KEY]?: unknown })[STORAGE_KEY];
+  }
+
+  afterEach(() => {
+    resetSingleton();
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.CMS_STORAGE_BUCKET;
+  });
+
+  it("Deve usar disco por padrão e Supabase quando as três envs existem", () => {
+    resetSingleton();
+    expect(getFileStorage()).toBeInstanceOf(DiskFileStorage);
+
+    resetSingleton();
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "key";
+    process.env.CMS_STORAGE_BUCKET = "cms";
+    expect(getFileStorage()).toBeInstanceOf(SupabaseFileStorage);
+  });
+
+  it("Deve manter o singleton entre chamadas", () => {
+    resetSingleton();
     const first = getFileStorage();
-    expect(first).toBeInstanceOf(InMemoryFileStorage);
     expect(getFileStorage()).toBe(first);
   });
 });
