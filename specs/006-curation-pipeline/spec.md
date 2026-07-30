@@ -631,6 +631,6 @@ Phase 0 is complete when:
 
 - [x] `specs/006-curation-pipeline/plan.md` committed to `main`
 - [x] `specs/006-curation-pipeline/spec.md` committed to `main`
-- [ ] PR reviewed and merged
+- [x] PR reviewed and merged (#57)
 
 No tests, no implementation code, no migrations land in this phase.
