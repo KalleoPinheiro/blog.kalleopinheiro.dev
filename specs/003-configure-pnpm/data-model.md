@@ -156,12 +156,12 @@ blog/package.json (root)
 
 Before deployment:
 
-- [ ] pnpm-lock.yaml exists and is valid YAML
-- [ ] pnpm-lock.yaml contains entries for all package.json dependencies
-- [ ] `pnpm install` runs without errors
-- [ ] All npm scripts execute: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm format`
-- [ ] No package-lock.json or yarn.lock files remain in repo
-- [ ] node_modules directory is properly ignored in .gitignore
+- [x] pnpm-lock.yaml exists and is valid YAML
+- [x] pnpm-lock.yaml contains entries for all package.json dependencies
+- [x] `pnpm install` runs without errors
+- [x] All npm scripts execute: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm format`
+- [x] No package-lock.json or yarn.lock files remain in repo
+- [x] node_modules directory is properly ignored in .gitignore
 
 ---
 
