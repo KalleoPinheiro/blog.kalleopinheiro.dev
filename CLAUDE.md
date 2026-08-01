@@ -187,4 +187,5 @@ locally; CI enforces it as a dedicated step alongside `pnpm lint`.
 - **React Compiler:** v1.0.0 enabled (`babel-plugin-react-compiler`) — automatic memoization; no explicit optimizations needed.
 - **Testing:** Vitest + React Testing Library against real Postgres (90% coverage enforced), Playwright for E2E tests under `e2e/`. See `__tests__/TESTING.md` for guides. Commands: `pnpm test`, `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:e2e`, `pnpm test:ci` (all DB commands need `DATABASE_URL`).
 - **Tailwind CSS:** v4 with @tailwindcss/postcss (PostCSS v4). See `tailwind.config.ts` for customization.
+- **Design system:** `@still-void/ui` — extracted from this prototype, consumed from npm. New styling for the public blog goes upstream to that library, not into `src/components/` (thin wrappers) or `globals.css` (alias layer only). See AGENTS.md and `specs/009-still-void-ui-migration/spec.md`.
 - **CI/CD:** Configured with GitHub Actions (pnpm caching, linting, tests). See `.github/workflows/ci.yml`.
