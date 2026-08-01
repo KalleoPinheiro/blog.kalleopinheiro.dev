@@ -1,3 +1,4 @@
+import { PostGrid } from "@still-void/ui/react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -66,11 +67,11 @@ export default async function TagPage({ params }: PageProps) {
         </span>
       </h1>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <PostGrid>
         {result.posts.map((post) => (
           <PostCard key={post.slug} post={post} />
         ))}
-      </div>
+      </PostGrid>
     </main>
   );
 }

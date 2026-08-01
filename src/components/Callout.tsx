@@ -1,11 +1,14 @@
+import {
+  type CalloutKind,
+  Callout as StillVoidCallout,
+} from "@still-void/ui/react";
 import type { ReactNode } from "react";
 
-type CalloutKind = "note" | "warn" | "aha";
-
-const KIND_MAP: Record<CalloutKind, { dot: string; label: string }> = {
-  note: { dot: "var(--accent-cyan)", label: "nota" },
-  warn: { dot: "var(--accent-amber)", label: "cuidado" },
-  aha: { dot: "var(--accent-violet)", label: "insight" },
+/** A lib rotula em inglês ("Note"/"Warn"/"Aha!"); o blog é pt-BR. */
+const LABELS: Record<CalloutKind, string> = {
+  note: "nota",
+  warn: "cuidado",
+  aha: "insight",
 };
 
 interface CalloutProps {
@@ -14,25 +17,9 @@ interface CalloutProps {
 }
 
 export function Callout({ kind = "note", children }: CalloutProps) {
-  const m = KIND_MAP[kind];
   return (
-    <div
-      className="my-7 p-5 rounded-lg gradient-border"
-      style={{ background: "var(--surface)" }}
-    >
-      <div
-        className="font-mono text-[11px] uppercase tracking-wider mb-2 flex items-center gap-2"
-        style={{ color: "var(--text-3)" }}
-      >
-        <span className="dot" style={{ background: m.dot }} />
-        {m.label}
-      </div>
-      <div
-        className="text-[15px] leading-relaxed"
-        style={{ color: "var(--text)" }}
-      >
-        {children}
-      </div>
-    </div>
+    <StillVoidCallout kind={kind} label={LABELS[kind]}>
+      {children}
+    </StillVoidCallout>
   );
 }

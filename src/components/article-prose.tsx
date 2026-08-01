@@ -1,3 +1,4 @@
+import { Lead as StillVoidLead } from "@still-void/ui/react";
 import type { ReactNode } from "react";
 
 interface IdProps {
@@ -9,13 +10,14 @@ interface ChildrenProps {
   children: ReactNode;
 }
 
+/**
+ * Cabeçalho de seção com âncora permanente. Fica local porque o design system
+ * não tem o conceito de anchor-link — o resto da tipografia de artigo vem do
+ * `<Prose>` da lib, aplicado na página.
+ */
 export function H2({ id, children }: IdProps) {
   return (
-    <h2
-      id={id}
-      className="font-display font-semibold text-[26px] tracking-tight mt-14 mb-4 scroll-mt-24 group flex items-baseline gap-2"
-      style={{ color: "var(--text)" }}
-    >
+    <h2 id={id} className="scroll-mt-24 group flex items-baseline gap-2">
       {children}
       <a
         href={`#${id}`}
@@ -28,32 +30,15 @@ export function H2({ id, children }: IdProps) {
   );
 }
 
+/** Parágrafo comum: o `<Prose>` da lib já estiliza `p` descendente. */
 export function P({ children }: ChildrenProps) {
-  return (
-    <p
-      className="text-[16.5px] leading-[1.75] my-5"
-      style={{ color: "var(--text)" }}
-    >
-      {children}
-    </p>
-  );
+  return <p>{children}</p>;
 }
 
 export function Lead({ children }: ChildrenProps) {
-  return (
-    <p
-      className="text-[19px] leading-[1.6] mt-8 mb-10"
-      style={{ color: "var(--text-2)" }}
-    >
-      {children}
-    </p>
-  );
+  return <StillVoidLead>{children}</StillVoidLead>;
 }
 
 export function InlineCode({ children }: ChildrenProps) {
-  return (
-    <span className="font-mono text-[14px]" style={{ color: "var(--text)" }}>
-      {children}
-    </span>
-  );
+  return <code>{children}</code>;
 }

@@ -1,3 +1,4 @@
+import { postCard, postCardClasses } from "@still-void/ui";
 import Link from "next/link";
 import type { Post } from "@/lib/posts";
 import { CategoryPill } from "./CategoryPill";
@@ -6,46 +7,26 @@ interface PostCardProps {
   post: Post;
 }
 
+/**
+ * Espelha o `PostCard` do design system, mas com `next/link` no título.
+ *
+ * O componente React da lib renderiza `<a href>` puro e não expõe `as`/
+ * `asChild` — usá-lo direto custaria prefetch e navegação client-side
+ * justamente na listagem de posts. Então consumimos as *recipes* (as mesmas
+ * classes, zero CSS duplicado) e mantemos o roteamento do Next.
+ */
 export function PostCard({ post }: PostCardProps) {
   return (
-    <Link
-      href={`/posts/${post.slug}`}
-      className="block gradient-border card-hover rounded-xl group p-6"
-      style={{ background: "var(--surface)" }}
-    >
-      <div className="flex items-center justify-between">
+    <article className={postCard()}>
+      <div className={postCardClasses.meta}>
         <CategoryPill category={post.category} />
-        <span
-          className="font-mono text-[11px]"
-          style={{ color: "var(--text-3)" }}
-        >
-          {post.readMin} min
-        </span>
-      </div>
-      <h3
-        className="font-display font-semibold mt-3 leading-snug text-[19px]"
-        style={{ color: "var(--text)", textWrap: "balance" }}
-      >
-        {post.title}
-      </h3>
-      <p
-        className="mt-2 leading-relaxed text-[14px]"
-        style={{ color: "var(--text-2)" }}
-      >
-        {post.excerpt}
-      </p>
-      <div
-        className="mt-5 pt-4 flex items-center justify-between font-mono text-[11px]"
-        style={{
-          color: "var(--text-3)",
-          borderTop: "1px dashed var(--border)",
-        }}
-      >
         <span>{post.date}</span>
-        <span className="inline-flex items-center gap-1 group-hover:opacity-100 opacity-60 transition-opacity">
-          <span style={{ color: "var(--accent)" }}>→</span>
-        </span>
+        <span>{post.readMin} min</span>
       </div>
-    </Link>
+      <h3 className={postCardClasses.title}>
+        <Link href={`/posts/${post.slug}`}>{post.title}</Link>
+      </h3>
+      <p className={postCardClasses.excerpt}>{post.excerpt}</p>
+    </article>
   );
 }

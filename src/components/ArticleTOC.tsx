@@ -1,52 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { TableOfContents } from "@still-void/ui/react/client";
 import type { TocItem } from "@/lib/posts";
 
 interface ArticleTOCProps {
   items: TocItem[];
 }
 
+/**
+ * O `TableOfContents` da lib já traz o scroll-spy (IntersectionObserver +
+ * estado ativo). Aqui só sobra o cabeçalho da seção e as ações do artigo, que
+ * a lib não cobre.
+ */
 export function ArticleTOC({ items }: ArticleTOCProps) {
-  const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
-
-  useEffect(() => {
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const vis = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (vis[0]) setActiveId(vis[0].target.id);
-      },
-      { rootMargin: "-30% 0px -55% 0px" },
-    );
-    items.forEach((it) => {
-      const el = document.getElementById(it.id);
-      if (el) obs.observe(el);
-    });
-    return () => obs.disconnect();
-  }, [items]);
-
   return (
-    <nav className="sticky top-24">
+    <div className="sticky top-24">
       <div
         className="font-mono text-[11px] uppercase tracking-wider mb-4"
         style={{ color: "var(--text-3)" }}
       >
         Neste artigo
       </div>
-      <ul className="space-y-2.5">
-        {items.map((it) => (
-          <li key={it.id}>
-            <a
-              href={`#${it.id}`}
-              className={`pl-3 py-0.5 text-[13px] toc-link ${activeId === it.id ? "active" : ""}`}
-            >
-              {it.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+
+      <TableOfContents items={items} rootMargin="-30% 0px -55% 0px" />
+
       <div
         className="mt-8 pt-6 space-y-3"
         style={{ borderTop: "1px solid var(--border)" }}
@@ -109,6 +86,6 @@ export function ArticleTOC({ items }: ArticleTOCProps) {
           download .md
         </button>
       </div>
-    </nav>
+    </div>
   );
 }
