@@ -1,6 +1,7 @@
 import type { APIResponse, Page } from "@playwright/test";
 import { Pool } from "pg";
 import { hashPassword } from "../src/modules/auth/services/password";
+import { CURATED_POSTS } from "../src/modules/posts/data/seed-posts";
 
 /**
  * Every table the app writes to (persistence.md / docs/cms.md). Truncated in
@@ -43,10 +44,10 @@ async function seedBlogAdmin(pool: Pool): Promise<void> {
 }
 
 /**
- * TRUNCATEs every table and re-seeds the blog admin. Call from `beforeEach`
- * so exception scenarios (uniqueness, lockout counters, …) always start from
- * a known, isolated state — Playwright runs this suite with `workers: 1`
- * against one shared database, so tests never race each other.
+ * TRUNCATEs every table and re-seeds the blog admin and the curated posts. Call
+ * from `beforeEach` so exception scenarios (uniqueness, lockout counters, …)
+ * always start from a known, isolated state — Playwright runs this suite with
+ * `workers: 1` against one shared database, so tests never race each other.
  */
 export async function resetDatabase(): Promise<void> {
   const pool = new Pool({ connectionString: requireEnv("DATABASE_URL") });
@@ -55,8 +56,39 @@ export async function resetDatabase(): Promise<void> {
       `TRUNCATE TABLE ${TABLES.join(", ")} RESTART IDENTITY CASCADE`,
     );
     await seedBlogAdmin(pool);
+    await seedPosts(pool);
   } finally {
     await pool.end();
+  }
+}
+
+/**
+ * Inserts the curated posts so the public blog always has something to render.
+ *
+ * Called from `resetDatabase` rather than from individual specs on purpose: the
+ * homepage listing goes through `unstable_cache` (`revalidate: 3600`), so the
+ * first render of the run fixes what every later test sees. If some specs
+ * started from an empty `posts` table, whichever ran first would poison that
+ * cache with an empty list for the rest of the suite. Seeding on every reset
+ * keeps the cached value correct no matter the order.
+ */
+async function seedPosts(pool: Pool): Promise<void> {
+  for (const post of CURATED_POSTS) {
+    await pool.query(
+      `INSERT INTO posts (slug, category, title, excerpt, date, read_min, author, featured, tags)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        post.slug,
+        post.category,
+        post.title,
+        post.excerpt,
+        post.date,
+        post.readMin,
+        post.author,
+        post.featured ?? false,
+        post.tags,
+      ],
+    );
   }
 }
 

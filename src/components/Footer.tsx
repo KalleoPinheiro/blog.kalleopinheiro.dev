@@ -1,7 +1,28 @@
+import { footer, footerClasses } from "@still-void/ui";
+
+const LINKS = [
+  { href: "https://github.com/", label: "GITHUB" },
+  { href: "https://x.com/", label: "X / TWITTER" },
+  { href: "https://linkedin.com/", label: "LINKEDIN" },
+  { href: "/rss.xml", label: "RSS" },
+];
+
+/**
+ * Classes do `Footer` do design system, na mesma composição em duas camadas do
+ * Header: a borda superior atravessa a viewport e o conteúdo fica nos 1200px do
+ * blog (`.sv-footer` não centraliza sozinho — a lib deixa o container para o
+ * consumidor). A borda do `.sv-footer` é anulada porque quem a desenha é o
+ * elemento externo; sem isso apareceriam duas linhas.
+ *
+ * O bloco de assinatura (marca + descrição) não tem equivalente na lib.
+ */
 export function Footer() {
   return (
-    <footer className="mt-32 border-t" style={{ borderColor: "var(--border)" }}>
-      <div className="max-w-[1200px] mx-auto px-6 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+    <footer className="mt-32" style={{ borderTop: "1px solid var(--border)" }}>
+      <div
+        className={`${footer()} max-w-[1200px] mx-auto`}
+        style={{ borderTop: "none" }}
+      >
         <div className="flex items-center gap-3">
           <div
             className="w-7 h-7 rounded-md gradient-border flex items-center justify-center"
@@ -26,22 +47,12 @@ export function Footer() {
             </div>
           </div>
         </div>
-        <div
-          className="flex items-center gap-5 text-[12px] font-mono"
-          style={{ color: "var(--text-2)" }}
-        >
-          <a href="https://github.com/" style={{ opacity: 0.8 }}>
-            GITHUB
-          </a>
-          <a href="https://x.com/" style={{ opacity: 0.8 }}>
-            X / TWITTER
-          </a>
-          <a href="https://linkedin.com/" style={{ opacity: 0.8 }}>
-            LINKEDIN
-          </a>
-          <a href="/rss.xml" style={{ opacity: 0.8 }}>
-            RSS
-          </a>
+        <div className={footerClasses.links}>
+          {LINKS.map((link) => (
+            <a key={link.href} href={link.href} className={footerClasses.link}>
+              {link.label}
+            </a>
+          ))}
         </div>
       </div>
     </footer>

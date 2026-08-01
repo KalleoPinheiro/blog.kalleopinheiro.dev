@@ -10,6 +10,14 @@ Blog pessoal em **Next.js 16 + TypeScript** com dois sistemas próprios embutido
   versões/rascunhos, localização, auth e uploads, tudo derivado de um único
   arquivo de configuração ([`docs/cms.md`](docs/cms.md)).
 
+…e um terceiro que **deixou de ser embutido**: o design system
+[**Still Void**](https://github.com/KalleoPinheiro/still-void) nasceu como
+protótipo aqui dentro (`src/app/globals.css` + `src/components/`), foi extraído
+para uma biblioteca própria e voltou como dependência npm
+([`@still-void/ui`](https://www.npmjs.com/package/@still-void/ui)). O blog é o
+primeiro consumidor real dela — veja
+[`specs/009-still-void-ui-migration/spec.md`](specs/009-still-void-ui-migration/spec.md).
+
 Persistência é **exclusivamente PostgreSQL** (Drizzle ORM) — não existe modo
 em memória. Local, CI e produção usam o mesmo banco real.
 
@@ -28,7 +36,7 @@ em memória. Local, CI e produção usam o mesmo banco real.
 | Framework | Next.js 16 (App Router, React 19, React Compiler) |
 | Linguagem | TypeScript (strict) |
 | Banco | PostgreSQL 17 + Drizzle ORM (`pg`) |
-| Estilo | Tailwind CSS v4 |
+| Estilo | `@still-void/ui` (design system) + Tailwind CSS v4 |
 | Testes | Vitest 4 (integração contra Postgres real) + Playwright (E2E) |
 | Lint/format | Biome + markdownlint |
 | IA | Claude Agent SDK (rotinas ideate/enrich) |

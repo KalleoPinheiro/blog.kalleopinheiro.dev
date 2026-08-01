@@ -1,3 +1,4 @@
+import { PostGrid } from "@still-void/ui/react";
 import { FeaturedCard } from "@/components/FeaturedCard";
 import { Hero } from "@/components/Hero";
 import { PostCard } from "@/components/PostCard";
@@ -41,11 +42,11 @@ export default async function Home() {
                 <span style={{ color: "var(--text-2)" }}>recentes</span>
               </div>
             </div>
-            <div className="grid gap-5 md:grid-cols-2">
+            <PostGrid>
               {rest.map((p) => (
                 <PostCard key={p.slug} post={p} />
               ))}
-            </div>
+            </PostGrid>
           </section>
           <Sidebar />
         </div>

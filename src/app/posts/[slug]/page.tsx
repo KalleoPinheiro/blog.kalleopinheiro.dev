@@ -1,8 +1,9 @@
+import { Prose } from "@still-void/ui/react";
+import { ReadingProgress } from "@still-void/ui/react/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleTOC } from "@/components/ArticleTOC";
 import { CategoryPill } from "@/components/CategoryPill";
-import { ReadingProgress } from "@/components/ReadingProgress";
 import { RscMentalModelBody } from "@/content/posts/rsc-mental-model";
 import { RSC_TOC, type TocItem } from "@/lib/posts";
 import {
@@ -111,16 +112,15 @@ export default async function PostPage({ params }: PageProps) {
 
           <div className="divider-fade my-10" />
 
-          {body ? (
-            <body.Body />
-          ) : (
-            <p
-              className="text-[16.5px] leading-[1.75] my-5"
-              style={{ color: "var(--text-2)" }}
-            >
-              Este artigo ainda está em rascunho. Em breve.
-            </p>
-          )}
+          <Prose>
+            {body ? (
+              <body.Body />
+            ) : (
+              <p style={{ color: "var(--text-2)" }}>
+                Este artigo ainda está em rascunho. Em breve.
+              </p>
+            )}
+          </Prose>
 
           <div className="divider-fade my-14" />
 

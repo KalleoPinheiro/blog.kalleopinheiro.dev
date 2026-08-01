@@ -1,3 +1,4 @@
+import type { AccentName } from "@still-void/ui";
 import type {
   CategoryKey,
   PostContent,
@@ -10,15 +11,20 @@ export type Post = PostContent;
 
 export interface Category {
   label: string;
-  color: string;
+  /**
+   * Nome do acento no design system, não uma string CSS. Quem resolve para uma
+   * cor concreta é o `resolveCategoryColor` da lib, dentro do `CategoryPill` —
+   * assim a correção de contraste que a lib fizer vale aqui de graça.
+   */
+  color: AccentName;
 }
 
 export const CATEGORIES: Record<CategoryKey, Category> = {
-  ia: { label: "IA", color: "var(--accent-violet)" },
-  prompt: { label: "Prompt Eng.", color: "var(--accent-violet)" },
-  dev: { label: "Dev", color: "var(--accent-mint)" },
-  arch: { label: "Arquitetura", color: "var(--accent-amber)" },
-  ts: { label: "TypeScript", color: "var(--accent-cyan)" },
+  ia: { label: "IA", color: "violet" },
+  prompt: { label: "Prompt Eng.", color: "violet" },
+  dev: { label: "Dev", color: "mint" },
+  arch: { label: "Arquitetura", color: "amber" },
+  ts: { label: "TypeScript", color: "cyan" },
 };
 
 export interface TocItem {
