@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Sidebar } from "@/components/Sidebar";
 
 describe("Dado o Sidebar", () => {
-  it("Deve usar as classes do design system", () => {
+  it("Deve usar as classes do design system quando renderizado", () => {
     // Arrange & Act
     const { container } = render(<Sidebar />);
 
@@ -11,7 +11,7 @@ describe("Dado o Sidebar", () => {
     expect(container.querySelector(".sv-sidebar")).not.toBeNull();
   });
 
-  it("Deve linkar cada tag para sua página em minúsculas", () => {
+  it("Deve linkar cada tag para sua página em minúsculas quando a tag tem letras maiúsculas", () => {
     // Arrange & Act
     render(<Sidebar />);
 
@@ -26,7 +26,7 @@ describe("Dado o Sidebar", () => {
     );
   });
 
-  it("Deve manter o bloco /now e o formulário da newsletter", () => {
+  it("Deve manter o bloco /now e o formulário da newsletter quando renderizado", () => {
     // Arrange & Act
     const { container } = render(<Sidebar />);
 

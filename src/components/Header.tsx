@@ -44,7 +44,14 @@ export function Header() {
         <Logo />
         <nav className={headerClasses.nav}>
           {NAV.map((item) => {
-            const active = pathname === item.href;
+            // "Posts" (href "/") também fica ativo numa página de post
+            // individual (/posts/[slug]); os demais itens ficam ativos em
+            // qualquer rota filha (ex.: "Tags" em /tags/react).
+            const active =
+              item.href === "/"
+                ? pathname === "/" || pathname?.startsWith("/posts/")
+                : pathname === item.href ||
+                  pathname?.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}

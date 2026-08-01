@@ -4,7 +4,7 @@ import { PostCard } from "@/components/PostCard";
 import { makePost } from "./fixtures";
 
 describe("Dado o PostCard", () => {
-  it("Deve linkar para o post pelo slug", () => {
+  it("Deve linkar para o post pelo slug quando o post é renderizado", () => {
     // Arrange & Act
     render(<PostCard post={makePost({ slug: "narrowing" })} />);
 
@@ -16,7 +16,7 @@ describe("Dado o PostCard", () => {
     );
   });
 
-  it("Deve exibir título, resumo e metadados", () => {
+  it("Deve exibir título, resumo e metadados quando o post tem esses campos", () => {
     // Arrange
     const post = makePost({ title: "Título", excerpt: "Resumo", readMin: 7 });
 
@@ -30,7 +30,7 @@ describe("Dado o PostCard", () => {
     expect(screen.getByText(/7 min/)).toBeInTheDocument();
   });
 
-  it("Deve usar as classes do design system", () => {
+  it("Deve usar as classes do design system quando renderizado", () => {
     // Arrange & Act
     const { container } = render(<PostCard post={makePost()} />);
 
@@ -39,7 +39,7 @@ describe("Dado o PostCard", () => {
     expect(container.querySelector(".sv-post-card__title")).not.toBeNull();
   });
 
-  it("Deve exibir a categoria do post", () => {
+  it("Deve exibir a categoria do post quando a categoria existe no mapa", () => {
     // Arrange & Act
     render(<PostCard post={makePost({ category: "arch" })} />);
 

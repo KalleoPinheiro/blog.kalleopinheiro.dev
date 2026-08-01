@@ -137,9 +137,9 @@ export function FeaturedCard({ post }: FeaturedCardProps) {
         <span
           className="self-start px-2 py-1 rounded-md text-[10px] font-mono uppercase tracking-wider"
           style={{
-            background: "var(--bg)",
-            color: "var(--text)",
-            border: "1px solid var(--border-strong)",
+            background: "var(--sv-bg)",
+            color: "var(--sv-text)",
+            border: "1px solid var(--sv-border-strong)",
           }}
         >
           ★ Em destaque

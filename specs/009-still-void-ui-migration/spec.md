@@ -1,6 +1,9 @@
 # Feature Specification: migrar o blog para `@still-void/ui`
 
-**Feature Branch**: `claude/still-void-npm-migration-gdlu0k`
+**Feature Branch**: `claude/still-void-npm-migration-gdlu0k` — designada pela
+tarefa que originou este trabalho, e por isso reportada aqui como está, sem o
+prefixo `feature/***` que `CLAUDE.md` pede para branches escolhidas pelo
+contribuidor.
 **Created**: 2026-08-01
 **Status**: Implementado
 **Spec version**: 1.0.0
@@ -69,8 +72,25 @@ verdade, pelas recipes.
 
 A lib removeu o tokenizador de propósito: o `CodeBlock` recebe markup pronto
 pela prop `rendered`. O tokenizador por regex foi extraído para
-`src/lib/code-highlight.ts` — agora testável como função pura, e o `CodeBlock`
-virou Server Component (só o `CopyButton` hidrata).
+`src/components/code-highlight.ts` — agora testável como função pura, e o
+`CodeBlock` virou Server Component (só o `CopyButton` hidrata).
+
+Fica em `src/components/`, não em `src/lib/`: esse tokenizador é lógica real
+(um parser por regex), e `src/lib/` é reservado a adaptadores finos que só
+reformatam tipos do domínio para a UI (convenção pré-existente, ver "`src/lib`
+vs `src/modules`" em `AGENTS.md`).
+
+### D4 — Duas coisas ficam para trás de propósito: a paleta do tokenizer e a apresentação do `CodeBlock`
+
+O tokenizador (D3) e a linha de código com gutter/destaque (`src/components/CodeBlock.tsx`)
+são, estritamente, "novo estilo do blog público" — que a regra geral desta spec
+manda ir para a lib, não para este repositório. Elas ficam aqui mesmo assim
+porque mover qualquer uma das duas exige publicar uma versão nova de
+`@still-void/ui`, num repositório separado
+([KalleoPinheiro/still-void](https://github.com/KalleoPinheiro/still-void)),
+o que está fora do escopo desta PR. O sintoma (estilo local) é aceito
+enquanto a causa (lib sem conceito de code-token e sem recipe de linha de
+código) não for resolvida upstream.
 
 ## 4. Modelo de container
 
@@ -102,7 +122,7 @@ string, número ou comentário — ou seja, quase todas.
 
 Reescrito como um passe único com alternativas nomeadas, consumindo cada
 caractere uma só vez. O teste que expôs o bug está em
-`__tests__/unit/lib/code-highlight.test.ts`.
+`__tests__/unit/components/code-highlight.test.ts`.
 
 ## 7. Critérios de aceite
 

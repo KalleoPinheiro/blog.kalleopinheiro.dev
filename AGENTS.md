@@ -63,14 +63,21 @@ touching the UI:
   `Footer`) use the library's *recipes* (`postCard()`, `headerClasses`, …)
   around `next/link` instead of the library's React components, which emit a
   plain `<a href>` and would drop prefetch and client-side navigation.
-  Everything without a link — `Hero`, `Sidebar`, `Prose`, `Callout`,
-  `CodeBlock`, plus the client pieces (`ThemeProvider`, `ThemeToggle`,
-  `TableOfContents`, `ReadingProgress`, `CopyButton`) — comes straight from
-  `@still-void/ui/react` and `/react/client`.
+  Everything without a link — `Hero`, `Sidebar`, `Prose`, `Callout`, plus the
+  client pieces (`ThemeProvider`, `ThemeToggle`, `TableOfContents`,
+  `ReadingProgress`, `CopyButton`) — comes straight from `@still-void/ui/react`
+  and `/react/client`. `CodeBlock` is the one exception: it's a local wrapper
+  (`src/components/CodeBlock.tsx`) that feeds the library's `CodeBlock` with
+  pre-tokenized markup via `rendered` — the library dropped syntax
+  highlighting on purpose and expects the consumer to bring it (see
+  `src/components/code-highlight.ts`).
 - The library namespaces everything (`--sv-*`, `.sv-*`), so `src/app/globals.css`
   keeps only a thin alias layer (`--text: var(--sv-text)`, …) for the admin and
   the CMS, which the design system does not cover. Those aliases derive from
-  `--sv-*` — never re-declare a literal color there.
+  `--sv-*` — never re-declare a literal color for a token the library already
+  defines. The one exception is the code-highlighter palette (`--tok-*`): the
+  library has no code-token concept, so those five colors stay literal until
+  (if ever) that palette moves upstream too.
 
 See `specs/009-still-void-ui-migration/spec.md`.
 

@@ -1,6 +1,6 @@
 import { CodeBlock as StillVoidCodeBlock } from "@still-void/ui/react";
 import { CopyButton } from "@still-void/ui/react/client";
-import { tokenize } from "@/lib/code-highlight";
+import { tokenize } from "./code-highlight";
 
 interface CodeBlockProps {
   filename: string;
