@@ -1,23 +1,52 @@
 @import "tailwindcss";
 
 /* =========================================================================
-   Quiet Tech — Design System tokens
+   Still Void — camada de compatibilidade
+
+   Os valores do design system vivem em `@still-void/ui/theme.css`
+   (`--sv-*`), importado antes deste arquivo em `app/layout.tsx`. Aqui só
+   sobram três coisas:
+
+   1. as fontes, que a lib nomeia mas não carrega (decisão dela: evitar um
+      `@import` render-blocking) — o `next/font` carrega e nós ligamos os dois;
+   2. os aliases dos tokens legados (`--text`, `--surface`, …) usados pelo
+      admin e pelo CMS, que a lib não cobre. Nenhum valor é recopiado: tudo
+      deriva de `--sv-*`, então existe uma única fonte de verdade;
+   3. o que a lib não tem: a paleta do tokenizer de código e as larguras de
+      layout.
+
+   Regra: estilo novo do blog público entra na lib, não aqui.
    ========================================================================= */
 
-:root,
-[data-theme="dark"] {
-  --bg: #0a0a0c;
-  --bg-elev: #111114;
-  --surface: #16161b;
-  --surface-2: #1c1c22;
+:root {
+  /* A lib declara os nomes das famílias; o next/font entrega os arquivos.
+     Override explícito (e não desempate de especificidade contra o `:root`
+     do theme.css) para o resultado não depender da ordem de import. */
+  --sv-font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --sv-font-body: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --sv-font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  /* Aliases legados. A indireção resolve no momento do uso, então o
+     `[data-theme="light"]` do theme.css é herdado sem duplicar bloco. */
+  --bg: var(--sv-bg);
+  --bg-elev: var(--sv-bg-elev);
+  --surface: var(--sv-surface);
+  --surface-2: var(--sv-surface-2);
 
-  --text: #ededf0;
-  --text-2: #8b8b96;
-  --text-3: #5a5a66;
+  --border: var(--sv-border);
+  --border-strong: var(--sv-border-strong);
 
+  --text: var(--sv-text);
+  --text-2: var(--sv-text-2);
+  --text-3: var(--sv-text-3);
+
+  --accent-cyan: var(--sv-accent-cyan);
+  --accent-violet: var(--sv-accent-violet);
+  --accent-mint: var(--sv-accent-mint);
+  --accent-amber: var(--sv-accent-amber);
+  --accent: var(--sv-accent);
+
+  /* Sem equivalente na lib: cores do tokenizer de código (`.tok-*`). */
   --tok-key: oklch(0.72 0.14 295);
   --tok-str: oklch(0.8 0.1 160);
   --tok-fn: oklch(0.8 0.12 210);
@@ -25,56 +54,16 @@
   --tok-tag: oklch(0.78 0.12 30);
   --tok-com: var(--text-3);
 
-  color-scheme: dark;
+  --layout-article: 680px;
+  --layout-page: 1200px;
 }
 
 [data-theme="light"] {
-  --bg: #f7f7f5;
-  --bg-elev: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #f2f2ef;
-
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.14);
-
-  --text: #16161b;
-  --text-2: #5a5a66;
-  --text-3: #8b8b96;
-
   --tok-key: oklch(0.45 0.16 295);
   --tok-str: oklch(0.45 0.12 160);
   --tok-fn: oklch(0.5 0.14 210);
   --tok-num: oklch(0.55 0.14 75);
   --tok-tag: oklch(0.5 0.14 30);
-
-  color-scheme: light;
-}
-
-:root {
-  --accent-cyan: oklch(0.78 0.12 210);
-  --accent-violet: oklch(0.72 0.14 295);
-  --accent-mint: oklch(0.78 0.1 160);
-  --accent-amber: oklch(0.78 0.12 75);
-  --accent: var(--accent-cyan);
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-  --space-8: 40px;
-  --space-9: 56px;
-  --space-10: 72px;
-
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-
-  --layout-article: 680px;
-  --layout-page: 1200px;
 }
 
 @theme inline {
@@ -164,6 +153,14 @@ body {
   color: var(--text-2);
 }
 
+/* As utilities abaixo NÃO são alias de `.sv-gradient-border` / `.sv-card-hover`
+   / `.sv-glass`. A versão da lib tem outra geometria (borda diagonal tingida
+   pelo acento, mais `background` e `border-radius` próprios) e mora fora de
+   `@layer`, então venceria as utilities do Tailwind v4 e quebraria o
+   `rounded-full` / `rounded-md` dos ~25 arquivos do admin. Elas continuam
+   locais, mas já consomem os tokens da lib pelos aliases acima — os valores
+   seguem com fonte única. O blog público usa as classes `sv-*` de verdade,
+   pelas recipes. */
 .gradient-border {
   position: relative;
   border: 1px solid var(--border);
@@ -327,8 +324,10 @@ h3:hover .anchor-link {
   color: var(--tok-tag);
 }
 
+/* Usa o acento "ink" da lib: o acento de superfície não chega a 3:1 (WCAG
+   1.4.11) como anel de foco no tema claro. */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sv-accent-ink);
   outline-offset: 2px;
   border-radius: 4px;
 }
