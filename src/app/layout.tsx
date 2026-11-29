@@ -74,6 +74,7 @@ export default function RootLayout({
     >
       <head>
         <ThemeScript storageKey={THEME_STORAGE_KEY} />
+        <link rel="describedby" href="/llms.txt" />
       </head>
       <body>
         <ThemeProvider>

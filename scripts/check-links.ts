@@ -35,6 +35,29 @@ async function main(): Promise<void> {
   if (!robots.includes(`Sitemap: ${origin}/sitemap.xml`)) {
     throw new Error("robots.txt is missing the production sitemap URL");
   }
+  if (
+    !robots.includes("Content-Signal: search=yes, ai-input=yes, ai-train=no") ||
+    !robots.includes("Allow: /")
+  ) {
+    throw new Error("robots.txt is missing Content Signals or Allow");
+  }
+
+  const llms = await (await mustGet("/llms.txt")).text();
+  if (!llms.startsWith("# blog.kalleopinheiro.com.br")) {
+    throw new Error("llms.txt is missing the site H1");
+  }
+  if (!llms.includes("Base URL: https://blog.kalleopinheiro.com.br/")) {
+    throw new Error("llms.txt is missing the base URL");
+  }
+  if (
+    !llms.includes("/posts/rsc-mental-model") ||
+    llms.includes("rascunho-oculto")
+  ) {
+    throw new Error("llms.txt must list the published post and no draft");
+  }
+  if (!homeHtml.includes('rel="describedby"')) {
+    throw new Error("home is missing the describedby link to llms.txt");
+  }
 
   const sitemap = await (await mustGet("/sitemap.xml")).text();
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(

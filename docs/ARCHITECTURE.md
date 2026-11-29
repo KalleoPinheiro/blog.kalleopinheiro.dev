@@ -28,7 +28,7 @@ um radar que vive fora do repositório.
 content/posts/     MDX publicado (ou rascunho)
 content/social/    linkedin.md e x-thread.md, não renderizados
 content/sources.yml
-src/app/           rotas: home, post, tags, sobre, sitemap, robots, RSS, OG
+src/app/           rotas: home, post, tags, sobre, sitemap, robots, llms.txt, RSS, OG
 src/components/    wrappers do @still-void/ui (next/link onde a lib emite <a>)
 src/lib/content/   schema, loader, RSS, SEO, render MDX
 src/lib/site.ts    URL canônica e links do autor — única fonte
@@ -37,6 +37,12 @@ scripts/           validate-content.ts e check-links.ts
 
 A URL do site é `https://blog.kalleopinheiro.com.br`, constante em
 `src/lib/site.ts`. O build não lê ambiente.
+
+`/llms.txt` é gerado no build a partir dos posts publicados (o excerpt é o
+resumo de tema e ângulo). `/robots.txt` declara Content Signals
+(`search=yes`, `ai-input=yes`, `ai-train=no`). A busca é um índice estático
+em `/search-index.json`, consultado no cliente com MiniSearch. Rascunhos não
+entram em nenhum dos três.
 
 ## Render
 

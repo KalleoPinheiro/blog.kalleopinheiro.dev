@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { site } from "@/lib/site";
 
 export function Logo() {
   return (
@@ -14,16 +15,21 @@ export function Logo() {
           k.
         </span>
       </div>
-      <div className="leading-none">
+      <div className="leading-none hidden sm:block">
         <div
           className="font-display font-semibold text-[14px] tracking-tight"
           style={{ color: "var(--text)" }}
         >
-          blog
-          <span style={{ color: "var(--text-3)" }}>.</span>
-          kalleopinheiro
-          <span style={{ color: "var(--text-3)" }}>.</span>
-          dev
+          {site.name.split(".").map((part, index) =>
+            index === 0 ? (
+              <span key={part}>{part}</span>
+            ) : (
+              <span key={part}>
+                <span style={{ color: "var(--text-3)" }}>.</span>
+                {part}
+              </span>
+            ),
+          )}
         </div>
       </div>
     </Link>

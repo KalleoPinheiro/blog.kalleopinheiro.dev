@@ -74,20 +74,24 @@ describe("Dado o Header", () => {
     ).toBeInTheDocument();
   });
 
-  it("Deve manter o botão de busca, que a lib não cobre", () => {
-    // Arrange & Act
+  it("Deve abrir a busca, que a lib não cobre", async () => {
+    // Arrange
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [],
+      }),
+    );
     renderWithTheme(<Header />);
+    const search = screen.getByRole("button", { name: /buscar posts/i });
+    expect(search).not.toHaveAttribute("aria-disabled");
+
+    // Act
+    await userEvent.click(search);
 
     // Assert
-    const search = screen.getByRole("button", { name: /buscar posts/i });
-    expect(search).toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("Deve não navegar quando o botão de busca, ainda inativo, é clicado", async () => {
-    renderWithTheme(<Header />);
-    const search = screen.getByRole("button", { name: /buscar posts/i });
-    await userEvent.click(search);
-    expect(search).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("Deve marcar 'Posts' como ativo quando a rota é a home", () => {
