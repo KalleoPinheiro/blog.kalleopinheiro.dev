@@ -8,7 +8,7 @@ tags:
   - Claude
   - CI
   - Revisão
-excerpt: 'O Claude Ship revisa pull requests, conserta o CI e pode aprovar a mudança com uma policy em linguagem natural. Eu deixaria esse approve, desde que o gate do projeto seja de verdade: delegar não é o problema, passar sem validação é.'
+excerpt: 'O Claude Ship revisa PRs, conserta o CI e pode aprovar com uma policy. Isso já dá para fazer sem ele, se o harness de testes, CI e gates for sólido: eu deixaria o agente mergear o rotineiro, e o problema continua sendo a mudança sem validação.'
 sources:
   - title: Introducing Claude Ship
     url: https://claude.com/resources/articles/introducing-claude-ship
@@ -29,7 +29,7 @@ No dia 23 de novembro de 2026, a Anthropic lançou o [Claude Ship](https://claud
 
 A [TechCrunch](https://techcrunch.com/2026/11/23/anthropic-launches-claude-ship-letting-ai-agents-review-fix-and-approve-code-changes/) separou o que é novidade do que já existia. Revisão automática de diff não é o ponto. O ponto é um agente que pode aprovar a mudança, com uma policy escrita em linguagem natural, num arquivo do repositório.
 
-Eu sou engenheiro de software em Uberlândia e passo a semana em projetos para o Itaú, na Zup. Código eu escrevo, e cada vez mais um agente escreve comigo. O que trava a semana não é a linha. É a revisão e o CI. A pergunta que o Ship me faz é prática: quem assina o merge quando quem escreveu foi uma máquina?
+Uso IA no dia a dia em aplicações de larga escala em produção. O caso em que o harness já está escrito é o [EstomaSysTech](https://github.com/KalleoPinheiro/estomasystech), o sistema web de gestão para clínicas de estomaterapia que eu construo e opero. O que trava a semana não é a linha. É a revisão e o CI. A pergunta que o Ship me faz é prática: quem assina o merge quando quem escreveu foi uma máquina?
 
 <H2 id="sec-pecas">Três papéis, não um botão</H2>
 
@@ -43,11 +43,9 @@ O Claude Approvals, também em beta, é quem decide. A policy fica num arquivo d
 
 O comando `/ship`, no Claude Code e no app de desktop, empurra o commit, abre o PR, revisa e trabalha no feedback e no CI vermelho. O que entra na branch principal ainda depende da permissão da pessoa e das regras do repositório. Ligar o Ship no repositório inteiro é decisão de admin: onde roda, o nível da revisão, quando dispara, e o teto de gasto. O Approvals só começa se a policy está na branch padrão, e um admin pode desligar.
 
-Vale para Claude Team e Enterprise, em repositório no GitHub. Fica de fora quem tem retenção zero de dados, configuração HIPAA ou chave de criptografia gerida pelo cliente. O uso é em token, com limite de gasto para Code Review e PR Steward. O Approvals não tem tarifa base, mas classificador na policy gasta token, e uma policy que dispara a revisão do Claude cobra esse Code Review mesmo em observação.
+Vale para Claude Team e Enterprise, em repositório no GitHub, e o uso é em token, com limite de gasto. Fica de fora quem tem retenção zero de dados, configuração HIPAA ou chave de criptografia gerida pelo cliente.
 
-No time de Claude Code, a Anthropic diz que o Claude escreve a maior parte do código. No relato deles, de junho a setembro os PRs mergeados mais que dobraram e a fatia revertida caiu mais de 40%. É número deles, sobre o time deles. Não vou promover isso a lei.
-
-O exemplo deles é de produto, não de um herói no terminal. Uma pessoa de produto tratou um feedback com o Claude Tag, e o agente abriu o PR: a documentação da Analytics API sugeria que uma chave de Admin puxava uso de Pro e Team. O Code Review não achou bloqueio, alguém de docs assinou, o Approvals passou, e o conserto mergeou na mesma noite.
+O exemplo deles é de produto. Uma pessoa de produto tratou um feedback com o Claude Tag, e o agente abriu o PR: a documentação da Analytics API sugeria que uma chave de Admin puxava uso de Pro e Team. O Code Review não achou bloqueio, alguém de docs assinou, o Approvals passou, e o conserto mergeou na mesma noite.
 
 <H2 id="sec-gargalo">O gargalo da minha semana é revisão e CI</H2>
 
@@ -57,7 +55,7 @@ Delegar isso para uma IA não me assusta. O que me assusta é a versão sem supe
 
 Neste blog o arranjo já é pequeno e explícito, e eu sou quem aprova o merge. Um agente de código abre os pull requests. Eu leio e aperto o botão. Antes disso o CI não opina: cobertura de 90% nas linhas e 85% nos branches, lockfile só pnpm, lint, typecheck, build e E2E, Snyk na dependência, preview na Vercel. Se um desses falha, o texto não entra. Não vou inventar um índice de produtividade em cima disso. A lista é o gate. Ela é chata de propósito.
 
-O gargalo, para mim, continua sendo revisão e CI, não a escrita. Gate estratégico é o que permite que até essas duas coisas passem por uma IA sem eu entregar o critério. O Steward conserta o vermelho. O Approvals olha a policy. Eu continuo dono da policy e da proteção da branch.
+O gargalo, para mim, continua sendo revisão e CI, não a escrita. Um harness bem definido, com testes, CI, gates e verificação automática, já deixa o merge do rotineiro acontecer com segurança. O Claude Ship é uma forma de fazer isso. Não é a condição. Sem essa estrutura, o Ship só acelera o que não foi decidido. Com ela, o Steward pode consertar o vermelho e o Approvals pode olhar a policy, e o critério continua meu.
 
 <H2 id="sec-gates">O que eu exigiria antes de soltar o approve</H2>
 
@@ -65,15 +63,17 @@ Eu não ligaria o approve automático no primeiro dia. A Anthropic pede o modo d
 
 A regra que eu escreveria cabe em poucas frases, no arquivo do repositório.
 
-Mudança rotineira pode ser aprovada por agente quando o CI obrigatório está verde, a cobertura não caiu do gate, o lockfile não trouxe outro gerenciador de pacote, e o diff não toca autenticação, segredo, cobrança, schema de dado ou a regra de quem pode fazer merge. Qualquer um desses casos volta para uma pessoa. Não porque a IA seja incapaz de abrir o arquivo. Porque o custo de errar ali não cabe num comentário.
+Mudança rotineira pode ser aprovada por agente quando o CI obrigatório está verde, a cobertura não caiu do gate, o lockfile não trouxe outro gerenciador de pacote, e o diff não toca autenticação, segredo, cobrança, schema de dado ou a regra de quem pode fazer merge. Qualquer um desses casos volta para uma pessoa: o custo de errar ali não cabe num comentário.
 
-Neste site, eu deixaria o agente aprovar se, e só se, lint, typecheck, build e E2E passaram, a cobertura segurou 90/85, o Snyk não acusou o que eu trato como bloqueio, e o preview da Vercel está no ar. O agente que abre o PR não é o papel do agente que aprova. A Anthropic separou isso: o Steward mexe, o Approvals decide, a pessoa escreve a regra.
+Neste site, eu deixaria o agente aprovar se, e só se, lint, typecheck, build e E2E passaram, a cobertura segurou 90/85, o Snyk não acusou o que eu trato como bloqueio, e o preview da Vercel está no ar. O agente que abre o PR não é o papel do agente que aprova. A Anthropic separou isso: o Steward mexe, o Approvals decide, a pessoa escreve a regra. Nada disso exige o produto deles. Exige a esteira.
 
-No trabalho da semana o princípio é o mesmo, com uma policy mais estreita. Projeto de banco não é blog. O gate muda. A tese não. Sem validação que eu respeite, eu não delego o approve.
+No EstomaSysTech a esteira já está no repositório, e não usa o Claude Ship. O CI revisa a mudança comum: typecheck, lint, cobertura de 100% em domínio, aplicação, infraestrutura e lib, com piso de 90% no global, integração, migração, E2E e mutação nos arquivos de regra alterados. A regra é merge só com CI verde. Passou, o merge comum entra em squash, sem sessão separada de revisão. O sensível para até eu clicar: autenticação, cifra, escopo de empresa, auditoria, migração que não é só aditiva, workflow, o portão de testes, deploy e backup. Merge na `main` não publica. Produção continua um clique meu. Teste existente não se edita para o diff passar: o CI cobra isso.
+
+É o mesmo desenho do blog, com a policy mais estreita que um sistema clínico pede. Sem validação que eu respeite, eu não delego o approve.
 
 <H2 id="sec-nao">O que continua com gente</H2>
 
-Aprovar não é desaparecer. A Anthropic repete que o time escolhe onde o Ship roda e quais mudanças exigem uma pessoa. O Vatsal Bhatt, diretor de engenharia, escreveu no post deles que mantêm uma pessoa no circuito, e que o tempo humano passa a ir para a mudança que precisa dele.
+Aprovar não é desaparecer. A Anthropic repete que o time escolhe onde o Ship roda e quais mudanças exigem uma pessoa. O tempo humano fica para a mudança que precisa dele.
 
 Três coisas eu não entrego, mesmo com CI verde.
 
@@ -81,12 +81,12 @@ A policy em si. Quem escreve a regra relê quando a regra muda. Senão o agente 
 
 O caso que a policy mandou escalar. Se voltou para gente, alguém lê. Não se "resolve" escalação pedindo para o agente tentar de novo até passar.
 
-O repositório sem gate. Sem teste que pegue a regressão, sem cobertura que eu olhe, sem check que falhe de verdade, não há o que delegar. Tem teatro. O Ship não inventa esse chão. Ele anda em cima de proteção de branch, check obrigatório e uma policy que dê para ler.
+O repositório sem gate. Sem teste, sem cobertura, sem check que falhe de verdade, não há o que delegar. O Ship não inventa esse chão.
 
 O custo também não é zero. Ligar o Ship soma token conforme o tamanho dos PRs, o nível da revisão e o quanto o Steward trabalha. Limite de gasto faz parte do gate.
 
 <H2 id="sec-fim">Delego o approve. Não delego o critério</H2>
 
-Eu deixaria um agente aprovar merge. Neste blog, hoje, o agente abre o PR e eu aprovo, porque o gate já está de pé e a fila que me atrasa é a revisão e o CI. Quando a policy em observação bater com o que eu mesmo aprovo, o botão pode ser dele. Até lá, o critério continua meu.
+Eu deixaria um agente aprovar merge, com ou sem o Claude Ship. No EstomaSysTech a mudança comum já segue quando o CI está verde. Neste blog o agente abre o PR e eu aprovo, com a mesma ideia e uma esteira menor. Quando a policy em observação bater com o que eu mesmo aprovo, o botão pode ser dele. Até lá, o critério continua meu.
 
-O Ship acerta a separação: um agente revisa, outro conserta sem direito de merge, outro aprova só o que a policy permite. O erro seria tratar isso como confiança no modelo. É confiança no gate. Sem supervisão e sem validação, eu não deixo passar. Com as duas, a revisão deixa de ser o lugar onde a semana morre.
+O Ship acerta a separação: um agente revisa, outro conserta sem direito de merge, outro aprova só o que a policy permite. Isso é um produto em cima de um harness. O erro seria tratar o produto como a condição, ou tratar o modelo como o critério. Sem supervisão e sem validação, eu não deixo passar. Com as duas, a revisão deixa de ser o lugar onde a semana morre.
