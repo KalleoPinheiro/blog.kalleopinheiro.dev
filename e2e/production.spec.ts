@@ -104,6 +104,10 @@ test.describe("Dado o build de produção", () => {
 
     const robots = await (await request.get("/robots.txt")).text();
     expect(robots).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+    expect(robots).toContain(
+      "Content-Signal: search=yes, ai-input=yes, ai-train=no",
+    );
+    expect(robots).toContain("Allow: /");
 
     const rss = await (await request.get("/rss.xml")).text();
     expect(rss).toContain('<?xml version="1.0"');

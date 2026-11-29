@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
+import { SearchDialog } from "./SearchDialog";
 
 const NAV = [
   { href: "/", label: "Posts" },
@@ -24,7 +25,7 @@ const NAV = [
  * com o vidro (`.sv-glass`) atravessando a viewport, e o `.sv-header` vai no
  * elemento interno, limitado aos 1200px do blog.
  *
- * O botão de busca não existe na lib e entra no slot de ações.
+ * A busca não existe na lib e entra no slot de ações.
  */
 export function Header() {
   const pathname = usePathname();
@@ -74,34 +75,7 @@ export function Header() {
           </nav>
         </details>
         <div className={headerClasses.actions}>
-          <button
-            type="button"
-            aria-disabled="true"
-            title="Busca ainda não está disponível"
-            onClick={(event) => event.preventDefault()}
-            className="hidden md:flex items-center gap-2 px-3 h-8 rounded-md text-[12px] gradient-border card-hover"
-            style={{ background: "var(--surface)", color: "var(--text-2)" }}
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" />
-            </svg>
-            Buscar posts
-            <span
-              className="font-mono text-[10px] px-1.5 py-0.5 rounded ml-3"
-              style={{ background: "var(--surface-2)", color: "var(--text-3)" }}
-            >
-              ⌘K
-            </span>
-          </button>
+          <SearchDialog />
           <ThemeToggle aria-label={`${themeWord}. Alternar tema`} />
         </div>
       </div>
