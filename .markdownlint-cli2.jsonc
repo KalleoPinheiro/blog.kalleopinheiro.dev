@@ -31,5 +31,12 @@
   "globs": ["**/*.md"],
 
   // Third-party / generated tooling docs we do not own or standardize.
-  "ignores": ["node_modules", ".next", ".specify", ".claude"]
+  "ignores": [
+    "node_modules",
+    ".next",
+    ".specify",
+    ".claude",
+    "content/social/**/linkedin.md",
+    "content/social/**/x-thread.md"
+  ]
 }

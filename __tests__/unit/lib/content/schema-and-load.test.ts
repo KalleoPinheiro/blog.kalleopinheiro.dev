@@ -250,8 +250,12 @@ describe("Dado o loader de posts", () => {
     expect(draft && draft.date > (post?.date ?? "")).toBe(true);
 
     const published = selectVisiblePosts(posts, { NODE_ENV: "production" });
-    expect(published.map((item) => item.slug)).toEqual(["rsc-mental-model"]);
-    expect(published[0]?.date).toBe("2026-05-12");
+    expect(published.map((item) => item.slug)).toEqual([
+      "claude-ship-quem-aprova",
+      "rsc-mental-model",
+    ]);
+    expect(published[0]?.date).toBe("2026-11-29");
+    expect(draft && draft.date > (published[0]?.date ?? "")).toBe(true);
   });
 
   it("Deve citar o arquivo e o campo quando o frontmatter é inválido", () => {
