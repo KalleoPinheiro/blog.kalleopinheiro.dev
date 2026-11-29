@@ -184,7 +184,9 @@ describe("Dado o schema e o SEO nos casos de borda", () => {
   });
 
   it("Deve publicar a home no sitemap mesmo sem posts", () => {
-    expect(sitemapEntries([])[0]?.url).toBe("https://blog.kalleopinheiro.dev");
+    expect(sitemapEntries([])[0]?.url).toBe(
+      "https://blog.kalleopinheiro.com.br",
+    );
   });
 
   it("Deve rejeitar YAML quebrado na lista de fontes", () => {

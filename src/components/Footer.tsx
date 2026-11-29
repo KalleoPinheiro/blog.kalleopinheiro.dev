@@ -43,7 +43,7 @@ export function Footer() {
               kalleo pinheiro
             </div>
             <div className="text-[12px]" style={{ color: "var(--text-3)" }}>
-              Engenharia · IA · Sistemas — São Paulo, BR
+              Engenharia · IA · Sistemas — {site.location}, BR
             </div>
           </div>
         </div>

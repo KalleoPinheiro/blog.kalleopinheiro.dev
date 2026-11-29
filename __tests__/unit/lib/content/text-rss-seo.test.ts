@@ -11,7 +11,7 @@ import {
 } from "@/lib/content/text";
 import { includeDrafts } from "@/lib/content/visibility";
 
-const SITE = "https://blog.kalleopinheiro.dev";
+const SITE = "https://blog.kalleopinheiro.com.br";
 
 function document(overrides: Partial<PostDocument> = {}): PostDocument {
   return {
@@ -153,6 +153,7 @@ describe("Dado o feed RSS", () => {
   it("Deve gerar um canal válido sem posts", () => {
     const xml = buildRssFeed([], SITE);
     expect(xml).toContain("<channel>");
+    expect(xml).toContain("<title>blog.kalleopinheiro.com.br</title>");
     expect(xml).not.toContain("<item>");
   });
 });

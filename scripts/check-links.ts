@@ -4,10 +4,13 @@
  *
  *   CHECK_BASE_URL=http://127.0.0.1:3000 pnpm check:links
  */
+import { site } from "../src/lib/site";
+
 const base = (process.env.CHECK_BASE_URL ?? "http://127.0.0.1:3000").replace(
   /\/+$/,
   "",
 );
+const origin = site.url;
 
 const POST_PATH = "/posts/rsc-mental-model";
 const SENTENCE = "fronteira de serialização";
@@ -29,9 +32,7 @@ async function main(): Promise<void> {
   }
 
   const robots = await (await mustGet("/robots.txt")).text();
-  if (
-    !robots.includes("Sitemap: https://blog.kalleopinheiro.dev/sitemap.xml")
-  ) {
+  if (!robots.includes(`Sitemap: ${origin}/sitemap.xml`)) {
     throw new Error("robots.txt is missing the production sitemap URL");
   }
 
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
     throw new Error("sitemap is missing the published post");
   }
   for (const loc of locs) {
-    if (!loc.startsWith("https://blog.kalleopinheiro.dev")) {
+    if (!loc.startsWith(origin)) {
       throw new Error(`sitemap loc is not absolute: ${loc}`);
     }
     if (loc.includes("rascunho-oculto")) {
@@ -66,9 +67,7 @@ async function main(): Promise<void> {
   if (!post.includes('"@type":"Article"')) {
     throw new Error("post HTML is missing Article JSON-LD");
   }
-  if (
-    !post.includes("https://blog.kalleopinheiro.dev/posts/rsc-mental-model")
-  ) {
+  if (!post.includes(`${origin}${POST_PATH}`)) {
     throw new Error("post HTML is missing the canonical URL");
   }
 
@@ -89,7 +88,7 @@ async function main(): Promise<void> {
   if (!rss.includes(SENTENCE) && !rss.includes("fronteira de serializa")) {
     throw new Error("RSS feed does not include the article body");
   }
-  if (!rss.includes("https://blog.kalleopinheiro.dev/posts/rsc-mental-model")) {
+  if (!rss.includes(`${origin}${POST_PATH}`)) {
     throw new Error("RSS item link is not absolute");
   }
   if (rss.includes("rascunho-oculto")) {

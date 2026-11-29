@@ -14,7 +14,7 @@ through the Zod schema in `src/lib/content/schema.ts` into the App Router.
 Publishing is merging the PR. Drafts are hidden in production.
 
 There is no database and no required environment variable. The public URL is
-`https://blog.kalleopinheiro.dev` in `src/lib/site.ts`.
+`https://blog.kalleopinheiro.com.br` in `src/lib/site.ts`.
 
 The previous curation pipeline, CMS, and Postgres app are on the git tag
 `legacy-curation`. Do not resurrect them unless asked.

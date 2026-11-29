@@ -35,7 +35,7 @@ src/lib/site.ts    URL canônica e links do autor — única fonte
 scripts/           validate-content.ts e check-links.ts
 ```
 
-A URL do site é `https://blog.kalleopinheiro.dev`, constante em
+A URL do site é `https://blog.kalleopinheiro.com.br`, constante em
 `src/lib/site.ts`. O build não lê ambiente.
 
 ## Render

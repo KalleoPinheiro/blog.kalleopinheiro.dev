@@ -5,13 +5,12 @@ nem variável obrigatória.
 
 ## DNS e acesso público
 
-O domínio `blog.kalleopinheiro.dev` já está registrado. Falta:
+O site público é `https://blog.kalleopinheiro.com.br`. O domínio
+`blog.kalleopinheiro.dev` não existe.
 
-1. Apontar o DNS do domínio para o projeto na Vercel (registro que a Vercel
-   indicar ao adicionar o domínio em Project → Settings → Domains).
-2. Desligar a **Deployment Protection** no deployment de produção (Settings →
-   Deployment Protection). Com ela ligada, o site público pede login da Vercel
-   e o leitor não entra. Previews de PR podem continuar protegidos.
+A **Deployment Protection** do deployment de produção (Settings → Deployment
+Protection) precisa ficar desligada. Com ela ligada, o site público pede login
+da Vercel e o leitor não entra. Previews de PR podem continuar protegidos.
 
 Quem faz isso é o dono da conta. O repositório não altera DNS.
 
@@ -33,7 +32,7 @@ Push, Telegram, rotinas e chaves de LLM. Pode sair:
 
 ## Conferir depois do deploy
 
-- `https://blog.kalleopinheiro.dev/` abre sem login.
+- `https://blog.kalleopinheiro.com.br/` abre sem login.
 - `/posts/rsc-mental-model` mostra o texto.
 - `/sitemap.xml`, `/robots.txt`, `/rss.xml` e
   `/posts/rsc-mental-model/opengraph-image` respondem.
