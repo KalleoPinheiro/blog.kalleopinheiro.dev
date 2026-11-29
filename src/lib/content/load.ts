@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import matter from "gray-matter";
+import { parse as parseYaml } from "yaml";
 import type { Post } from "@/lib/posts";
 import { site } from "@/lib/site";
 import {
@@ -13,6 +13,25 @@ import { extractToc, formatPostDate, readingMinutes } from "./text";
 import { type ContentEnv, includeDrafts } from "./visibility";
 
 const FILENAME = /^(\d{4}-\d{2}-\d{2})-(.+)\.mdx$/;
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+
+function splitFrontmatter(
+  filename: string,
+  raw: string,
+): { data: unknown; content: string } {
+  const match = FRONTMATTER.exec(raw);
+  if (!match?.[1]) {
+    throw new ContentValidationError(`${filename}: missing frontmatter`);
+  }
+  let data: unknown;
+  try {
+    data = parseYaml(match[1]);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ContentValidationError(`${filename}: ${message}`);
+  }
+  return { data, content: match[2] ?? "" };
+}
 
 export interface PostDocument extends PostFrontmatter {
   readonly body: string;
@@ -42,7 +61,7 @@ export function parsePostFile(filename: string, raw: string): PostDocument {
     );
   }
 
-  const parsed = matter(raw);
+  const parsed = splitFrontmatter(filename, raw);
   const frontmatter = postFrontmatterSchema.safeParse(parsed.data);
   if (!frontmatter.success) {
     throw new ContentValidationError(
