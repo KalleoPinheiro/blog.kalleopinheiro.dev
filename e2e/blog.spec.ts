@@ -43,7 +43,7 @@ test.describe("Dado o blog estático", () => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    await page.getByRole("button", { name: "Alternar tema" }).click();
+    await page.getByRole("button", { name: /alternar tema/i }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
     await page.reload();

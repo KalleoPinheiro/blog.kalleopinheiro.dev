@@ -1,4 +1,4 @@
-import { hero, heroClasses } from "@still-void/ui";
+import { hero, heroClasses } from "@still-void/ui/react";
 
 /**
  * Usa as classes do `Hero` do design system em vez do componente React: a prop

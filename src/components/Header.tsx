@@ -1,7 +1,7 @@
 "use client";
 
-import { header, headerClasses } from "@still-void/ui";
-import { ThemeToggle } from "@still-void/ui/react/client";
+import { header, headerClasses, Icon } from "@still-void/ui/react";
+import { ThemeToggle, useTheme } from "@still-void/ui/react/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,6 +28,8 @@ const NAV = [
  */
 export function Header() {
   const pathname = usePathname();
+  const { mode } = useTheme();
+  const themeWord = mode === "dark" ? "Light" : "Dark";
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -42,33 +44,41 @@ export function Header() {
       {/* `glass: false` porque o vidro já está na barra externa, full-bleed. */}
       <div className={`${header({ glass: false })} max-w-[1200px] mx-auto`}>
         <Logo />
-        <nav className={headerClasses.nav}>
-          {NAV.map((item) => {
-            // "Posts" (href "/") também fica ativo numa página de post
-            // individual (/posts/[slug]); os demais itens ficam ativos em
-            // qualquer rota filha (ex.: "Tags" em /tags/react).
-            const active =
-              item.href === "/"
-                ? pathname === "/" || pathname?.startsWith("/posts/")
-                : pathname === item.href ||
-                  pathname?.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={
-                  active ? headerClasses.linkActive : headerClasses.link
-                }
-                aria-current={active ? "page" : undefined}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <details className={headerClasses.navToggle}>
+          <summary className={headerClasses.navSummary} aria-label="Menu">
+            <Icon name="menu" />
+          </summary>
+          <nav className={headerClasses.nav}>
+            {NAV.map((item) => {
+              // "Posts" (href "/") também fica ativo numa página de post
+              // individual (/posts/[slug]); os demais itens ficam ativos em
+              // qualquer rota filha (ex.: "Tags" em /tags/react).
+              const active =
+                item.href === "/"
+                  ? pathname === "/" || pathname?.startsWith("/posts/")
+                  : pathname === item.href ||
+                    pathname?.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={
+                    active ? headerClasses.linkActive : headerClasses.link
+                  }
+                  aria-current={active ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </details>
         <div className={headerClasses.actions}>
           <button
             type="button"
+            aria-disabled="true"
+            title="Busca ainda não está disponível"
+            onClick={(event) => event.preventDefault()}
             className="hidden md:flex items-center gap-2 px-3 h-8 rounded-md text-[12px] gradient-border card-hover"
             style={{ background: "var(--surface)", color: "var(--text-2)" }}
           >
@@ -92,7 +102,7 @@ export function Header() {
               ⌘K
             </span>
           </button>
-          <ThemeToggle aria-label="Alternar tema" />
+          <ThemeToggle aria-label={`${themeWord}. Alternar tema`} />
         </div>
       </div>
     </header>

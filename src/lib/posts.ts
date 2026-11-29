@@ -1,4 +1,4 @@
-import type { AccentName } from "@still-void/ui";
+import type { AccentName } from "@still-void/ui/react";
 import type { CategoryKey } from "@/lib/content/schema";
 import type { TocItem } from "@/lib/content/text";
 

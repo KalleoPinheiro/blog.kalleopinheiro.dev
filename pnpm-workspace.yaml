@@ -4,7 +4,7 @@ allowBuilds:
   sharp: true
 
 minimumReleaseAgeExclude:
-  - '@still-void/ui@1.1.1'
+  - '@still-void/ui@3.5.1'
 
 overrides:
   postcss: ^8.5.18

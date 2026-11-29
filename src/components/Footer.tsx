@@ -1,4 +1,4 @@
-import { footer, footerClasses } from "@still-void/ui";
+import { footer, footerClasses } from "@still-void/ui/react";
 import { site } from "@/lib/site";
 
 const LINKS = [
