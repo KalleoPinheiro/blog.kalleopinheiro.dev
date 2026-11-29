@@ -1,4 +1,4 @@
-# blog.kalleopinheiro.dev
+# blog.kalleopinheiro.com.br
 
 Blog pessoal estático. Os posts são arquivos MDX no repositório; publicar é
 mergear o pull request. A curadoria de pautas acontece fora daqui.
@@ -97,8 +97,9 @@ pnpm check:links       # com o site no ar (pnpm start), confere sitemap, post, R
 
 ## Deploy
 
-Produção é a Vercel, sem Supabase. O domínio `blog.kalleopinheiro.dev` já está
-registrado: o DNS precisa apontar para a Vercel, e a Deployment Protection do
-deployment de **produção** precisa estar desligada — senão o site público pede
-login. O passo a passo, incluindo a limpeza das envs antigas, está em
+Produção é a Vercel, sem Supabase, em
+`https://blog.kalleopinheiro.com.br`. O domínio `blog.kalleopinheiro.dev` não
+existe. A Deployment Protection do deployment de **produção** precisa estar
+desligada — senão o site público pede login. O passo a passo, incluindo a
+limpeza das envs antigas, está em
 [`docs/PRODUCTION_RUNBOOK.md`](docs/PRODUCTION_RUNBOOK.md).

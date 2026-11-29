@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const SITE = "https://blog.kalleopinheiro.dev";
+const SITE = "https://blog.kalleopinheiro.com.br";
 const POST = "/posts/rsc-mental-model";
 const DRAFT = "/posts/rascunho-oculto";
 
@@ -123,7 +123,7 @@ test.describe("Dado o build de produção", () => {
     expect(html).toContain("React Server Components");
     expect(html).toContain('name="description"');
     expect(html).toContain(
-      'rel="canonical" href="https://blog.kalleopinheiro.dev/posts/rsc-mental-model"',
+      `rel="canonical" href="${SITE}/posts/rsc-mental-model"`,
     );
     expect(html).toContain('property="og:title"');
     expect(html).toContain('property="og:description"');

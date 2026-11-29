@@ -1,9 +1,10 @@
 import { ImageResponse } from "next/og";
 import { getPost } from "@/lib/content/load";
 import { CATEGORIES } from "@/lib/posts";
+import { site } from "@/lib/site";
 
 export const runtime = "nodejs";
-export const alt = "Artigo — blog.kalleopinheiro.dev";
+export const alt = `Artigo — ${site.name}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -14,11 +15,9 @@ interface ImageProps {
 export default async function PostOpenGraphImage({ params }: ImageProps) {
   const { slug } = await params;
   const post = getPost(slug);
-  const title = post?.title ?? "blog.kalleopinheiro.dev";
+  const title = post?.title ?? site.name;
   const category = post ? CATEGORIES[post.category].label : "";
-  const meta = post
-    ? `${post.dateLabel} · ${post.readMin} min`
-    : "blog.kalleopinheiro.dev";
+  const meta = post ? `${post.dateLabel} · ${post.readMin} min` : site.name;
 
   return new ImageResponse(
     <div
@@ -41,7 +40,7 @@ export default async function PostOpenGraphImage({ params }: ImageProps) {
           color: "#8B8B96",
         }}
       >
-        BLOG.KALLEOPINHEIRO.DEV
+        {site.name.toUpperCase()}
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div

@@ -1,4 +1,6 @@
-const CHANNEL_TITLE = "blog.kalleopinheiro.dev";
+import { site } from "@/lib/site";
+
+const CHANNEL_TITLE = site.name;
 const CHANNEL_DESCRIPTION =
   "Notas sobre engenharia, IA e os atalhos que quase funcionam — React, TypeScript, LLMs e arquitetura de sistemas.";
 

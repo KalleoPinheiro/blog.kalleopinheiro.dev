@@ -3,14 +3,14 @@
  * build does not read environment variables.
  */
 export const site = {
-  name: "blog.kalleopinheiro.dev",
-  url: "https://blog.kalleopinheiro.dev",
+  name: "blog.kalleopinheiro.com.br",
+  url: "https://blog.kalleopinheiro.com.br",
   description:
     "Notas sobre engenharia, IA e os atalhos que quase funcionam — React, TypeScript, LLMs e arquitetura de sistemas.",
   author: "Kalleo Pinheiro",
   authorHandle: "@kalleopinheiro",
   authorBio:
-    "Eng. de software em São Paulo. Tópicos favoritos: sistemas, IA e linguagens.",
+    "Eng. de software em Uberlândia. Tópicos favoritos: sistemas, IA e linguagens.",
   locale: "pt-BR",
   social: {
     github: "https://github.com/KalleoPinheiro",

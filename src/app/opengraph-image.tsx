@@ -28,7 +28,7 @@ export default function OpenGraphImage() {
           color: "#8B8B96",
         }}
       >
-        BLOG.KALLEOPINHEIRO.DEV
+        {site.name.toUpperCase()}
       </div>
       <div
         style={{
