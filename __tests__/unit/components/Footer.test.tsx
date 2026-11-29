@@ -31,13 +31,19 @@ describe("Dado o Footer", () => {
     expect(container.querySelector(".sv-footer__links")).not.toBeNull();
   });
 
-  it("Deve exibir os links sociais", () => {
+  it("Deve linkar GitHub e LinkedIn reais, sem um X placeholder", () => {
     // Arrange & Act
     render(<Footer />);
 
     // Assert
-    for (const label of ["GITHUB", "X / TWITTER", "LINKEDIN"]) {
-      expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
-    }
+    expect(screen.getByRole("link", { name: "GITHUB" })).toHaveAttribute(
+      "href",
+      "https://github.com/KalleoPinheiro",
+    );
+    expect(screen.getByRole("link", { name: "LINKEDIN" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/kalleopinheiro/",
+    );
+    expect(screen.queryByRole("link", { name: /twitter/i })).toBeNull();
   });
 });

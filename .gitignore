@@ -44,5 +44,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# RSS HTML generated before `next build` (the App Router can't render it)
+/src/lib/content/generated-rss.json
+
 # Uploads locais do CMS (dev: DiskFileStorage grava em public/media)
 /public/media/

@@ -1,50 +1,53 @@
 import { Prose } from "@still-void/ui/react";
 import { ReadingProgress } from "@still-void/ui/react/client";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArticleTOC } from "@/components/ArticleTOC";
 import { CategoryPill } from "@/components/CategoryPill";
-import { RscMentalModelBody } from "@/content/posts/rsc-mental-model";
-import { RSC_TOC, type TocItem } from "@/lib/posts";
-import {
-  getPostBySlug,
-  getRelatedPosts,
-} from "@/modules/posts/api/post.controller";
-import { getPostRepository } from "@/modules/posts/data/post.repository";
+import { getPost, getVisiblePosts, relatedPosts } from "@/lib/content/load";
+import { renderPostBody } from "@/lib/content/render-body";
+import { articleJsonLd, postMetadata } from "@/lib/content/seo";
+import { formatPostDate } from "@/lib/content/text";
+import { site } from "@/lib/site";
 
-const BODIES: Record<string, { Body: () => React.ReactNode; toc: TocItem[] }> =
-  {
-    "rsc-mental-model": { Body: RscMentalModelBody, toc: RSC_TOC },
-  };
+export const dynamic = "force-static";
+export const dynamicParams = false;
 
-// Posts live in the database and are mutable via the admin CRUD; the primary
-// cache invalidation is `revalidatePath` (post.actions.ts / curation.actions.ts
-// on publish), `revalidate` is a 1h safety net (P1, Fase 10). No
-// `generateStaticParams` results means the build still needs no database
-// connection — every slug is rendered (and cached) on its first real request.
-export const revalidate = 3600;
-export const dynamicParams = true;
-
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  return [];
+export function generateStaticParams(): { slug: string }[] {
+  return getVisiblePosts().map((post) => ({ slug: post.slug }));
 }
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const post = getPost(slug);
+  if (!post) return {};
+  return postMetadata(post);
+}
+
 export default async function PostPage({ params }: PageProps) {
   const { slug } = await params;
-  const repository = getPostRepository();
-  const post = await getPostBySlug(repository, slug);
+  const posts = getVisiblePosts();
+  const post = posts.find((item) => item.slug === slug);
   if (!post) notFound();
 
-  const related = await getRelatedPosts(repository, slug, 2);
-  const body = BODIES[slug];
+  const body = await renderPostBody(post.body);
+  const related = relatedPosts(posts, slug, 2);
 
   return (
     <div>
       <ReadingProgress />
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD escapa "<" em articleJsonLd
+        dangerouslySetInnerHTML={{ __html: articleJsonLd(post) }}
+      />
 
       <div className="max-w-[1200px] mx-auto px-6 pt-12 pb-6">
         <Link
@@ -75,9 +78,18 @@ export default async function PostPage({ params }: PageProps) {
               className="font-mono text-[11px]"
               style={{ color: "var(--text-3)" }}
             >
-              {post.date} · {post.readMin} min de leitura
+              {post.dateLabel} · {post.readMin} min de leitura
+              {post.updatedLabel ? ` · atualizado em ${post.updatedLabel}` : ""}
             </span>
           </div>
+          {post.series ? (
+            <div
+              className="font-mono text-[11px] uppercase tracking-wider mb-3"
+              style={{ color: "var(--text-3)" }}
+            >
+              {post.series}
+            </div>
+          ) : null}
           <h1
             className="font-display font-semibold text-[42px] md:text-[48px] leading-[1.08] tracking-tight"
             style={{ color: "var(--text)", textWrap: "balance" }}
@@ -99,28 +111,59 @@ export default async function PostPage({ params }: PageProps) {
             </div>
             <div className="leading-tight">
               <div className="text-[13.5px]" style={{ color: "var(--text)" }}>
-                {post.author}
+                {site.author}
               </div>
               <div
                 className="text-[12px] font-mono"
                 style={{ color: "var(--text-3)" }}
               >
-                @kalleopinheiro
+                {site.authorHandle}
               </div>
             </div>
           </div>
 
+          {post.cover ? (
+            // biome-ignore lint/performance/noImgElement: a capa é opcional e pode ser uma URL externa
+            <img
+              src={post.cover}
+              alt={post.title}
+              className="mt-10 w-full rounded-lg"
+            />
+          ) : null}
+
           <div className="divider-fade my-10" />
 
-          <Prose>
-            {body ? (
-              <body.Body />
-            ) : (
-              <p style={{ color: "var(--text-2)" }}>
-                Este artigo ainda está em rascunho. Em breve.
-              </p>
-            )}
-          </Prose>
+          <Prose>{body}</Prose>
+
+          {post.sources && post.sources.length > 0 ? (
+            <section className="mt-12">
+              <h2
+                className="font-mono text-[11px] uppercase tracking-wider mb-4"
+                style={{ color: "var(--text-3)" }}
+              >
+                Fontes
+              </h2>
+              <ul className="space-y-3">
+                {post.sources.map((source) => (
+                  <li key={source.url} className="text-[14px]">
+                    <a
+                      href={source.url}
+                      style={{ color: "var(--text)" }}
+                      rel="noreferrer"
+                    >
+                      {source.title}
+                    </a>
+                    <div
+                      className="font-mono text-[11px] mt-1"
+                      style={{ color: "var(--text-3)" }}
+                    >
+                      {source.publisher} · {formatPostDate(source.date)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <div className="divider-fade my-14" />
 
@@ -138,11 +181,10 @@ export default async function PostPage({ params }: PageProps) {
             </div>
             <div>
               <div className="text-[14px]" style={{ color: "var(--text)" }}>
-                Escrito por <strong>{post.author}</strong>
+                Escrito por <strong>{site.author}</strong>
               </div>
               <div className="text-[13px]" style={{ color: "var(--text-2)" }}>
-                Eng. de software em São Paulo. Tópicos favoritos: sistemas, IA e
-                linguagens.
+                {site.authorBio}
               </div>
             </div>
           </div>
@@ -156,19 +198,19 @@ export default async function PostPage({ params }: PageProps) {
                 Leia também
               </div>
               <div className="grid md:grid-cols-2 gap-4">
-                {related.map((p) => (
+                {related.map((item) => (
                   <Link
-                    key={p.slug}
-                    href={`/posts/${p.slug}`}
+                    key={item.slug}
+                    href={`/posts/${item.slug}`}
                     className="block p-4 rounded-lg gradient-border card-hover"
                     style={{ background: "var(--surface)" }}
                   >
-                    <CategoryPill category={p.category} />
+                    <CategoryPill category={item.category} />
                     <div
                       className="font-display font-medium mt-2 text-[15.5px] leading-snug"
                       style={{ color: "var(--text)" }}
                     >
-                      {p.title}
+                      {item.title}
                     </div>
                   </Link>
                 ))}
@@ -178,7 +220,7 @@ export default async function PostPage({ params }: PageProps) {
         </article>
 
         <div className="hidden lg:block">
-          {body ? <ArticleTOC items={body.toc} /> : null}
+          {post.toc.length > 0 ? <ArticleTOC items={post.toc} /> : null}
         </div>
       </div>
     </div>

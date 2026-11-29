@@ -33,29 +33,9 @@ jobs:
             exit 1
           fi
 
-  build:
-    name: Build, Lint and Database
+  verify:
+    name: Lint, test, and build
     runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: blog
-          POSTGRES_PASSWORD: blog
-          POSTGRES_DB: blog
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U blog -d blog"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
-      AUTH_ADMIN_EMAIL: admin@blog.dev
-      AUTH_ADMIN_PASSWORD: ci-admin-password
 
     steps:
       - name: Checkout code
@@ -67,7 +47,7 @@ jobs:
           node-version: 24
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@v4
         with:
           version: 11.9.0
 
@@ -78,7 +58,7 @@ jobs:
           echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
       - name: Setup pnpm cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -86,14 +66,7 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       - name: Install dependencies
-        run: pnpm install
-
-      - name: Verify no npm/yarn lockfiles
-        run: |
-          if [ -f package-lock.json ] || [ -f yarn.lock ]; then
-            echo "ERROR: Found npm or yarn lockfile. This project uses pnpm exclusively."
-            exit 1
-          fi
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
         run: pnpm lint
@@ -101,180 +74,30 @@ jobs:
       - name: Lint Markdown
         run: pnpm lint:md
 
-      - name: Apply migrations
-        run: pnpm db:migrate
+      - name: Validate content
+        run: pnpm content:validate
 
-      - name: Seed database
-        run: pnpm db:seed
-
-      - name: Seed is idempotent (rerun must be a no-op)
-        run: pnpm db:seed
-
-      - name: Build
-        # Builds prerender pages from the database, so they run against the
-        # Postgres service via DATABASE_URL. Production sets its own URL.
-        run: pnpm build
-
-  unit-tests:
-    name: Unit Tests & Coverage
-    runs-on: ubuntu-latest
-
-    # No in-memory adapter exists anymore (Postgres is the only persistence
-    # mode) — Vitest's global setup migrates this service database itself
-    # (see __tests__/setup/global-setup.ts), so an explicit migrate step here
-    # keeps the job self-explanatory and fails fast on a broken migration.
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: blog
-          POSTGRES_PASSWORD: blog
-          POSTGRES_DB: blog
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U blog -d blog"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 11.9.0
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v3
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Apply migrations
-        run: pnpm db:migrate
-
-      - name: Run unit tests with coverage
+      - name: Unit tests and coverage
         run: pnpm test:coverage
 
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@v3
-        if: always()
-        with:
-          files: ./coverage/coverage-final.json
-          flags: unittests
-          name: codecov-umbrella
-          fail_ci_if_error: false
+      - name: Build
+        run: pnpm build
 
-  e2e:
-    name: E2E Tests (Playwright)
-    runs-on: ubuntu-latest
+      - name: Typecheck
+        run: pnpm typecheck
 
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: blog
-          POSTGRES_PASSWORD: blog
-          POSTGRES_DB: blog
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U blog -d blog"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
-    # Non-sensitive CI fixtures for the Postgres-backed E2E server. Resolution
-    # order: repository Variable → repository Secret → built-in default, so
-    # the job is green out of the box and your own value wins whether you
-    # store it under Settings → Secrets and variables → Actions → "Variables"
-    # OR "Secrets" (same E2E_* names the workflow already referenced under
-    # Cypress). AUTH_ADMIN_* (server-side, seeds/signs the admin session) is
-    # mirrored from the same E2E_ADMIN_* values the specs authenticate with.
-    env:
-      DATABASE_URL: postgres://blog:blog@localhost:5432/blog
-      AUTH_SECRET: ${{ vars.E2E_AUTH_SECRET || secrets.E2E_AUTH_SECRET || 'e2e-auth-secret-0123456789abcdef' }}
-      ROUTINES_API_KEY: ${{ vars.E2E_ROUTINES_API_KEY || secrets.E2E_ROUTINES_API_KEY || 'e2e-routines-key-0123456789abcdef' }}
-      AUTH_ADMIN_EMAIL: ${{ vars.E2E_ADMIN_EMAIL || secrets.E2E_ADMIN_EMAIL || 'admin@blog.dev' }}
-      AUTH_ADMIN_PASSWORD: ${{ vars.E2E_ADMIN_PASSWORD || secrets.E2E_ADMIN_PASSWORD || 'admin123' }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 11.9.0
-
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
+      - name: Link check
         run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v3
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
-
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Apply migrations
-        run: pnpm db:migrate
-
-      - name: Seed database (admin user)
-        run: pnpm db:seed
-
-      - name: Run E2E tests
-        run: pnpm test:e2e
-
-      - name: Upload Playwright report on failure
-        uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 7
+          pnpm exec next start > /tmp/next-start.log 2>&1 &
+          echo $! > /tmp/next.pid
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:3000/ >/dev/null; then
+              pnpm check:links
+              kill "$(cat /tmp/next.pid)" || true
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server did not start"
+          cat /tmp/next-start.log
+          exit 1

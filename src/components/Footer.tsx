@@ -1,9 +1,9 @@
 import { footer, footerClasses } from "@still-void/ui";
+import { site } from "@/lib/site";
 
 const LINKS = [
-  { href: "https://github.com/", label: "GITHUB" },
-  { href: "https://x.com/", label: "X / TWITTER" },
-  { href: "https://linkedin.com/", label: "LINKEDIN" },
+  { href: site.social.github, label: "GITHUB" },
+  { href: site.social.linkedin, label: "LINKEDIN" },
   { href: "/rss.xml", label: "RSS" },
 ];
 

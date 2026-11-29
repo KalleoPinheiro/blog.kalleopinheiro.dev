@@ -3,17 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostCard } from "@/components/PostCard";
-import { getCachedHomePosts } from "@/modules/posts/services/home-posts-cache";
-import { filterPostsByTagSlug } from "@/modules/posts/services/tag-index";
+import { getVisiblePosts, toCardPost } from "@/lib/content/load";
+import { filterPostsByTagSlug, summarizeTags } from "@/lib/tags";
 
-// Same deferred-SSG pattern as /posts/[slug]: no params at build time (so the
-// build needs no database), every tag rendered and cached on first request,
-// with a 1h revalidate safety net on top of the cached posts query.
-export const revalidate = 3600;
-export const dynamicParams = true;
+export const dynamic = "force-static";
+export const dynamicParams = false;
 
-export async function generateStaticParams(): Promise<{ tag: string }[]> {
-  return [];
+export function generateStaticParams(): { tag: string }[] {
+  return summarizeTags(getVisiblePosts()).map((tag) => ({ tag: tag.slug }));
 }
 
 interface PageProps {
@@ -24,19 +21,18 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { tag } = await params;
-  const posts = await getCachedHomePosts();
-  const result = filterPostsByTagSlug(posts, tag);
+  const result = filterPostsByTagSlug(getVisiblePosts(), tag);
   const label = result.tag ?? tag;
   return {
-    title: `#${label} — blog.kalleopinheiro.dev`,
+    title: `#${label}`,
     description: `Posts marcados com a tag ${label}.`,
+    alternates: { canonical: `/tags/${encodeURIComponent(tag)}` },
   };
 }
 
 export default async function TagPage({ params }: PageProps) {
   const { tag } = await params;
-  const posts = await getCachedHomePosts();
-  const result = filterPostsByTagSlug(posts, tag);
+  const result = filterPostsByTagSlug(getVisiblePosts().map(toCardPost), tag);
   if (!result.tag) notFound();
 
   return (

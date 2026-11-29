@@ -1,5 +1,8 @@
 # Plano de Hardening — Correção, Segurança e Performance
 
+> Arquivo histórico. Descreve o app com Postgres, curadoria e CMS, guardado na
+> tag `legacy-curation`. O blog atual é estático e não segue estas fases.
+
 ## Context
 
 Auditoria completa (3 frentes: segurança, performance, regras de negócio) do blog Next.js 16 com pipeline de curadoria por IA (`RawItem → Proposal → Draft → Post`). Postura geral é forte (auth em camadas, CAS + transações, zod em todas as boundaries, sem XSS/SQL injection), mas foram confirmados **7 gaps de regra de negócio**, **6 de segurança (hardening)** e **6 de performance**. Este plano corrige tudo em fases pequenas e independentemente mergeáveis — bugs de correção primeiro, depois segurança, depois performance.

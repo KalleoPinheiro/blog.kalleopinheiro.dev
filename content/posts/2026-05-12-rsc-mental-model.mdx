@@ -1,0 +1,112 @@
+---
+title: Um modelo mental honesto sobre React Server Components
+slug: rsc-mental-model
+date: "2026-05-12"
+status: published
+category: dev
+tags:
+  - React
+  - Next.js
+  - Performance
+excerpt: 'RSC não é só "renderizar no servidor". É uma fronteira nova entre dados, UI e cache — e a maioria dos tutoriais ainda explica como se fosse SSR clássico.'
+lang: pt-BR
+---
+
+<Lead>RSC não é só "renderizar no servidor". É uma fronteira nova entre dados, UI e cache — e a maioria dos tutoriais ainda explica como se fosse SSR clássico com pó mágico por cima.</Lead>
+
+<H2 id="sec-intro">Por que outro post sobre RSC?</H2>
+
+Já existem dezenas de artigos sobre Server Components. Quase todos explicam
+*como* usar — poucos explicam *onde* a abstração realmente vive. Este post é
+uma tentativa de descrever o modelo mental que eu queria ter tido há dois
+anos.
+
+Eu vou partir de uma única afirmação incômoda: o nome "Server Component" é
+ruim. Ele te leva a pensar que o componente roda num servidor, quando na
+prática ele descreve uma <strong style={{ color: "var(--text)" }}>fronteira de serialização</strong> — não um lugar de execução.
+
+<H2 id="sec-fronteira">A fronteira server/client</H2>
+
+Pense num arquivo TSX como uma equação. De um lado, código que pode tocar o
+sistema de arquivos, o banco de dados, segredos. Do outro, código que pode
+tocar o DOM, eventos do navegador, refs. RSC formaliza essa fronteira no
+nível do *módulo*, não do componente.
+
+```tsx title="app/posts/[slug]/page.tsx" highlight=7
+// app/posts/[slug]/page.tsx
+import { getPost } from '@/lib/posts';
+import { MDX } from '@/components/mdx';
+
+export default async function PostPage({ params }) {
+  const post = await getPost(params.slug);
+
+  // 'use cache' marca este componente como cacheável
+  // pelo runtime — nada precisa rodar no cliente.
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <MDX source={post.body} />
+    </article>
+  );
+}
+```
+
+O componente acima nunca é enviado ao cliente como JavaScript. O que chega é
+o *resultado* da sua execução, serializado num formato chamado RSC payload.
+Isso é o que muda o jogo: você ganha o direito de importar bibliotecas
+pesadas (ORMs, SDKs de IA, parsers de markdown) sem pagar nada em bundle.
+
+<Callout kind="aha">
+  A pergunta certa não é "isso roda no servidor ou no cliente?". É:{" "}
+  <em>"este módulo precisa cruzar a fronteira de serialização?"</em>
+</Callout>
+
+<H2 id="sec-dados">Dados ficam onde nasceram</H2>
+
+Uma das coisas mais subestimadas do RSC é como ele resolve o problema do{" "}
+<InlineCode>useEffect(fetch)</InlineCode> — aquele padrão em que você
+renderiza, faz uma chamada, mostra um spinner, e depois re-renderiza. Com
+RSC, você simplesmente lê os dados.
+
+```ts title="lib/posts.ts"
+// lib/posts.ts
+import { cache } from 'react';
+
+export const getPost = cache(async (slug: string) => {
+  const row = await db.posts.findUnique({ where: { slug } });
+  if (!row) throw new Error('not found');
+  return row;
+});
+```
+
+<InlineCode>cache()</InlineCode> aqui é request-scoped: chamar{" "}
+<InlineCode>getPost('foo')</InlineCode> três vezes na mesma request faz uma
+query só. É o tipo de otimização que costumava precisar de DataLoader e um
+pouco de fé.
+
+<H2 id="sec-cache">Cache: o componente esquecido</H2>
+
+Todo mundo fala da fronteira server/client. Quase ninguém fala que o RSC
+também redefine *onde o cache mora*. Você tem agora quatro camadas distintas
+— request memoization, data cache, full-route cache, router cache — cada uma
+com seu próprio TTL e suas próprias regras de invalidação.
+
+<Callout kind="warn">
+  Se você sente que "o Next está cachando coisas que eu não pedi", quase
+  sempre é a <em>Full Route Cache</em>. Ela é estática por padrão; basta uma
+  chamada não-determinística (cookies, headers, Date.now) para opt-out.
+</Callout>
+
+<H2 id="sec-quando">Quando NÃO usar RSC</H2>
+
+RSC é uma ferramenta para apps onde o servidor tem algo a oferecer: dados,
+segredos, computação pesada. Para um dashboard que vive em cima de uma API
+JSON e precisa ser interativo em todo lugar, você vai gastar energia lutando
+contra a fronteira em vez de aproveitá-la. Use o que faz sentido para o seu
+produto, não para o seu CV.
+
+<H2 id="sec-fim">Conclusão</H2>
+
+React Server Components não é a próxima evolução do SSR. É uma proposta
+diferente sobre onde código JavaScript deve viver — uma que vale a pena
+entender com calma, antes de adotar com pressa.

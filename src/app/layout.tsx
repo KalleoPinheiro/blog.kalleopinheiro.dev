@@ -4,6 +4,7 @@ import { JetBrains_Mono, Manrope, Sora } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { site } from "@/lib/site";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 // Ordem importa: os tokens e os componentes da lib primeiro, o globals.css
 // depois — é ele que declara os aliases legados e os overrides de fonte.
@@ -30,9 +31,31 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "blog.kalleopinheiro.dev",
-  description:
-    "Notas sobre engenharia, IA e os atalhos que quase funcionam — React, TypeScript, LLMs e arquitetura de sistemas.",
+  metadataBase: new URL(site.url),
+  title: {
+    default: site.name,
+    template: `%s — ${site.name}`,
+  },
+  description: site.description,
+  alternates: {
+    canonical: "/",
+    types: {
+      "application/rss+xml": "/rss.xml",
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: site.url,
+    siteName: site.name,
+    title: site.name,
+    description: site.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: site.name,
+    description: site.description,
+  },
   manifest: "/manifest.webmanifest",
 };
 
@@ -50,10 +73,6 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Os atributos renderizados no servidor já dão o tema certo para quem
-            chega pela primeira vez; este script roda antes da pintura e
-            reaplica a preferência de quem já visitou, eliminando o flash de
-            tema errado que existia antes. */}
         <ThemeScript storageKey={THEME_STORAGE_KEY} />
       </head>
       <body>
