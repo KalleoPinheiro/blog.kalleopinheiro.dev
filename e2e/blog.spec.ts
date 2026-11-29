@@ -14,6 +14,9 @@ test.describe("Dado o blog estático", () => {
     await expect(page.locator(".sv-header")).toBeVisible();
     await expect(page.locator(".sv-hero__title")).toBeVisible();
     await expect(page.locator(".sv-footer")).toBeVisible();
+    await expect(
+      page.getByText("Engenharia · IA · Sistemas — Uberlândia, BR"),
+    ).toBeVisible();
     await expect(page.locator(".sv-featured-card")).toHaveCount(1);
   });
 
@@ -52,6 +55,7 @@ test.describe("Dado o blog estático", () => {
 
   test("Deve linkar GitHub e LinkedIn na página sobre", async ({ page }) => {
     await page.goto("/sobre");
+    await expect(page.getByText(/escrevendo de Uberlândia, BR/)).toBeVisible();
     const main = page.getByRole("main");
     await expect(main.getByRole("link", { name: "GITHUB" })).toHaveAttribute(
       "href",

@@ -42,7 +42,7 @@ export default function OpenGraphImage() {
         Notas sobre engenharia, IA e os atalhos que quase funcionam.
       </div>
       <div style={{ display: "flex", fontSize: 24, color: "#8B8B96" }}>
-        {site.author} · São Paulo
+        {site.author} · {site.location}
       </div>
     </div>,
     { ...size },

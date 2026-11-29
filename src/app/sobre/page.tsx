@@ -37,9 +37,9 @@ export default function SobrePage() {
       >
         <p>
           Sou <span style={{ color: "var(--text)" }}>Kalleo Pinheiro</span> —
-          engenharia, IA e sistemas, escrevendo de São Paulo, BR. Este é um
-          caderno público sobre construção de software com React, TypeScript e
-          LLMs: notas sobre engenharia, IA e os atalhos que quase funcionam.
+          engenharia, IA e sistemas, escrevendo de {site.location}, BR. Este é
+          um caderno público sobre construção de software com React, TypeScript
+          e LLMs: notas sobre engenharia, IA e os atalhos que quase funcionam.
         </p>
         <p>
           Escrevo devagar, pensando em textos que durem mais que um ciclo de

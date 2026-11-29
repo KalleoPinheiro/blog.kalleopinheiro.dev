@@ -9,6 +9,9 @@ describe("Dado o Footer", () => {
 
     // Assert
     expect(screen.getByText("kalleo pinheiro")).toBeInTheDocument();
+    expect(
+      screen.getByText("Engenharia · IA · Sistemas — Uberlândia, BR"),
+    ).toBeInTheDocument();
   });
 
   it("Deve linkar para o feed RSS", () => {

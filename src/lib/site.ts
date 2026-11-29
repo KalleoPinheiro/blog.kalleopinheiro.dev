@@ -11,6 +11,7 @@ export const site = {
   authorHandle: "@kalleopinheiro",
   authorBio:
     "Eng. de software em Uberlândia. Tópicos favoritos: sistemas, IA e linguagens.",
+  location: "Uberlândia",
   locale: "pt-BR",
   social: {
     github: "https://github.com/KalleoPinheiro",
