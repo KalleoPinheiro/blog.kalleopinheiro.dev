@@ -25,8 +25,9 @@ pnpm start          # outro terminal
 pnpm check:links    # sitemap, post, RSS, OG, 404
 ```
 
-`pnpm test:e2e` sobe o `pnpm dev` e abre o Chromium do Playwright. Se o
-binário não estiver no cache do Playwright, aponte `PW_CHROMIUM_EXECUTABLE`.
+`pnpm test:e2e` sobe o `next start` (precisa de um `pnpm build` antes) e
+abre o Chromium do Playwright. Se o binário não estiver no cache, aponte
+`PW_CHROMIUM_EXECUTABLE`.
 
 `pnpm content:validate` rejeita frontmatter inválido, slug/data que não batem
 com o nome do arquivo, MDX que não compila, `content/sources.yml` quebrado e

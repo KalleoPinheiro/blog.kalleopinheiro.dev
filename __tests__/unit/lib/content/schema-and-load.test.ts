@@ -244,5 +244,30 @@ describe("Dado o loader de posts", () => {
     ]);
     expect(post?.body).toContain("fronteira de serialização");
     expect(posts.some((item) => item.slug === "prompt-as-code")).toBe(false);
+
+    const draft = posts.find((item) => item.slug === "rascunho-oculto");
+    expect(draft?.status).toBe("draft");
+    expect(draft && draft.date > (post?.date ?? "")).toBe(true);
+
+    const published = selectVisiblePosts(posts, { NODE_ENV: "production" });
+    expect(published.map((item) => item.slug)).toEqual(["rsc-mental-model"]);
+    expect(published[0]?.date).toBe("2026-05-12");
+  });
+
+  it("Deve citar o arquivo e o campo quando o frontmatter é inválido", () => {
+    let caught: unknown;
+    try {
+      parsePostFile(
+        FILE,
+        mdx(VALID_FRONTMATTER.replace("status: published", "status: archived")),
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ContentValidationError);
+    const message = (caught as Error).message;
+    expect(message).toContain(FILE);
+    expect(message).toContain("status");
   });
 });

@@ -86,8 +86,18 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E against the production server
+        run: pnpm test:e2e
+
       - name: Link check
         run: |
+          if command -v lsof >/dev/null && lsof -ti :3000 >/dev/null; then
+            kill $(lsof -ti :3000) || true
+            sleep 1
+          fi
           pnpm exec next start > /tmp/next-start.log 2>&1 &
           echo $! > /tmp/next.pid
           for _ in $(seq 1 40); do

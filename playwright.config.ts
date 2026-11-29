@@ -19,9 +19,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
+    // Production server. `pnpm build` has to have run first.
+    command: "pnpm exec next start",
     port: 3000,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 60_000,
   },
 });

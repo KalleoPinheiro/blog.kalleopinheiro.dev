@@ -42,6 +42,14 @@ async function main(): Promise<void> {
   if (!locs.some((loc) => loc.endsWith(POST_PATH))) {
     throw new Error("sitemap is missing the published post");
   }
+  for (const loc of locs) {
+    if (!loc.startsWith("https://blog.kalleopinheiro.dev")) {
+      throw new Error(`sitemap loc is not absolute: ${loc}`);
+    }
+    if (loc.includes("rascunho-oculto")) {
+      throw new Error("sitemap includes the draft");
+    }
+  }
 
   for (const loc of locs) {
     const path = new URL(loc).pathname;
@@ -81,6 +89,12 @@ async function main(): Promise<void> {
   if (!rss.includes(SENTENCE) && !rss.includes("fronteira de serializa")) {
     throw new Error("RSS feed does not include the article body");
   }
+  if (!rss.includes("https://blog.kalleopinheiro.dev/posts/rsc-mental-model")) {
+    throw new Error("RSS item link is not absolute");
+  }
+  if (rss.includes("rascunho-oculto")) {
+    throw new Error("RSS includes the draft");
+  }
 
   const sobre = await (await mustGet("/sobre")).text();
   if (!sobre.includes("https://github.com/KalleoPinheiro")) {
@@ -93,10 +107,34 @@ async function main(): Promise<void> {
     throw new Error("sobre still links to a placeholder X profile");
   }
 
+  if (homeHtml.includes("Rascunho que não deve aparecer")) {
+    throw new Error("home lists the draft");
+  }
+  await mustGet("/posts/rascunho-oculto", 404);
+
   await mustGet("/tags");
   await mustGet("/tags/react");
   await mustGet("/tags/nao-existe", 404);
   await mustGet("/posts/nao-existe", 404);
+  for (const route of [
+    "/admin",
+    "/admin/cms",
+    "/admin/curation",
+    "/login",
+    "/api/routines",
+    "/api/routines/ingest",
+    "/api/cms",
+    "/api/healthcheck",
+  ]) {
+    await mustGet(route, 404);
+  }
+
+  const png = Buffer.from(
+    await (await mustGet(`${POST_PATH}/opengraph-image`)).arrayBuffer(),
+  );
+  if (png.subarray(0, 4).toString("hex") !== "89504e47") {
+    throw new Error("opengraph image is not a PNG");
+  }
 
   console.log(`links ok: ${locs.length} sitemap url(s) on ${base}`);
 }
