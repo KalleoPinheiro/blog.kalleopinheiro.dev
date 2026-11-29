@@ -64,6 +64,13 @@ describe("Dado o CodeBlock", () => {
     expect(container).toHaveTextContent("const x = 1");
   });
 
+  it("Deve renderizar um bloco vazio quando não há código", () => {
+    const { container } = render(
+      <CodeBlock filename="vazio.ts">{undefined}</CodeBlock>,
+    );
+    expect(container.querySelectorAll("[data-line]")).toHaveLength(1);
+  });
+
   it("Deve ignorar a quebra de linha final do template literal", () => {
     // Arrange & Act
     const { container } = render(

@@ -52,6 +52,17 @@ feeds:
 x_accounts: ["OpenAI"]
 `),
     ).toThrow(ContentValidationError);
+    expect(() =>
+      parseSources(`
+feeds:
+  labs: ["notaurl"]
+  cloud: ["https://example.com/a"]
+  dev_platforms: ["https://example.com/b"]
+  eng_blogs: ["https://example.com/c"]
+  curation: ["https://example.com/d"]
+x_accounts: ["OpenAI"]
+`),
+    ).toThrow(/expected an http/);
   });
 });
 

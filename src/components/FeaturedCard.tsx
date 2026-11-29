@@ -2,7 +2,7 @@ import {
   featuredPostCard,
   featuredPostCardClasses,
   postCardClasses,
-} from "@still-void/ui";
+} from "@still-void/ui/react";
 import Link from "next/link";
 import type { Post } from "@/lib/posts";
 import { CategoryPill } from "./CategoryPill";

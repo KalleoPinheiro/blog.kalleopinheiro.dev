@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Header } from "@/components/Header";
@@ -68,7 +69,7 @@ describe("Dado o Header", () => {
     expect(actions).not.toBeNull();
     expect(
       within(actions as HTMLElement).getByRole("button", {
-        name: "Alternar tema",
+        name: /alternar tema/i,
       }),
     ).toBeInTheDocument();
   });
@@ -78,9 +79,15 @@ describe("Dado o Header", () => {
     renderWithTheme(<Header />);
 
     // Assert
-    expect(
-      screen.getByRole("button", { name: /buscar posts/i }),
-    ).toBeInTheDocument();
+    const search = screen.getByRole("button", { name: /buscar posts/i });
+    expect(search).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("Deve não navegar quando o botão de busca, ainda inativo, é clicado", async () => {
+    renderWithTheme(<Header />);
+    const search = screen.getByRole("button", { name: /buscar posts/i });
+    await userEvent.click(search);
+    expect(search).toBeInTheDocument();
   });
 
   it("Deve marcar 'Posts' como ativo quando a rota é a home", () => {

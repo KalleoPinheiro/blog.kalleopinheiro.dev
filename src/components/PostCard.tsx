@@ -1,4 +1,4 @@
-import { postCard, postCardClasses } from "@still-void/ui";
+import { postCard, postCardClasses } from "@still-void/ui/react";
 import Link from "next/link";
 import type { Post } from "@/lib/posts";
 import { CategoryPill } from "./CategoryPill";

@@ -23,7 +23,7 @@
     "test:ci": "pnpm lint && pnpm lint:md && pnpm content:validate && pnpm test:coverage && pnpm build && pnpm typecheck && pnpm test:e2e"
   },
   "dependencies": {
-    "@still-void/ui": "^1.1.1",
+    "@still-void/ui": "^3.5.1",
     "next": "16.4.6",
     "next-mdx-remote": "^6.0.0",
     "react": "19.2.4",
@@ -32,6 +32,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.2.0",
     "@mdx-js/mdx": "^3.1.1",
     "@playwright/test": "^1.61.1",
