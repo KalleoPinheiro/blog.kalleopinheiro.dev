@@ -9,9 +9,9 @@
 
    1. as fontes, que a lib nomeia mas não carrega (decisão dela: evitar um
       `@import` render-blocking) — o `next/font` carrega e nós ligamos os dois;
-   2. os aliases dos tokens legados (`--text`, `--surface`, …) usados pelo
-      admin e pelo CMS, que a lib não cobre. Nenhum valor é recopiado: tudo
-      deriva de `--sv-*`, então existe uma única fonte de verdade;
+   2. os aliases dos tokens legados (`--text`, `--surface`, …) que o blog
+      ainda usa no JSX. Nenhum valor é recopiado: tudo deriva de `--sv-*`,
+      então existe uma única fonte de verdade;
    3. o que a lib não tem: a paleta do tokenizer de código e as larguras de
       layout.
 

@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import { site } from "@/lib/site";
+import { summarizeTags } from "@/lib/tags";
+import type { PostDocument } from "./load";
+
+export function canonicalUrl(
+  post: Pick<PostDocument, "slug" | "canonical">,
+): string {
+  return post.canonical ?? `${site.url}/posts/${post.slug}`;
+}
+
+export function postMetadata(post: PostDocument): Metadata {
+  const url = canonicalUrl(post);
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      url,
+      title: post.title,
+      description: post.excerpt,
+      publishedTime: post.date,
+      modifiedTime: post.updated ?? post.date,
+      authors: [site.author],
+      tags: [...post.tags],
+      locale: "pt_BR",
+      siteName: site.name,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: post.title,
+      description: post.excerpt,
+    },
+  };
+}
+
+/** Article JSON-LD, safe to drop into a script tag (`<` is escaped). */
+export function articleJsonLd(post: PostDocument): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt,
+    datePublished: post.date,
+    dateModified: post.updated ?? post.date,
+    inLanguage: post.lang,
+    keywords: post.tags.join(", "),
+    author: {
+      "@type": "Person",
+      name: site.author,
+      url: `${site.url}/sobre`,
+    },
+    publisher: {
+      "@type": "Person",
+      name: site.author,
+      url: site.url,
+    },
+    mainEntityOfPage: canonicalUrl(post),
+    image: `${site.url}/posts/${post.slug}/opengraph-image`,
+    ...(post.series
+      ? {
+          isPartOf: {
+            "@type": "CreativeWorkSeries",
+            name: post.series,
+          },
+        }
+      : {}),
+  };
+  return JSON.stringify(data).replaceAll("<", "\\u003c");
+}
+
+export interface SitemapEntry {
+  readonly url: string;
+  readonly lastModified: string;
+}
+
+export function sitemapEntries(posts: readonly PostDocument[]): SitemapEntry[] {
+  const latest = posts[0]?.updated ?? posts[0]?.date ?? "2026-05-12";
+  const entries: SitemapEntry[] = [
+    { url: site.url, lastModified: latest },
+    { url: `${site.url}/sobre`, lastModified: latest },
+    { url: `${site.url}/tags`, lastModified: latest },
+  ];
+
+  for (const post of posts) {
+    entries.push({
+      url: `${site.url}/posts/${post.slug}`,
+      lastModified: post.updated ?? post.date,
+    });
+  }
+
+  for (const tag of summarizeTags(posts)) {
+    entries.push({
+      url: `${site.url}/tags/${encodeURIComponent(tag.slug)}`,
+      lastModified: latest,
+    });
+  }
+
+  return entries;
+}

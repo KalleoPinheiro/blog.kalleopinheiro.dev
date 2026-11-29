@@ -54,6 +54,16 @@ describe("Dado o CodeBlock", () => {
     expect(screen.getByRole("button", { name: /copiar/i })).toBeInTheDocument();
   });
 
+  it("Deve juntar filhos que o MDX entrega como lista ou elemento", () => {
+    const { container } = render(
+      <CodeBlock filename="a.ts">
+        {["const ", <span key="x">x</span>, " = 1"]}
+      </CodeBlock>,
+    );
+
+    expect(container).toHaveTextContent("const x = 1");
+  });
+
   it("Deve ignorar a quebra de linha final do template literal", () => {
     // Arrange & Act
     const { container } = render(

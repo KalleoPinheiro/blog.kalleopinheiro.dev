@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Sobre — blog.kalleopinheiro.dev",
+  title: "Sobre",
   description:
-    "Quem escreve este blog, o que ele cobre e como o conteúdo é produzido.",
+    "Quem escreve este blog, o que ele cobre e como um texto é publicado.",
+  alternates: { canonical: "/sobre" },
 };
+
+const LINKS = [
+  { href: site.social.github, label: "GITHUB" },
+  { href: site.social.linkedin, label: "LINKEDIN" },
+  { href: "/rss.xml", label: "RSS" },
+];
 
 export default function SobrePage() {
   return (
@@ -39,9 +47,9 @@ export default function SobrePage() {
           Components, prompts em produção e o dia a dia de manter software vivo.
         </p>
         <p>
-          Parte da curadoria de pautas passa por um pipeline de IA que descobre
-          artigos, propõe ideias e prepara rascunhos — mas nada é publicado sem
-          revisão e aprovação humana.
+          Um texto novo entra como um arquivo MDX no repositório. O preview da
+          Vercel é a revisão; o merge publica. A curadoria de pautas acontece
+          fora daqui — o site só guarda o que ficou.
         </p>
       </div>
 
@@ -52,18 +60,17 @@ export default function SobrePage() {
           borderTop: "1px dashed var(--border)",
         }}
       >
-        <a href="https://github.com/" style={{ opacity: 0.8 }}>
-          GITHUB
-        </a>
-        <a href="https://x.com/" style={{ opacity: 0.8 }}>
-          X / TWITTER
-        </a>
-        <a href="https://linkedin.com/" style={{ opacity: 0.8 }}>
-          LINKEDIN
-        </a>
-        <Link href="/rss.xml" style={{ opacity: 0.8 }}>
-          RSS
-        </Link>
+        {LINKS.map((link) =>
+          link.href.startsWith("/") ? (
+            <Link key={link.href} href={link.href} style={{ opacity: 0.8 }}>
+              {link.label}
+            </Link>
+          ) : (
+            <a key={link.href} href={link.href} style={{ opacity: 0.8 }}>
+              {link.label}
+            </a>
+          ),
+        )}
       </div>
     </main>
   );

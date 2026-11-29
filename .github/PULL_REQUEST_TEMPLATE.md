@@ -2,16 +2,18 @@
 
 ## Summary
 
-<!-- What does this PR do, and why? -->
+<!-- O que este PR faz, e por quê? -->
 
-## Definition of Done
+## Post (se este PR adiciona ou edita um MDX)
 
-<!-- See CONTRIBUTING.md → "Definition of Done". Check what applies. -->
+- [ ] As fontes usadas estão no frontmatter `sources` (título, URL, publisher, data)
+- [ ] O texto tem opinião do autor, não é só resumo do que foi lido
+- [ ] O preview da Vercel foi lido de ponta a ponta
+- [ ] As versões sociais estão em `content/social/<slug>/` (`linkedin.md`, `x-thread.md`), ou o PR diz que não há
 
-- [ ] Tests cover the new behavior; coverage gate holds (`pnpm test:coverage`)
-- [ ] `pnpm lint` and `pnpm lint:md` pass
-- [ ] Docs updated **in this PR** where affected (Phase H conformity):
-  - [ ] `AGENTS.md` — if structure or module conventions changed
-  - [ ] `specs/006-curation-pipeline/gaps-and-roadmap.md` — if a roadmap item advanced
-  - [ ] decisions recorded (`plan.md` / decisions log) — if a non-obvious choice was made
-  - [ ] N/A — this change doesn't affect documentation
+## Código (se este PR mexe em `src/` ou na ferramenta)
+
+- [ ] Testes cobrem o comportamento novo; o gate de cobertura segue de pé (`pnpm test:coverage`)
+- [ ] `pnpm lint` e `pnpm lint:md` passam
+- [ ] `pnpm content:validate` passa
+- [ ] Docs atualizados quando a estrutura ou o jeito de publicar mudou (`README.md`, `AGENTS.md`)

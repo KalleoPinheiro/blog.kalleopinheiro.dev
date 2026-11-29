@@ -1,0 +1,40 @@
+# Reference feeds for the external content radar.
+# The site does not render this file. CI validates the shape so it doesn't rot.
+# New posts still arrive as MDX pull requests — nothing here is ingested.
+
+feeds:
+  labs:
+    - https://openai.com/news/rss.xml
+    - https://deepmind.google/blog/rss.xml
+    - https://blog.google/technology/ai/rss/
+    - https://huggingface.co/blog/feed.xml
+  cloud:
+    - https://aws.amazon.com/blogs/machine-learning/feed/
+    - https://aws.amazon.com/blogs/aws/feed/
+    - https://blog.cloudflare.com/rss/
+  dev_platforms:
+    - https://github.blog/feed/
+    - https://github.blog/changelog/feed/
+    - https://vercel.com/atom
+    - https://nextjs.org/feed.xml
+    - https://react.dev/rss.xml
+    - https://devblogs.microsoft.com/feed/
+  eng_blogs:
+    - https://engineering.fb.com/feed/
+    - https://netflixtechblog.com/feed
+    - https://stripe.com/blog/feed.rss
+    - https://martinfowler.com/feed.atom
+  curation:
+    - https://simonwillison.net/atom/everything/
+    - https://latent.space/feed
+    - https://blog.bytebytego.com/feed
+    - "https://hnrss.org/frontpage?points=200"
+x_accounts:
+  - OpenAI
+  - AnthropicAI
+  - GoogleDeepMind
+  - awscloud
+  - vercel
+  - github
+  - nextjs
+  - reactjs

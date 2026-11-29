@@ -3,13 +3,16 @@ import {
   Sidebar as StillVoidSidebar,
 } from "@still-void/ui/react";
 import Link from "next/link";
-import { TAGS } from "@/lib/posts";
+import { getVisiblePosts } from "@/lib/content/load";
+import { summarizeTags } from "@/lib/tags";
 
 /**
  * Estrutura vem do `Sidebar`/`SidebarSection` do design system; o conteúdo
  * (/now, nuvem de tags, newsletter) é do blog e entra como children.
  */
 export function Sidebar() {
+  const tags = summarizeTags(getVisiblePosts());
+
   return (
     <StillVoidSidebar>
       <SidebarSection title="/now">
@@ -21,16 +24,16 @@ export function Sidebar() {
           <span style={{ color: "var(--text)" }}>
             arquitetura de prompts em produção
           </span>
-          , e migrando este blog para um pipeline 100% MDX + RSC.
+          . Os posts daqui entram como MDX, num pull request.
         </p>
       </SidebarSection>
 
       <SidebarSection title="Tags">
         <div className="flex flex-wrap gap-2">
-          {TAGS.map((tag) => (
+          {tags.map(({ tag, slug }) => (
             <Link
-              key={tag}
-              href={`/tags/${tag.toLowerCase()}`}
+              key={slug}
+              href={`/tags/${encodeURIComponent(slug)}`}
               className="px-2.5 py-1 rounded-md text-[12px] gradient-border card-hover"
               style={{ background: "var(--surface)", color: "var(--text-2)" }}
             >

@@ -1,13 +1,26 @@
 import { CodeBlock as StillVoidCodeBlock } from "@still-void/ui/react";
 import { CopyButton } from "@still-void/ui/react/client";
+import type { ReactNode } from "react";
 import { tokenize } from "./code-highlight";
+
+function codeText(children: ReactNode): string {
+  if (typeof children === "string" || typeof children === "number") {
+    return String(children);
+  }
+  if (Array.isArray(children)) return children.map(codeText).join("");
+  if (children && typeof children === "object" && "props" in children) {
+    const element = children as { props?: { children?: ReactNode } };
+    return codeText(element.props?.children);
+  }
+  return "";
+}
 
 interface CodeBlockProps {
   filename: string;
   lang?: string;
   /** Linhas (1-indexadas) que ganham fundo de destaque. */
   highlight?: number[];
-  children: string;
+  children: ReactNode;
 }
 
 /**
@@ -22,7 +35,7 @@ export function CodeBlock({
   highlight = [],
   children,
 }: CodeBlockProps) {
-  const raw = children.replace(/\n$/, "");
+  const raw = codeText(children).replace(/\n$/, "");
   const lines = raw.split("\n");
 
   return (

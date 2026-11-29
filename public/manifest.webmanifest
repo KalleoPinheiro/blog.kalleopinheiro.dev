@@ -1,12 +1,12 @@
 {
   "name": "blog.kalleopinheiro.dev",
-  "short_name": "Blog Admin",
-  "description": "Painel de curadoria do blog.kalleopinheiro.dev",
+  "short_name": "Blog",
+  "description": "Notas sobre engenharia, IA e os atalhos que quase funcionam.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#0A0A0C",
+  "theme_color": "#0A0A0C",
   "icons": [
     {
       "src": "/icon.svg",
