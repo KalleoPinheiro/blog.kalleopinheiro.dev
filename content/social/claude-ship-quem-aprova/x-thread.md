@@ -1,3 +1,3 @@
-Dá para deixar o merge seguro sem o Claude Ship, se o harness existir: testes, CI, gates. O Ship é um jeito, não a condição. Eu deixaria o agente aprovar o rotineiro. Sem validação, não.
+Mesmo sem o Claude Ship dá para mergear, com harness e estrutura sólida. Delegar para IA não é o problema, e sim deixar passar sem supervisão. Eu deixaria o agente aprovar o rotineiro.
 
 https://blog.kalleopinheiro.com.br/posts/claude-ship-quem-aprova
