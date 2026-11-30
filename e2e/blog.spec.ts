@@ -29,10 +29,10 @@ test.describe("Dado o blog estático", () => {
     });
 
     await page.locator(".sv-featured-card__title a").click();
-    await page.waitForURL("**/posts/rsc-mental-model");
+    await page.waitForURL("**/posts/claude-ship-quem-aprova");
 
     await expect(page.locator(".sv-prose")).toBeVisible();
-    await expect(page.locator("#sec-fronteira")).toBeVisible();
+    await expect(page.locator("#sec-gates")).toBeVisible();
     expect(
       await page.evaluate(
         () => (window as unknown as { __noReload?: boolean }).__noReload,
