@@ -251,10 +251,11 @@ describe("Dado o loader de posts", () => {
 
     const published = selectVisiblePosts(posts, { NODE_ENV: "production" });
     expect(published.map((item) => item.slug)).toEqual([
+      "codigo-ia-gargalo-engenharia",
       "claude-ship-quem-aprova",
       "rsc-mental-model",
     ]);
-    expect(published[0]?.date).toBe("2026-11-29");
+    expect(published[0]?.date).toBe("2026-11-30");
     expect(draft && draft.date > (published[0]?.date ?? "")).toBe(true);
   });
 
