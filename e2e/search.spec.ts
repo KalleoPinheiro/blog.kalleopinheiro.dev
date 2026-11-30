@@ -87,7 +87,7 @@ test.describe("Dado a busca", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Buscar posts").fill("rsc");
-    await dialog.getByRole("link").click();
+    await dialog.locator('a[href="/posts/rsc-mental-model"]').click();
     await expect(page).toHaveURL(/\/posts\/rsc-mental-model$/);
   });
 });

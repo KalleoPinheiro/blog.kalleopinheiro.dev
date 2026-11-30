@@ -1,0 +1,78 @@
+---
+title: O agente deve usar a UI ou ir direto à API?
+slug: agente-ui-ou-api
+date: "2026-11-30"
+status: published
+category: dev
+tags:
+  - WebMCP
+  - UI
+  - Agentes
+excerpt: 'Devon Govett perguntou por que um agente usaria uma UI feita para gente em vez de ir à API ou ao MCP. Eu exporia WebMCP no front mesmo assim: a tela é onde a entrega se valida de ponta a ponta, com um cuidado a mais de segurança.'
+sources:
+  - title: "Honest question: why should agents use UIs built for humans"
+    url: https://x.com/devongovett/status/2125414201531437352
+    publisher: X
+    date: "2026-11-25"
+  - title: WebMCP
+    url: https://developer.chrome.com/docs/ai/webmcp
+    publisher: Chrome for Developers
+    date: "2026-05-18"
+  - title: Introducing UI SDK
+    url: https://ui-sdk.dev/docs/core/changelog/introducing-ui-sdk
+    publisher: UI SDK
+    date: "2026-11-12"
+lang: pt-BR
+---
+
+<Lead>Eu exporia ferramentas WebMCP no front, além de MCP no backend. Sim, com certeza. A UI continua necessária onde a validação é real e a entrega fecha de ponta a ponta.</Lead>
+
+<H2 id="sec-pergunta">A pergunta do Devon Govett</H2>
+
+Em 25 de novembro de 2026, Devon Govett, criador do Parcel e do React Aria, [perguntou no X](https://x.com/devongovett/status/2125414201531437352) por que um agente deveria usar uma interface feita para gente. Se API ou ferramenta MCP chega no backend com menos passo, e os dois caminhos dão trabalho para quem implementa, qual o motivo de ficar na camada de UI.
+
+No fio ele esclarece que fala de WebMCP: anotar uma UI que já existe para humanos melhora o "computer use" do agente, e mesmo assim ele pergunta por que não pular a UI inteira.
+
+A pergunta é boa. Eu desenho interface. Uso IA no dia a dia em aplicações de larga escala em produção, e o lugar em que essa dúvida fica concreta é um catálogo, um carrinho, um checkout. Marketplace e e-commerce. A pessoa não comprou o JSON. Comprou o que a tela mostrou.
+
+<H2 id="sec-webmcp">O que o WebMCP faz na página</H2>
+
+O [WebMCP](https://developer.chrome.com/docs/ai/webmcp), documentado pelo Chrome, é uma proposta de padrão para a página declarar ferramentas estruturadas para agentes. Em vez de o agente olhar um botão ou um campo e adivinhar a função, o site diz para que aquilo serve. A documentação chama de actuation o gesto de simular clique e digitação, como se fosse a pessoa. Uma ferramenta declarada troca essa cadeia de palpites por uma chamada com entrada e saída descritas em JSON Schema.
+
+Dá para registrar a ferramenta em JavaScript (API imperativa) ou anotar um formulário HTML (API declarativa). A página também pode contar o estado atual, para o agente saber o que dá para acionar naquele momento. O origin trial começa no Chrome 149. Em desenvolvimento local, a flag é `chrome://flags/#enable-webmcp-testing`. React, Angular e Vue têm suporte experimental.
+
+A própria doc marca o limite. A API foi pensada para o browser local, com uma pessoa no circuito. Ações sensíveis, como uma compra, podem pedir um diálogo de confirmação. Ferramenta em iframe de outra origem fica desligada, a menos que o iframe receba `allow="tools"`. A política `tools` vale `self` por padrão. E o cliente só descobre a ferramenta se visitar a página. Não é um catálogo remoto que o agente consulta sem abrir o site.
+
+<H2 id="sec-uisdk">O UI SDK</H2>
+
+Em 12 de novembro de 2026 saiu o [UI SDK](https://ui-sdk.dev/docs/core/changelog/introducing-ui-sdk). É uma biblioteca TypeScript de comportamentos de interface, feita para agentes também montarem e usarem componentes. O anúncio fala em mais de 50 desses blocos: foco com setas (`createRovingFocus`), busca por digitação (`createTypeahead`), popup (`createPopup`), entre outros. Os mesmos comportamentos viram uma biblioteca de componentes, também com mais de 50 peças, em React, Vue, Svelte, Solid e Web Components. O estilo fica com quem consome.
+
+Para o agente usar a tela, o SDK expõe `createAgent`. O exemplo da doc recebe um `allow` que olha componente, rótulo e ação, e só então deixa seguir. `agent.snapshot()` lê a página. `agent.act()` dispara o passo, no caso um `setValue` num select. Para o agente do browser, `registerTools` publica essas ações via WebMCP.
+
+Um lado da conversa diz para ir à API. O outro constrói a UI já pensando que um agente vai apertar, digitar e escolher, dentro de uma permissão que você declara.
+
+<H2 id="sec-fronteira">A fronteira entre o dado e o que a pessoa vê</H2>
+
+No post [Um modelo mental honesto sobre React Server Components](/posts/rsc-mental-model) eu tratei a fronteira entre o que pode tocar dado e o que vira interface. Aqui o agente esbarra na mesma linha, por outro motivo.
+
+Num marketplace, a API de catálogo devolve preço, estoque e uma lista de ofertas. A tela aplica cupom, frete, imposto, o aviso de que o anúncio é de outro vendedor, e o botão que a pessoa entende como "comprar isto". Se o agente fala só com a API, ele pode fechar um pedido que a pessoa nunca viu na forma em que a loja se comprometeu a mostrar. A validação real, para mim, é essa: o que o usuário recebe é o que foi renderizado, não o payload cru.
+
+A entrega de ponta a ponta também mora aí. Filtro, carrinho, revisão do pedido, confirmação. Cada passo deixa um estado que a pessoa (e o suporte, e o agente, se a página declarar a ferramenta) consegue apontar. WebMCP ainda diz que a ferramenta executa na página, de forma visível, para a pessoa confiar que a tarefa acabou como esperado. Pular para o backend tira esse rastro da tela.
+
+Eu exporia as duas coisas. MCP no backend para o que é dado e permissão de sistema. WebMCP no front para a ação que a interface já sabe fazer: filtrar, escolher variante, montar o carrinho, pedir confirmação antes de pagar. A doc do Chrome usa exemplos nessa linha, como `filter_results`, `date_pick` e `submit_application`, e lembra que compra pode exigir o diálogo com a pessoa.
+
+<H2 id="sec-ui">Onde a UI continua, e o cuidado de segurança</H2>
+
+Isso muda como eu desenho componente hoje? Não necessariamente. Um select, um dialog, um campo de quantidade continuam com o mesmo contrato para teclado, foco e leitor de tela. O UI SDK, aliás, monta esses comportamentos (foco, popup, ARIA) e só então oferece a porta para o agente. A base acessível não vira outra coisa porque agora existe uma segunda chamada.
+
+O cuidado a mais é de segurança. `createAgent` só age se o `allow` deixar. No WebMCP, ferramenta sensível pede confirmação, e iframe de terceiro não registra ferramenta sozinho. Num checkout eu não publicaria uma ação `pagar` sem esse passo visível. Também não registraria uma ferramenta que altera pedido fora do que a sessão já pode fazer. O agente autenticado como a pessoa não ganha um atalho que a pessoa não teria.
+
+No [EstomaSysTech](https://github.com/KalleoPinheiro/estomasystech), o sistema de gestão clínica que eu construo e opero, a regra de auth já falha fechado: sem segredo de autenticação, a resposta é 503, e não existe modo sem login. A tela é o que a equipe e o portal do paciente conferem. Uma ferramenta na página poderia preencher um formulário que a interface já tem. O que eu não faria é gravar sem a mesma tela mostrar o resultado e sem a mesma autorização que o botão já exige. A UI, nesse caso, é o lugar em que a entrega se confere.
+
+Em loja a tradução é direta. O agente pode chamar `filter_results` em vez de caçar o checkbox no DOM. O preço que segue para o pagamento é o que o componente de resumo mostrou. Se a ferramenta e o componente divergirem, o bug está na ferramenta, e a pessoa vê na hora porque a execução é na página.
+
+<H2 id="sec-fim">API para o dado, UI para o que foi entregue</H2>
+
+Devon tem razão no custo: anotar a UI também é trabalho, e uma API bem feita evita uma cadeia de cliques frágeis. Eu ainda exporia WebMCP no front, junto com MCP no backend. A tela é onde eu valido de verdade o que a pessoa recebe, e onde o fluxo fecha, do filtro até a confirmação.
+
+O desenho do componente não precisa virar outro. Precisa de uma lista curta do que o agente pode disparar, e do que continua pedindo a pessoa na frente da tela.
