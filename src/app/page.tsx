@@ -20,12 +20,12 @@ export default function Home() {
         <div
           className={
             rest.length > 0
-              ? "mt-14 grid grid-cols-1 md:grid-cols-[1fr_320px] gap-12"
-              : "mt-14 md:flex md:justify-end"
+              ? "mt-14 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-12"
+              : "mt-14 lg:flex lg:justify-end"
           }
         >
           {rest.length > 0 ? (
-            <section>
+            <section className="min-w-0">
               <div className="flex items-end justify-between mb-6">
                 <h2
                   className="font-display font-semibold text-[22px]"
@@ -48,7 +48,7 @@ export default function Home() {
               </PostGrid>
             </section>
           ) : null}
-          <div className={rest.length > 0 ? undefined : "w-full md:w-[320px]"}>
+          <div className={rest.length > 0 ? undefined : "w-full lg:w-[320px]"}>
             <Sidebar />
           </div>
         </div>

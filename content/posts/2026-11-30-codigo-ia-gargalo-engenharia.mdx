@@ -1,0 +1,62 @@
+---
+title: Com 98% do código gerado por IA, o gargalo mudou de lugar
+slug: codigo-ia-gargalo-engenharia
+date: "2026-11-30"
+status: published
+category: carreira
+tags:
+  - Carreira
+  - IA
+  - Engenharia
+excerpt: 'Simon Willison disse no Lenny''s Podcast que 98% do código que escreve hoje vem de agentes de IA. Quando gerar sintaxe fica barato, o trabalho de engenharia se concentra em especificação, revisão de diffs, triagem de segurança e contexto de produto.'
+sources:
+  - title: "Coding is solved—now what do we do?"
+    url: https://www.lennysnewsletter.com/p/coding-is-solved-now-what-do-we-do
+    publisher: Lenny's Newsletter
+    date: "2026-11-29"
+  - title: Three LLM inflection points in twelve months
+    url: https://simonwillison.net/2026/Nov/24/llm-inflection-points/
+    publisher: Simon Willison's Weblog
+    date: "2026-11-24"
+lang: pt-BR
+---
+
+<Lead>Com 98% do código escrito por agentes, o trabalho de engenharia mudou para especificação, revisão de diffs e triagem de segurança.</Lead>
+
+<H2 id="sec-entrevista">O número que Simon Willison colocou na mesa</H2>
+
+No dia 29 de novembro de 2026, foi ao ar a entrevista de Simon Willison no [Lenny's Podcast](https://www.lennysnewsletter.com/p/coding-is-solved-now-what-do-we-do) com o título "Coding is solved—now what do we do?". Willison contou que cerca de 98% do código que escreveu nos últimos seis meses foi gerado por agentes de IA. Ele também citou o ritmo dentro de laboratórios como OpenAI e Anthropic, onde 80% a 90% do código usado pelos pesquisadores para treinar novos modelos já sai de agentes.
+
+Cinco dias antes, em 24 de novembro, ele havia publicado em seu blog [Three LLM inflection points in twelve months](https://simonwillison.net/2026/Nov/24/llm-inflection-points/), um resumo da palestra que apresentou no AI Engineer Code Summit. O texto marca três viradas no último ano: agentes de código confiáveis a partir de novembro de 2025 com Claude Opus 4.5 e GPT-5.1, modelos proativos em meados de 2026 capazes de montar os próprios scripts de depuração, e o salto no fim do ano na geração de gráficos 2D e 3D editáveis via código.
+
+A frase "coding is solved" exagera no rótulo, mas aponta uma mudança concreta: escrever sintaxe, montar boilerplate e portar módulos entre stacks deixou de consumir a maior fatia do dia.
+
+<H2 id="sec-gargalo">O gargalo saiu do teclado</H2>
+
+No meu trabalho diário construindo e operando sistemas web em produção, o tempo deixou de ir embora na digitação. Quando um agente abre um pull request em poucos minutos, a fila se acumula em outras etapas: definir o requisito sem ambiguidade, revisar o diff com critério e manter a suíte de testes honesta.
+
+Willison menciona o uso de TDD (vermelho, verde e refatoração) junto de agentes. Faz sentido na prática. Sem um teste que falhe antes da mudança e sem um CI que barre regressão, o agente entrega código que compila e quebra silenciosamente uma regra de negócio ou uma migração de banco.
+
+Há um segundo gargalo que cresceu na mesma velocidade: triagem de segurança. Ferramentas automatizadas abrem alertas e pull requests de vulnerabilidade mais rápido do que times humanos conseguem avaliar, enquanto o isolamento de agentes autônomos ainda tem brechas. Produzir código rápido sem controle de escopo multiplica o volume de revisão que alguém precisa absorver.
+
+<H2 id="sec-juniores-seniores">O aperto para quem começa e o peso em quem revisa</H2>
+
+Essa mudança bate de forma diferente em cada etapa da carreira. Vagas de entrada voltadas a fechar tickets rotineiros, escrever CRUD repetitivo e corrigir bugs simples encolheram porque um agente resolve esse escopo por uma fração do custo.
+
+Para quem está começando, o risco técnico é aceitar o primeiro diff que passa no build sem entender por que funcionou. O critério de engenharia costuma nascer de depurar premissas erradas, ler stack traces e lidar com efeitos colaterais em banco e cache. Pular essa etapa deixa o desenvolvedor dependente do modelo na hora em que o erro foge do padrão.
+
+Do lado sênior, a cobrança mudou de direção. O trabalho se concentra em desenhar fronteiras limpas entre módulos, revisar um volume maior de alterações geradas por humanos ou agentes e assumir incidentes em produção quando um caso de borda escapa.
+
+<H2 id="sec-produto-fde">Produto, distribuição e o espaço do FDE</H2>
+
+Na entrevista ao Lenny, Willison brincou que desenvolvedores costumavam procurar um cofundador técnico e agora precisam de um cofundador de marketing. Como construir e colocar um software no ar ficou barato, ter o código pronto deixou de segurar a concorrência. Distribuição e entendimento do problema passaram a pesar mais.
+
+Dentro de empresas de tecnologia, o efeito aparece na busca por perfis híbridos, como engenheiros orientados a produto e Forward-Deployed Engineers (FDEs). Esse profissional trabalha perto da operação do cliente, descobre onde o processo trava e adapta o sistema até resolver o problema na ponta. Agentes aceleram a implementação, mas ainda dependem de alguém que saiba qual problema vale resolver.
+
+<H2 id="sec-pratica">O que continua pagando conta na carreira</H2>
+
+Três práticas continuam definindo quem segura um sistema em produção:
+
+- Especificar antes de delegar. Escrever contratos, regras de negócio e critérios de aceite antes de pedir o código reduz retrabalho e evita que o agente preencha lacunas com suposições erradas.
+- Revisar com foco em risco. Concentrar leitura em autenticação, permissões, migrações de banco, limites de rede e testes que validam comportamento de verdade, tratando "compilou" apenas como pré-requisito.
+- Operar o que sobe para produção. Acompanhar observabilidade, plano de rollback, custo de infraestrutura e efeito no usuário final fecha o ciclo que um gerador de código sozinho deixa aberto.
