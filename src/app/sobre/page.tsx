@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { siteJsonLd } from "@/lib/content/seo";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -18,6 +19,11 @@ const LINKS = [
 export default function SobrePage() {
   return (
     <main className="max-w-[720px] mx-auto px-6 pt-12 pb-20">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD escapa "<" em siteJsonLd
+        dangerouslySetInnerHTML={{ __html: siteJsonLd() }}
+      />
       <div
         className="font-mono text-[11px] uppercase tracking-wider mb-3"
         style={{ color: "var(--text-3)" }}
