@@ -8,6 +8,7 @@ minimumReleaseAgeExclude:
 
 overrides:
   baseline-browser-mapping: 2.11.41
+  katex: ^0.18.2
   postcss: ^8.5.18
   esbuild@<0.24.3: ^0.25.12
   markdown-it: ^14.3.3
