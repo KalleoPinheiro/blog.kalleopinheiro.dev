@@ -204,9 +204,24 @@ describe("Dado o loader de posts", () => {
   it("Deve destacar o post mais recente e relacionar pela categoria", () => {
     // Arrange
     const posts = [
-      document({ slug: "novo", date: "2026-05-12", category: "dev" }),
-      document({ slug: "velho", date: "2026-04-02", category: "dev" }),
-      document({ slug: "ia", date: "2026-04-01", category: "ia" }),
+      document({
+        slug: "novo",
+        date: "2026-05-12",
+        category: "dev",
+        tags: ["React"],
+      }),
+      document({
+        slug: "velho",
+        date: "2026-04-02",
+        category: "dev",
+        tags: ["React"],
+      }),
+      document({
+        slug: "ia",
+        date: "2026-04-01",
+        category: "ia",
+        tags: ["LLM"],
+      }),
     ];
 
     // Act
@@ -221,6 +236,48 @@ describe("Dado o loader de posts", () => {
     ]);
     expect(toCardPost(visible[0]).date).toBe("12 Mai 2026");
     expect(toCardPost(visible[0]).author).toBe("Kalleo Pinheiro");
+  });
+
+  it("Deve pontuar tags em comum e desempatar pelo post mais recente", () => {
+    // Arrange
+    const posts = [
+      document({
+        slug: "atual",
+        date: "2026-05-01",
+        category: "dev",
+        tags: ["React", "Next.js"],
+      }),
+      document({
+        slug: "mesma-categoria",
+        date: "2026-04-01",
+        category: "dev",
+        tags: ["CSS"],
+      }),
+      document({
+        slug: "tags-novas",
+        date: "2026-06-01",
+        category: "ia",
+        tags: ["React", "Next.js"],
+      }),
+      document({
+        slug: "tags-velhas",
+        date: "2026-01-01",
+        category: "ia",
+        tags: ["React", "Next.js"],
+      }),
+      document({
+        slug: "nada",
+        date: "2026-07-01",
+        category: "ts",
+        tags: ["CSS"],
+      }),
+    ];
+
+    // Act
+    const related = relatedPosts(posts, "atual", 3).map((post) => post.slug);
+
+    // Assert — duas tags (2) vencem a categoria sozinha (1); a data desempata.
+    expect(related).toEqual(["tags-novas", "tags-velhas", "mesma-categoria"]);
   });
 
   it("Deve publicar o post migrado de RSC com o sumário original", () => {

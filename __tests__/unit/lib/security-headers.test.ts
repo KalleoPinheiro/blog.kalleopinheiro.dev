@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { securityHeaders } from "@/lib/security-headers";
+import { discardCspReport, securityHeaders } from "@/lib/security-headers";
 
 const byKey = (key: string) =>
   securityHeaders.find((header) => header.key === key)?.value;
@@ -34,7 +34,7 @@ describe("Dado o securityHeaders", () => {
     }
   });
 
-  it("Deve manter o CSP em Report-Only, sem endpoint de reporte removido", () => {
+  it("Deve manter o CSP em Report-Only e reportar para a própria origem", () => {
     const csp = byKey("Content-Security-Policy-Report-Only");
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self'");
@@ -43,7 +43,10 @@ describe("Dado o securityHeaders", () => {
     expect(csp).toContain("font-src 'self'");
     expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).not.toContain("report-uri");
+    expect(csp).toContain("report-uri /csp-report");
+    expect(csp).toContain("report-to csp-endpoint");
+    expect(byKey("Reporting-Endpoints")).toBe('csp-endpoint="/csp-report"');
     expect(byKey("Content-Security-Policy")).toBeUndefined();
+    expect(discardCspReport().status).toBe(204);
   });
 });

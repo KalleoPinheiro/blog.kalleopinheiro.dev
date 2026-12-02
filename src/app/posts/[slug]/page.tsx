@@ -41,7 +41,7 @@ export default async function PostPage({ params }: PageProps) {
   const related = relatedPosts(posts, slug, 2);
 
   return (
-    <div>
+    <main>
       <ReadingProgress />
       <script
         type="application/ld+json"
@@ -223,6 +223,6 @@ export default async function PostPage({ params }: PageProps) {
           {post.toc.length > 0 ? <ArticleTOC items={post.toc} /> : null}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

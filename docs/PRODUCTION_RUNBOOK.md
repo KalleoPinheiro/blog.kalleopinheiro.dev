@@ -35,5 +35,5 @@ Push, Telegram, rotinas e chaves de LLM. Pode sair:
 - `https://blog.kalleopinheiro.com.br/` abre sem login.
 - `/posts/rsc-mental-model` mostra o texto.
 - `/sitemap.xml`, `/robots.txt`, `/rss.xml` e
-  `/posts/rsc-mental-model/opengraph-image` respondem.
+  `/posts/rsc-mental-model/opengraph-image/post` respondem.
 - O RSS traz o corpo do artigo (`content:encoded`), não só o excerpt.

@@ -31,6 +31,7 @@ test.describe("Dado a acessibilidade das páginas públicas", () => {
       page,
     }) => {
       await page.goto(path);
+      await expect(page.getByRole("main")).toHaveCount(1);
       const results = await new AxeBuilder({ page }).analyze();
       const blocking = results.violations.filter(
         (violation) =>

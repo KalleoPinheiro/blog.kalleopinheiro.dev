@@ -12,9 +12,9 @@ export default function Home() {
   const { featured, rest } = splitFeatured(posts);
 
   return (
-    <div>
+    <main>
       <Hero />
-      <main className="max-w-[1200px] mx-auto px-6">
+      <div className="max-w-[1200px] mx-auto px-6">
         {featured ? <FeaturedCard post={featured} /> : null}
 
         <div
@@ -52,7 +52,7 @@ export default function Home() {
             <Sidebar />
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
