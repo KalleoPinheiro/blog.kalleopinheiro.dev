@@ -2,8 +2,7 @@ import type { AccentName } from "@still-void/ui/react";
 import type { CategoryKey } from "@/lib/content/schema";
 import type { TocItem } from "@/lib/content/text";
 
-export type { CategoryKey };
-export type { TocItem };
+export type { CategoryKey, TocItem };
 
 export interface Category {
   label: string;

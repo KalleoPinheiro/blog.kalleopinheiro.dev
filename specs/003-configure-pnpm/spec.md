@@ -8,7 +8,7 @@
 
 **Input**: User description: "set pnpm as package manager by default, remember update docs and specs from the project"
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Configure Project for pnpm (Priority: P1)
 
@@ -63,7 +63,7 @@ Project CI/CD pipelines use pnpm consistently to prevent lockfile conflicts.
 - How does pnpm handle monorepo workspaces if the project expands in the future?
 - What if a dependency requires npm-specific scripts or configurations?
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -81,7 +81,7 @@ Project CI/CD pipelines use pnpm consistently to prevent lockfile conflicts.
 - **package.json**: Project manifest with dependencies, scripts, and metadata (unchanged, pnpm-compatible)
 - **.npmrc or .pnpmrc**: Configuration file controlling pnpm behavior (if needed for project-specific settings)
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

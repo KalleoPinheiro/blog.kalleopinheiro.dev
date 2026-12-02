@@ -8,7 +8,7 @@
 
 **Input**: User description: "set up vitest and react testing library for unit tests and cypress for e2e tests"
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Developers Can Write Unit Tests (Priority: P1)
 
@@ -81,7 +81,7 @@ When code is pushed, tests run automatically in CI pipeline. Failed tests block 
 - What happens if E2E test tries to access external APIs? (Should be mocked or use test endpoints)
 - How do tests run in CI without a display? (Headless mode for both Vitest and Cypress)
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -104,7 +104,7 @@ When code is pushed, tests run automatically in CI pipeline. Failed tests block 
 - **Test Files**: `.test.ts`, `.test.tsx`, `.cy.ts` files containing test code
 - **Coverage Reports**: Metrics showing % of code covered by unit tests
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

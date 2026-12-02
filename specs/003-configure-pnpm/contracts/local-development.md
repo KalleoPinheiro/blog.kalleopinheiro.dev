@@ -86,12 +86,12 @@ pnpm format   # Auto-format code
 
 ## Error Handling
 
-| Error | Cause | Resolution |
-|-------|-------|-----------|
-| `ENOENT: no such file or directory` | pnpm not in PATH | Install pnpm globally; verify `pnpm --version` |
-| Peer dependency warnings | Version mismatch | Acceptable; consult package docs if needed |
-| `npm ERR!` | Wrong package manager used | Use `pnpm` not `npm` for this project |
-| Lockfile merge conflicts | Concurrent dependency changes | Resolve conflicts, run `pnpm install` |
+| Error                               | Cause                         | Resolution                                     |
+| ----------------------------------- | ----------------------------- | ---------------------------------------------- |
+| `ENOENT: no such file or directory` | pnpm not in PATH              | Install pnpm globally; verify `pnpm --version` |
+| Peer dependency warnings            | Version mismatch              | Acceptable; consult package docs if needed     |
+| `npm ERR!`                          | Wrong package manager used    | Use `pnpm` not `npm` for this project          |
+| Lockfile merge conflicts            | Concurrent dependency changes | Resolve conflicts, run `pnpm install`          |
 
 ---
 

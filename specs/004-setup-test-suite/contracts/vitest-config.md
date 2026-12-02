@@ -7,61 +7,61 @@
 ## Configuration Schema
 
 ```typescript
-import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-import path from 'path'
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import path from "path";
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: 'jsdom',              // Required: jsdom for React
-    globals: true,                      // Required: enable global test functions
-    setupFiles: [],                     // Optional: shared test setup files
+    environment: "jsdom", // Required: jsdom for React
+    globals: true, // Required: enable global test functions
+    setupFiles: [], // Optional: shared test setup files
     coverage: {
-      provider: 'v8',                   // Required: v8 coverage provider
-      reporter: ['text', 'json', 'html'],
+      provider: "v8", // Required: v8 coverage provider
+      reporter: ["text", "json", "html"],
       exclude: [
-        'node_modules/',
-        'dist/',
-        '__tests__/',
-        '*.config.*',
-        'coverage/',
+        "node_modules/",
+        "dist/",
+        "__tests__/",
+        "*.config.*",
+        "coverage/",
       ],
-      lines: 80,                        // Required: minimum line coverage
-      functions: 80,                    // Required: minimum function coverage
-      branches: 80,                     // Required: minimum branch coverage
-      statements: 80,                   // Required: minimum statement coverage
+      lines: 80, // Required: minimum line coverage
+      functions: 80, // Required: minimum function coverage
+      branches: 80, // Required: minimum branch coverage
+      statements: 80, // Required: minimum statement coverage
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     },
   },
-})
+});
 ```
 
 ## Contract Requirements
 
 ### Required Fields
 
-| Field | Type | Default | Constraint |
-|-------|------|---------|-----------|
-| `test.environment` | 'jsdom' | - | **MUST** be 'jsdom' for React component testing |
-| `test.globals` | boolean | true | **MUST** be true (no per-file imports) |
-| `test.coverage.provider` | 'v8' | - | **MUST** be 'v8' (faster) |
-| `test.coverage.lines` | number | 80 | **MUST** be ≥ 80 (fail build if below) |
-| `test.coverage.functions` | number | 80 | **MUST** be ≥ 80 |
-| `test.coverage.branches` | number | 80 | **MUST** be ≥ 80 |
-| `test.coverage.statements` | number | 80 | **MUST** be ≥ 80 |
+| Field                      | Type    | Default | Constraint                                      |
+| -------------------------- | ------- | ------- | ----------------------------------------------- |
+| `test.environment`         | 'jsdom' | -       | **MUST** be 'jsdom' for React component testing |
+| `test.globals`             | boolean | true    | **MUST** be true (no per-file imports)          |
+| `test.coverage.provider`   | 'v8'    | -       | **MUST** be 'v8' (faster)                       |
+| `test.coverage.lines`      | number  | 80      | **MUST** be ≥ 80 (fail build if below)          |
+| `test.coverage.functions`  | number  | 80      | **MUST** be ≥ 80                                |
+| `test.coverage.branches`   | number  | 80      | **MUST** be ≥ 80                                |
+| `test.coverage.statements` | number  | 80      | **MUST** be ≥ 80                                |
 
 ### Optional Fields
 
-| Field | Type | Purpose |
-|-------|------|---------|
+| Field             | Type     | Purpose                                      |
+| ----------------- | -------- | -------------------------------------------- |
 | `test.setupFiles` | string[] | Files to run before all tests (global setup) |
-| `test.include` | string[] | Files to include in test discovery |
-| `test.exclude` | string[] | Files to exclude from discovery |
+| `test.include`    | string[] | Files to include in test discovery           |
+| `test.exclude`    | string[] | Files to exclude from discovery              |
 
 ### Path Alias Contract
 
@@ -110,12 +110,12 @@ pnpm exec vitest run --coverage
 **MUST** include React plugin for JSX support:
 
 ```typescript
-import react from '@vitejs/plugin-react'
+import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
   // ...
-})
+});
 ```
 
 ---

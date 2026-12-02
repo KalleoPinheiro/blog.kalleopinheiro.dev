@@ -45,11 +45,11 @@ resolvem para `--sv-*` pela camada de alias.
 navegação client-side justamente na listagem de posts.
 
 **Decisão:** componentes com link viram wrappers locais finos que usam as
-*recipes* da lib (`postCard()`, `headerClasses`, `footerClasses`, …) por dentro
+_recipes_ da lib (`postCard()`, `headerClasses`, `footerClasses`, …) por dentro
 de `next/link`. Zero CSS duplicado, roteamento do Next preservado. Todo o resto
 vem direto de `@still-void/ui/react` e `/react/client`.
 
-*Alternativa descartada:* abrir issue upstream pedindo `asChild` e esperar uma
+_Alternativa descartada:_ abrir issue upstream pedindo `asChild` e esperar uma
 nova versão — bloquearia a migração sem ganho real, já que as recipes existem
 exatamente para esse caso.
 
@@ -60,7 +60,7 @@ exatamente para esse caso.
 funcionando sem serem tocados, e existe uma única fonte de verdade para as
 cores.
 
-**Exceção deliberada:** as *utilities* legadas (`.gradient-border`,
+**Exceção deliberada:** as _utilities_ legadas (`.gradient-border`,
 `.card-hover`, `.glass`, `.skeleton`) **não** são alias das `sv-*`. A versão da
 lib tem outra geometria (borda diagonal tingida pelo acento, mais `background` e
 `border-radius` próprios) e mora fora de `@layer`, então venceria as utilities

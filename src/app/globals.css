@@ -187,7 +187,11 @@ body {
   mask-composite: exclude;
 }
 [data-theme="light"] .gradient-border::before {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0) 40%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.06),
+    rgba(0, 0, 0, 0) 40%
+  );
 }
 
 .glass {

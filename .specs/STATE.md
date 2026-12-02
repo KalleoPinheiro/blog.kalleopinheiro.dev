@@ -71,20 +71,20 @@
 
 Spot-checked every phase against actual `main`, not the plan doc's prose:
 
-| Fase | Claim | File(s) checked | Result |
-|------|-------|------------------|--------|
-| 1 | Shared `runPublishSideEffects` used by both admin action and routine route | `publish-side-effects.ts`, `publish-draft/route.ts`, `curation.actions.ts` | confirmed |
-| 2 | ingest+queue transactional | `curation.controller.ts` (`CurationTransactionRunner`) | confirmed |
-| 3 | `discardRawItem` wired end-to-end | `curation.controller.ts`, `curation.actions.ts` | confirmed |
-| 4 | Publish date formatted in America/Sao_Paulo | `curation.controller.ts:334` | confirmed |
-| 5 | `linkedinCrossPostedAt` keyed guard + retry button | `schema/posts.ts`, `linkedin.service.ts` | confirmed |
-| 6 | `readJsonBody` maxBytes cap + origin-check on 3 cookie-only routes | `http.ts`, `origin-check.ts`, notifications/push routes | confirmed |
-| 7 | `faker` fully removed; single root `proxy.ts`; lean healthcheck | `package.json` (no `faker` hit), `src/proxy.ts` absent, `healthcheck/route.ts` | confirmed |
-| 8 | CSP Report-Only + `/api/csp-report` collector | `security-headers.ts`, `api/csp-report/route.ts` | confirmed |
-| 9 | `findMany`/`findRelated` on Postgres + in-memory adapters | `post.repository.ts` | confirmed |
-| 10 | Home query cached (`unstable_cache`), `[slug]` uses ISR | `page.tsx`, `posts/[slug]/page.tsx` | confirmed |
-| 11 | Server Actions call controller directly, no self-`fetch` | `post.actions.ts` | confirmed |
-| 12 | `mapWithConcurrency` used by all 3 routines | `run-ingest.ts`, `run-ideate.ts`, `run-enrich.ts`, `concurrency.ts` | confirmed |
-| 13 | DB client config already correct for pooler; only env var pending | `client.ts` (`max: 1, prepare: false`) | confirmed — code needs no change |
+| Fase | Claim                                                                      | File(s) checked                                                                | Result                           |
+| ---- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------- |
+| 1    | Shared `runPublishSideEffects` used by both admin action and routine route | `publish-side-effects.ts`, `publish-draft/route.ts`, `curation.actions.ts`     | confirmed                        |
+| 2    | ingest+queue transactional                                                 | `curation.controller.ts` (`CurationTransactionRunner`)                         | confirmed                        |
+| 3    | `discardRawItem` wired end-to-end                                          | `curation.controller.ts`, `curation.actions.ts`                                | confirmed                        |
+| 4    | Publish date formatted in America/Sao_Paulo                                | `curation.controller.ts:334`                                                   | confirmed                        |
+| 5    | `linkedinCrossPostedAt` keyed guard + retry button                         | `schema/posts.ts`, `linkedin.service.ts`                                       | confirmed                        |
+| 6    | `readJsonBody` maxBytes cap + origin-check on 3 cookie-only routes         | `http.ts`, `origin-check.ts`, notifications/push routes                        | confirmed                        |
+| 7    | `faker` fully removed; single root `proxy.ts`; lean healthcheck            | `package.json` (no `faker` hit), `src/proxy.ts` absent, `healthcheck/route.ts` | confirmed                        |
+| 8    | CSP Report-Only + `/api/csp-report` collector                              | `security-headers.ts`, `api/csp-report/route.ts`                               | confirmed                        |
+| 9    | `findMany`/`findRelated` on Postgres + in-memory adapters                  | `post.repository.ts`                                                           | confirmed                        |
+| 10   | Home query cached (`unstable_cache`), `[slug]` uses ISR                    | `page.tsx`, `posts/[slug]/page.tsx`                                            | confirmed                        |
+| 11   | Server Actions call controller directly, no self-`fetch`                   | `post.actions.ts`                                                              | confirmed                        |
+| 12   | `mapWithConcurrency` used by all 3 routines                                | `run-ingest.ts`, `run-ideate.ts`, `run-enrich.ts`, `concurrency.ts`            | confirmed                        |
+| 13   | DB client config already correct for pooler; only env var pending          | `client.ts` (`max: 1, prepare: false`)                                         | confirmed — code needs no change |
 
 No leftover code-side task found for any of the 13 phases.

@@ -344,16 +344,16 @@ pnpm exec cypress config (T009)
 
 ## Task Statistics
 
-| Phase | Task Count | Parallelizable | Dependencies |
-|-------|-----------|---|---|
-| Phase 1 (Setup) | 6 | 4 of 6 [P] | Sequential |
-| Phase 2 (Config) | 7 | 3 of 7 [P] | Mostly sequential |
-| Phase 3 (US1) | 4 | 2 of 4 [P] | Mostly sequential |
-| Phase 4 (US2) | 4 | 2 of 4 [P] | Independent |
-| Phase 5 (US3) | 5 | 2 of 5 [P] | Mostly sequential |
-| Phase 6 (US4) | 3 | 1 of 3 [P] | Sequential |
-| Phase 7 (Polish) | 3 | 2 of 3 [P] | Mostly sequential |
-| **TOTAL** | **32 tasks** | ~17 parallelizable | Phases sequential |
+| Phase            | Task Count   | Parallelizable     | Dependencies      |
+| ---------------- | ------------ | ------------------ | ----------------- |
+| Phase 1 (Setup)  | 6            | 4 of 6 [P]         | Sequential        |
+| Phase 2 (Config) | 7            | 3 of 7 [P]         | Mostly sequential |
+| Phase 3 (US1)    | 4            | 2 of 4 [P]         | Mostly sequential |
+| Phase 4 (US2)    | 4            | 2 of 4 [P]         | Independent       |
+| Phase 5 (US3)    | 5            | 2 of 5 [P]         | Mostly sequential |
+| Phase 6 (US4)    | 3            | 1 of 3 [P]         | Sequential        |
+| Phase 7 (Polish) | 3            | 2 of 3 [P]         | Mostly sequential |
+| **TOTAL**        | **32 tasks** | ~17 parallelizable | Phases sequential |
 
 ---
 

@@ -209,18 +209,18 @@ If that doesn't work, check peer dependency constraints in package.json.
 
 ## Reference Commands
 
-| Task | Command |
-|------|---------|
-| Install all deps | `pnpm install` |
-| Add production dep | `pnpm add package@version` |
-| Add dev dep | `pnpm add -D package@version` |
-| Remove dep | `pnpm remove package` |
-| Update all deps | `pnpm update` |
-| Update one dep | `pnpm update package` |
-| List deps | `pnpm ls` |
-| Run script | `pnpm script-name` |
-| Clean install | `rm -rf node_modules pnpm-lock.yaml && pnpm install` |
-| Check version | `pnpm --version` |
+| Task               | Command                                              |
+| ------------------ | ---------------------------------------------------- |
+| Install all deps   | `pnpm install`                                       |
+| Add production dep | `pnpm add package@version`                           |
+| Add dev dep        | `pnpm add -D package@version`                        |
+| Remove dep         | `pnpm remove package`                                |
+| Update all deps    | `pnpm update`                                        |
+| Update one dep     | `pnpm update package`                                |
+| List deps          | `pnpm ls`                                            |
+| Run script         | `pnpm script-name`                                   |
+| Clean install      | `rm -rf node_modules pnpm-lock.yaml && pnpm install` |
+| Check version      | `pnpm --version`                                     |
 
 ---
 

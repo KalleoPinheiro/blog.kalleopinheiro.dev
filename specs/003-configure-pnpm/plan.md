@@ -32,7 +32,7 @@ Migrate project from npm to pnpm v8+ as the exclusive package manager. Update al
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
 **Status**: Constitution template not yet ratified by team (see `.specify/memory/constitution.md`)
 
