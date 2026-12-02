@@ -50,6 +50,16 @@ describe("Dado o Header", () => {
     );
   });
 
+  it("Deve aplicar o vidro quando a página já está rolada", () => {
+    Object.defineProperty(window, "scrollY", {
+      value: 20,
+      configurable: true,
+    });
+    const { container } = renderWithTheme(<Header />);
+    expect(container.querySelector("header")?.className).toContain("sv-glass");
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  });
+
   it("Deve usar as classes do design system", () => {
     // Arrange & Act
     const { container } = renderWithTheme(<Header />);
