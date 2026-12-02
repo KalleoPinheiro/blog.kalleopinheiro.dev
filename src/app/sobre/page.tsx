@@ -56,17 +56,24 @@ export default function SobrePage() {
       <div
         className="mt-10 pt-6 flex items-center gap-5 text-[12px] font-mono"
         style={{
-          color: "var(--text-2)",
           borderTop: "1px dashed var(--border)",
         }}
       >
         {LINKS.map((link) =>
           link.href.startsWith("/") ? (
-            <Link key={link.href} href={link.href} style={{ opacity: 0.8 }}>
+            <Link
+              key={link.href}
+              href={link.href}
+              style={{ color: "var(--text)" }}
+            >
               {link.label}
             </Link>
           ) : (
-            <a key={link.href} href={link.href} style={{ opacity: 0.8 }}>
+            <a
+              key={link.href}
+              href={link.href}
+              style={{ color: "var(--text)" }}
+            >
               {link.label}
             </a>
           ),
