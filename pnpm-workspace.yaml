@@ -4,7 +4,7 @@ allowBuilds:
   sharp: true
 
 minimumReleaseAgeExclude:
-  - "@still-void/ui@3.6.0"
+  - "@still-void/ui@3.6.1"
 
 overrides:
   baseline-browser-mapping: 2.11.41
