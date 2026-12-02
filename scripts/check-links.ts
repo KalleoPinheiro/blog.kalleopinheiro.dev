@@ -137,6 +137,18 @@ async function main(): Promise<void> {
     throw new Error("sobre still links to a placeholder X profile");
   }
 
+  if (homeHtml.includes("ordenar:")) {
+    throw new Error("home still shows a sort control that does nothing");
+  }
+  for (const type of ["WebSite", "Person", "Blog"]) {
+    if (!homeHtml.includes(`"@type":"${type}"`)) {
+      throw new Error(`home JSON-LD is missing ${type}`);
+    }
+    if (!sobre.includes(`"@type":"${type}"`)) {
+      throw new Error(`sobre JSON-LD is missing ${type}`);
+    }
+  }
+
   if (homeHtml.includes("Rascunho que não deve aparecer")) {
     throw new Error("home lists the draft");
   }

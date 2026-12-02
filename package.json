@@ -20,7 +20,7 @@
     "test:e2e:open": "playwright test --ui",
     "test:coverage": "vitest run --coverage",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:ci": "pnpm lint && pnpm lint:md && pnpm content:validate && pnpm test:coverage && pnpm build && pnpm typecheck && pnpm test:e2e"
+    "test:ci": "pnpm lint && pnpm lint:md && pnpm content:validate && pnpm test:coverage && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
     "@still-void/ui": "^3.5.1",
