@@ -12,15 +12,15 @@ anterior está na tag [`legacy-curation`](https://github.com/KalleoPinheiro/blog
 
 ## Stack
 
-| Camada | Tecnologia |
-| --- | --- |
+| Camada    | Tecnologia                                        |
+| --------- | ------------------------------------------------- |
 | Framework | Next.js 16 (App Router, React 19, React Compiler) |
-| Linguagem | TypeScript (strict) |
-| Conteúdo | MDX + Zod, validado no build |
-| Estilo | `@still-void/ui` + Tailwind CSS v4 |
-| Testes | Vitest + Playwright |
-| Lint | Biome + markdownlint |
-| Pacotes | pnpm |
+| Linguagem | TypeScript (strict)                               |
+| Conteúdo  | MDX + Zod, validado no build                      |
+| Estilo    | `@still-void/ui` + Tailwind CSS v4                |
+| Testes    | Vitest + Playwright                               |
+| Lint      | Biome + markdownlint                              |
+| Pacotes   | pnpm                                              |
 
 Não há banco, nem variáveis de ambiente, nem segredos. `pnpm dev` e
 `pnpm build` rodam sem `.env`.

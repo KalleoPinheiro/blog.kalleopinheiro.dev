@@ -27,7 +27,7 @@ This contract describes how pnpm integrates with CI/CD systems.
 - uses: actions/setup-node@v3
   with:
     node-version: 18
-    cache: 'pnpm'
+    cache: "pnpm"
 - run: pnpm install
 ```
 
@@ -42,9 +42,9 @@ This contract describes how pnpm integrates with CI/CD systems.
 #### Build & Test Steps
 
 ```yaml
-- run: pnpm lint      # Linting
-- run: pnpm build     # Production build
-- run: pnpm format --check  # Format check (if needed)
+- run: pnpm lint # Linting
+- run: pnpm build # Production build
+- run: pnpm format --check # Format check (if needed)
 ```
 
 **Expected Behavior**:
@@ -75,7 +75,7 @@ This contract describes how pnpm integrates with CI/CD systems.
 **GitHub Actions caching** (automatic with action-setup):
 
 ```yaml
-cache: 'pnpm'  # Automatically handles cache key and restore
+cache: "pnpm" # Automatically handles cache key and restore
 ```
 
 **Cache invalidation triggers**:
@@ -155,12 +155,12 @@ pnpm install --frozen-lockfile
 
 ## Error Handling
 
-| Error | Cause | Resolution |
-|-------|-------|-----------|
-| Lockfile changed unexpectedly | Manual edit to package.json | Reject PR; ask for proper pnpm command |
-| Cache miss on first run | New CI runner | Expected; install takes longer on first run |
-| pnpm action not found | Outdated workflow | Update to `pnpm/action-setup@v2` |
-| EACCES permission denied | File permissions issue | Unlikely in standard runners; check user permissions |
+| Error                         | Cause                       | Resolution                                           |
+| ----------------------------- | --------------------------- | ---------------------------------------------------- |
+| Lockfile changed unexpectedly | Manual edit to package.json | Reject PR; ask for proper pnpm command               |
+| Cache miss on first run       | New CI runner               | Expected; install takes longer on first run          |
+| pnpm action not found         | Outdated workflow           | Update to `pnpm/action-setup@v2`                     |
+| EACCES permission denied      | File permissions issue      | Unlikely in standard runners; check user permissions |
 
 ---
 

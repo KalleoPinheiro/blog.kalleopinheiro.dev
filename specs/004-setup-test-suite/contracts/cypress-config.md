@@ -7,44 +7,44 @@
 ## Configuration Schema
 
 ```typescript
-import { defineConfig } from 'cypress'
+import { defineConfig } from "cypress";
 
 export default defineConfig({
   e2e: {
-    baseUrl: 'http://localhost:3000',
-    specPattern: '__tests__/e2e/**/*.cy.ts',
-    supportFile: '__tests__/e2e/support/e2e.ts',
+    baseUrl: "http://localhost:3000",
+    specPattern: "__tests__/e2e/**/*.cy.ts",
+    supportFile: "__tests__/e2e/support/e2e.ts",
     video: true,
     screenshotOnRunFailure: true,
     viewportWidth: 1280,
     viewportHeight: 720,
-    chromeWebSecurity: false,            // Optional: disable CORS for local testing
+    chromeWebSecurity: false, // Optional: disable CORS for local testing
   },
-})
+});
 ```
 
 ## Contract Requirements
 
 ### Required Fields
 
-| Field | Type | Value | Purpose |
-|-------|------|-------|---------|
-| `e2e.baseUrl` | string | '<http://localhost:3000>' | **MUST** point to dev server |
-| `e2e.specPattern` | string | '**tests**/e2e/**/*.cy.ts' | **MUST** discover .cy.ts files |
-| `e2e.supportFile` | string | '**tests**/e2e/support/e2e.ts' | **MUST** load before each test |
-| `e2e.video` | boolean | true | **MUST** record videos for CI debugging |
-| `e2e.screenshotOnRunFailure` | boolean | true | **MUST** capture screenshots on failure |
-| `e2e.viewportWidth` | number | 1280 | **MUST** be consistent desktop width |
-| `e2e.viewportHeight` | number | 720 | **MUST** be consistent desktop height |
+| Field                        | Type    | Value                          | Purpose                                 |
+| ---------------------------- | ------- | ------------------------------ | --------------------------------------- |
+| `e2e.baseUrl`                | string  | '<http://localhost:3000>'      | **MUST** point to dev server            |
+| `e2e.specPattern`            | string  | '**tests**/e2e/**/*.cy.ts'     | **MUST** discover .cy.ts files          |
+| `e2e.supportFile`            | string  | '**tests**/e2e/support/e2e.ts' | **MUST** load before each test          |
+| `e2e.video`                  | boolean | true                           | **MUST** record videos for CI debugging |
+| `e2e.screenshotOnRunFailure` | boolean | true                           | **MUST** capture screenshots on failure |
+| `e2e.viewportWidth`          | number  | 1280                           | **MUST** be consistent desktop width    |
+| `e2e.viewportHeight`         | number  | 720                            | **MUST** be consistent desktop height   |
 
 ### Optional Fields
 
-| Field | Type | Purpose |
-|-------|------|---------|
-| `e2e.defaultCommandTimeout` | number | Timeout for commands (default: 4000ms) |
-| `e2e.requestTimeout` | number | Timeout for HTTP requests (default: 5000ms) |
-| `e2e.responseTimeout` | number | Timeout for server responses (default: 30000ms) |
-| `e2e.chromeWebSecurity` | boolean | Disable CORS for local dev (use with caution) |
+| Field                       | Type    | Purpose                                         |
+| --------------------------- | ------- | ----------------------------------------------- |
+| `e2e.defaultCommandTimeout` | number  | Timeout for commands (default: 4000ms)          |
+| `e2e.requestTimeout`        | number  | Timeout for HTTP requests (default: 5000ms)     |
+| `e2e.responseTimeout`       | number  | Timeout for server responses (default: 30000ms) |
+| `e2e.chromeWebSecurity`     | boolean | Disable CORS for local dev (use with caution)   |
 
 ## Test Discovery Contract
 
@@ -69,12 +69,12 @@ export default defineConfig({
 ```typescript
 // __tests__/e2e/support/e2e.ts
 // Suppress known non-critical errors
-Cypress.on('uncaught:exception', (err) => {
+Cypress.on("uncaught:exception", (err) => {
   // Return false to prevent Cypress from failing the test
-  if (err.message.includes('ResizeObserver')) {
-    return false
+  if (err.message.includes("ResizeObserver")) {
+    return false;
   }
-})
+});
 ```
 
 **Optional Content**:

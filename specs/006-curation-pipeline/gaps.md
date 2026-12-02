@@ -10,34 +10,34 @@ Phase 0 review of the curation pipeline. It is the single source of truth for
 
 ## Status legend
 
-| Status | Meaning |
-|--------|---------|
-| 🔴 Open | Identified, no resolution decided yet |
-| 🟡 Planned | Resolution agreed; documented; not yet implemented |
+| Status      | Meaning                                                       |
+| ----------- | ------------------------------------------------------------- |
+| 🔴 Open     | Identified, no resolution decided yet                         |
+| 🟡 Planned  | Resolution agreed; documented; not yet implemented            |
 | 🟢 Resolved | Resolution agreed and reflected in spec/plan (or implemented) |
-| ⚪ Accepted | Conscious decision to not address (YAGNI / out of scope) |
+| ⚪ Accepted | Conscious decision to not address (YAGNI / out of scope)      |
 
 ## Summary table
 
-| ID | Severity | Status | Title | Resolution / Notes |
-|----|----------|--------|-------|--------------------|
-| G1 | Critical | 🟢 Resolved | In-memory persistence incompatible with routines + serverless | Docker Postgres local + Supabase prod via single `DATABASE_URL` adapter — see [`persistence.md`](persistence.md) |
-| G2 | Critical | 🟢 Resolved | No "consumed" terminal state → reprocessing/duplicates | `RawItem` gains terminal `ideated`; `Proposal` gains terminal `drafted`; consumption is an atomic side effect of proposal/draft creation (spec §2.1, §2.2, §5.2) |
-| G3 | Critical | 🟢 Resolved | State-transition validation has no owner (anemic model) | Pure `nextState(entity, from, event)` guard in `transitions.ts` is the only path to change status; illegal moves → `409`; compare-and-set persistence (spec §2.4) |
-| G4 | Critical | 🟢 Resolved | Ingest without idempotency/dedup | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2) |
-| G5 | High | 🟢 Resolved | Publication is multi-side-effect without atomicity | Critical DB transaction (`createPost` + Draft→published); cover + LinkedIn are post-commit best-effort, keyed, never revert (spec §2.5) |
-| G6 | High | 🟢 Resolved | Push trigger ownership + phase ordering | `sendPush()` is an in-process service called by the Phase 4 submission controllers (best-effort, post-commit); no public `send` route; Phase 3 = push infra, trigger wired in Phase 4 (spec §5.2, plan Phases 3-4) |
-| G7 | High | 🟢 Resolved | Draft slug uniqueness crosses module boundary | Slug is a candidate; uniqueness enforced **at publish** (Option A: check Posts + other pending/approved Drafts, `409`) inside the §2.5 transaction |
-| G8 | High | 🟢 Resolved | Mobile push platform barriers untreated | iOS PWA install requirement + manifest; `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (client-exposed); permission/subscribe UX (plan Phase 3, spec §3.3/§4.3) |
-| G9 | Medium | 🟢 Resolved | No pagination contract on list endpoints | Shared `listQuerySchema` (`status?`, `limit` ≤100 def 20, `offset`); enveloped `{ items, total, limit, offset }` (spec §5) |
-| G10 | Medium | ⚪ Accepted | No provenance (`reviewedBy`) | Single-admin blog — actor is always the one admin; `reviewedAt`/`approvedAt` suffice (YAGNI) |
-| G11 | Medium | 🟡 Planned | Cover image generated at publish, outside human review | `Post`/`Draft` get optional `coverImageUrl`; generate at draft stage (field add deferred to Phase 1/6) |
-| G12 | Medium | 🟢 Resolved | "Claude Code Routine" vs Claude API ambiguity | Routines = scheduled Node scripts using the Anthropic SDK (`ANTHROPIC_API_KEY`), not the Claude Code headless agent (plan Phase 5) |
-| G13 | Medium | 🟢 Resolved | Supabase migration ≠ "swap adapters" | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md) |
-| G14 | Medium | 🟢 Resolved | Bearer token compare not timing-safe; no rotation | `timingSafeEqual` on fixed-length buffers (spec §3.2); `ROUTINES_API_KEY` rotation in Phase 8 runbook |
-| G15 | Low | 🟢 Resolved | `estimatedReadingTimeMinutes` premature on Proposal | Removed from `Proposal` — reading time derives from content at render, not ideation (YAGNI) |
-| G16 | Low | 🟢 Resolved | `reviewedAt` reset semantics on resubmit undefined | `resubmit` clears `reviewedAt`/`revisionNotes` (Proposal) and `editNotes` (Draft) — re-enters queue fresh (spec §1.2/§1.3) |
-| G17 | Low | 🟢 Resolved | Push payload not specified | Minimal `{ type, entityId, url }`; no content in body; SW fetches detail on click (spec §5.3) |
+| ID  | Severity | Status      | Title                                                         | Resolution / Notes                                                                                                                                                                                                 |
+| --- | -------- | ----------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1  | Critical | 🟢 Resolved | In-memory persistence incompatible with routines + serverless | Docker Postgres local + Supabase prod via single `DATABASE_URL` adapter — see [`persistence.md`](persistence.md)                                                                                                   |
+| G2  | Critical | 🟢 Resolved | No "consumed" terminal state → reprocessing/duplicates        | `RawItem` gains terminal `ideated`; `Proposal` gains terminal `drafted`; consumption is an atomic side effect of proposal/draft creation (spec §2.1, §2.2, §5.2)                                                   |
+| G3  | Critical | 🟢 Resolved | State-transition validation has no owner (anemic model)       | Pure `nextState(entity, from, event)` guard in `transitions.ts` is the only path to change status; illegal moves → `409`; compare-and-set persistence (spec §2.4)                                                  |
+| G4  | Critical | 🟢 Resolved | Ingest without idempotency/dedup                              | Canonical `sourceUrl` unique + upsert; `Idempotency-Key` header on routine POSTs replays original response (spec §1.1, §5.2)                                                                                       |
+| G5  | High     | 🟢 Resolved | Publication is multi-side-effect without atomicity            | Critical DB transaction (`createPost` + Draft→published); cover + LinkedIn are post-commit best-effort, keyed, never revert (spec §2.5)                                                                            |
+| G6  | High     | 🟢 Resolved | Push trigger ownership + phase ordering                       | `sendPush()` is an in-process service called by the Phase 4 submission controllers (best-effort, post-commit); no public `send` route; Phase 3 = push infra, trigger wired in Phase 4 (spec §5.2, plan Phases 3-4) |
+| G7  | High     | 🟢 Resolved | Draft slug uniqueness crosses module boundary                 | Slug is a candidate; uniqueness enforced **at publish** (Option A: check Posts + other pending/approved Drafts, `409`) inside the §2.5 transaction                                                                 |
+| G8  | High     | 🟢 Resolved | Mobile push platform barriers untreated                       | iOS PWA install requirement + manifest; `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (client-exposed); permission/subscribe UX (plan Phase 3, spec §3.3/§4.3)                                                                    |
+| G9  | Medium   | 🟢 Resolved | No pagination contract on list endpoints                      | Shared `listQuerySchema` (`status?`, `limit` ≤100 def 20, `offset`); enveloped `{ items, total, limit, offset }` (spec §5)                                                                                         |
+| G10 | Medium   | ⚪ Accepted | No provenance (`reviewedBy`)                                  | Single-admin blog — actor is always the one admin; `reviewedAt`/`approvedAt` suffice (YAGNI)                                                                                                                       |
+| G11 | Medium   | 🟡 Planned  | Cover image generated at publish, outside human review        | `Post`/`Draft` get optional `coverImageUrl`; generate at draft stage (field add deferred to Phase 1/6)                                                                                                             |
+| G12 | Medium   | 🟢 Resolved | "Claude Code Routine" vs Claude API ambiguity                 | Routines = scheduled Node scripts using the Anthropic SDK (`ANTHROPIC_API_KEY`), not the Claude Code headless agent (plan Phase 5)                                                                                 |
+| G13 | Medium   | 🟢 Resolved | Supabase migration ≠ "swap adapters"                          | Same engine (Postgres) from day one — see [`persistence.md`](persistence.md)                                                                                                                                       |
+| G14 | Medium   | 🟢 Resolved | Bearer token compare not timing-safe; no rotation             | `timingSafeEqual` on fixed-length buffers (spec §3.2); `ROUTINES_API_KEY` rotation in Phase 8 runbook                                                                                                              |
+| G15 | Low      | 🟢 Resolved | `estimatedReadingTimeMinutes` premature on Proposal           | Removed from `Proposal` — reading time derives from content at render, not ideation (YAGNI)                                                                                                                        |
+| G16 | Low      | 🟢 Resolved | `reviewedAt` reset semantics on resubmit undefined            | `resubmit` clears `reviewedAt`/`revisionNotes` (Proposal) and `editNotes` (Draft) — re-enters queue fresh (spec §1.2/§1.3)                                                                                         |
+| G17 | Low      | 🟢 Resolved | Push payload not specified                                    | Minimal `{ type, entityId, url }`; no content in body; SW fetches detail on click (spec §5.3)                                                                                                                      |
 
 ---
 
@@ -211,7 +211,7 @@ consistent with Posts. Responses are enveloped as
 
 ### G10 — No provenance (`reviewedBy`) ⚪ Accepted
 
-`reviewedAt`/`approvedAt` record *when* but not *who* acted.
+`reviewedAt`/`approvedAt` record _when_ but not _who_ acted.
 
 **Decision — Accepted (won't add)**: this is a **single-admin** blog, so the
 actor is always the one admin and a `reviewedBy` field carries no information

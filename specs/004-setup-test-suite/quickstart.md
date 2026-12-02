@@ -44,25 +44,20 @@ pnpm exec vitest --ui
 
 ```typescript
 // vitest.config.ts
-import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-import path from 'path'
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import path from "path";
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     globals: true,
     setupFiles: [],
     coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: [
-        'node_modules/',
-        'dist/',
-        '__tests__/',
-        '*.config.*',
-      ],
+      provider: "v8",
+      reporter: ["text", "json", "html"],
+      exclude: ["node_modules/", "dist/", "__tests__/", "*.config.*"],
       lines: 80,
       functions: 80,
       branches: 80,
@@ -71,29 +66,29 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     },
   },
-})
+});
 ```
 
 ### Create `cypress.config.ts`
 
 ```typescript
 // cypress.config.ts
-import { defineConfig } from 'cypress'
+import { defineConfig } from "cypress";
 
 export default defineConfig({
   e2e: {
-    baseUrl: 'http://localhost:3000',
-    specPattern: '__tests__/e2e/**/*.cy.ts',
-    supportFile: '__tests__/e2e/support/e2e.ts',
+    baseUrl: "http://localhost:3000",
+    specPattern: "__tests__/e2e/**/*.cy.ts",
+    supportFile: "__tests__/e2e/support/e2e.ts",
     video: true,
     screenshotOnRunFailure: true,
     viewportWidth: 1280,
     viewportHeight: 720,
   },
-})
+});
 ```
 
 ### Update `package.json` Scripts
@@ -125,12 +120,12 @@ mkdir -p __tests__/e2e/pages __tests__/e2e/support __tests__/e2e/fixtures
 ```typescript
 // __tests__/e2e/support/e2e.ts
 // This file runs before each test file
-Cypress.on('uncaught:exception', (err) => {
+Cypress.on("uncaught:exception", (err) => {
   // Ignore certain errors that don't break the app
-  if (err.message.includes('ResizeObserver')) {
-    return false
+  if (err.message.includes("ResizeObserver")) {
+    return false;
   }
-})
+});
 ```
 
 ## Part 3: Write First Unit Test (10 minutes)
@@ -228,30 +223,30 @@ Test Files  1 passed (1)
 
 ```typescript
 // __tests__/e2e/pages/home.cy.ts
-describe('Homepage', () => {
+describe("Homepage", () => {
   beforeEach(() => {
     // Visit the homepage before each test
-    cy.visit('/')
-  })
+    cy.visit("/");
+  });
 
-  it('displays the main heading', () => {
+  it("displays the main heading", () => {
     // Find and check heading
-    cy.get('h1').should('be.visible')
-  })
+    cy.get("h1").should("be.visible");
+  });
 
-  it('has a working navigation link', () => {
+  it("has a working navigation link", () => {
     // Click a navigation link (adjust selector as needed)
-    cy.get('a[href="/blog"]').should('exist')
-  })
+    cy.get('a[href="/blog"]').should("exist");
+  });
 
-  it('loads without errors', () => {
+  it("loads without errors", () => {
     // Browser console should have no errors
     cy.window().then((win) => {
       // Check that app loaded (adjust as needed)
-      expect(win).to.have.property('document')
-    })
-  })
-})
+      expect(win).to.have.property("document");
+    });
+  });
+});
 ```
 
 ### Run E2E Tests

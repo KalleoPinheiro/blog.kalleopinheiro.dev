@@ -139,12 +139,12 @@ sent when new proposals or drafts arrive.
 
 ```typescript
 {
-  id: string;                       // UUID v4
-  userId: string;                   // FK → User.id
-  endpoint: string;                 // push endpoint URL (unique)
-  p256dh: string;                   // client public key (base64url)
-  auth: string;                     // auth secret (base64url)
-  userAgent: string | null;         // for display in UI
+  id: string; // UUID v4
+  userId: string; // FK → User.id
+  endpoint: string; // push endpoint URL (unique)
+  p256dh: string; // client public key (base64url)
+  auth: string; // auth secret (base64url)
+  userAgent: string | null; // for display in UI
   createdAt: string;
   updatedAt: string;
 }
@@ -168,12 +168,12 @@ sent when new proposals or drafts arrive.
 
 **Allowed transitions**:
 
-| From | Event | To | Actor |
-|------|-------|-----|-------|
-| `new` | queue | `queued` | Admin / ingest triage |
-| `new` | discard | `discarded` | Admin |
-| `queued` | ideate | `ideated` | System (on `Proposal` creation) |
-| `queued` | discard | `discarded` | Admin |
+| From     | Event   | To          | Actor                           |
+| -------- | ------- | ----------- | ------------------------------- |
+| `new`    | queue   | `queued`    | Admin / ingest triage           |
+| `new`    | discard | `discarded` | Admin                           |
+| `queued` | ideate  | `ideated`   | System (on `Proposal` creation) |
+| `queued` | discard | `discarded` | Admin                           |
 
 `ideated` and `discarded` are terminal. The `queued → ideated` transition is a
 side effect of creating a `Proposal` from the item (see §5.2) — it is **not** a
@@ -204,13 +204,13 @@ never ideated twice; full retry idempotency is tracked in G4.
 
 **Allowed transitions**:
 
-| From | Event | To | Actor |
-|------|-------|-----|-------|
-| `pending` | approve | `approved` | Admin |
-| `pending` | reject | `rejected` | Admin |
-| `pending` | request_revision | `revision_requested` | Admin |
-| `revision_requested` | resubmit | `pending` | Routine (via API) |
-| `approved` | draft | `drafted` | System (on `Draft` creation) |
+| From                 | Event            | To                   | Actor                        |
+| -------------------- | ---------------- | -------------------- | ---------------------------- |
+| `pending`            | approve          | `approved`           | Admin                        |
+| `pending`            | reject           | `rejected`           | Admin                        |
+| `pending`            | request_revision | `revision_requested` | Admin                        |
+| `revision_requested` | resubmit         | `pending`            | Routine (via API)            |
+| `approved`           | draft            | `drafted`            | System (on `Draft` creation) |
 
 `rejected` and `drafted` are terminal. The `approved → drafted` transition is a
 side effect of creating a `Draft` from the proposal (see §5.2), an atomic
@@ -242,12 +242,12 @@ idempotency is tracked in G4.
 
 **Allowed transitions**:
 
-| From | Event | To | Actor |
-|------|-------|-----|-------|
-| `pending` | approve | `approved` | Admin |
-| `pending` | request_edit | `edit_requested` | Admin |
-| `edit_requested` | resubmit | `pending` | Routine (via API) |
-| `approved` | publish | `published` | System (auto on approval in Phase 6) |
+| From             | Event        | To               | Actor                                |
+| ---------------- | ------------ | ---------------- | ------------------------------------ |
+| `pending`        | approve      | `approved`       | Admin                                |
+| `pending`        | request_edit | `edit_requested` | Admin                                |
+| `edit_requested` | resubmit     | `pending`        | Routine (via API)                    |
+| `approved`       | publish      | `published`      | System (auto on approval in Phase 6) |
 
 `published` is a terminal state.
 
@@ -268,28 +268,34 @@ pending`) that a raw `update(id, { status })` would permit.
 // Mirrors the §2.1–§2.3 transition tables. The ONLY declaration of legal moves.
 const TRANSITIONS = {
   rawItem: {
-    new:    { queue: "queued", discard: "discarded" },
+    new: { queue: "queued", discard: "discarded" },
     queued: { ideate: "ideated", discard: "discarded" },
   },
   proposal: {
-    pending:            { approve: "approved", reject: "rejected",
-                          request_revision: "revision_requested" },
+    pending: {
+      approve: "approved",
+      reject: "rejected",
+      request_revision: "revision_requested",
+    },
     revision_requested: { resubmit: "pending" },
-    approved:           { draft: "drafted" },
+    approved: { draft: "drafted" },
   },
   draft: {
-    pending:        { approve: "approved", request_edit: "edit_requested" },
+    pending: { approve: "approved", request_edit: "edit_requested" },
     edit_requested: { resubmit: "pending" },
-    approved:       { publish: "published" },
+    approved: { publish: "published" },
   },
 } as const;
 
 // All types are DERIVED from TRANSITIONS, so the table stays the single source
 // of truth and invalid transitions are rejected at compile time.
 type Transitions = typeof TRANSITIONS;
-type Entity = keyof Transitions;                          // "rawItem" | "proposal" | "draft"
-type StateOf<E extends Entity> = keyof Transitions[E];    // states that have outgoing moves
-type AllowedEventsFor<E extends Entity, From extends StateOf<E>> = keyof Transitions[E][From];
+type Entity = keyof Transitions; // "rawItem" | "proposal" | "draft"
+type StateOf<E extends Entity> = keyof Transitions[E]; // states that have outgoing moves
+type AllowedEventsFor<
+  E extends Entity,
+  From extends StateOf<E>,
+> = keyof Transitions[E][From];
 type NextStateFor<
   E extends Entity,
   From extends StateOf<E>,
@@ -427,26 +433,26 @@ Browser Push API (endpoint in PushSubscription)
 
 ### 4.1 Existing (Phases 0–4 inherited)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `AUTH_SECRET` | Yes | JWT signing secret (≥ 32 chars random) |
-| `AUTH_ADMIN_EMAIL` | No | Seed admin email (default `admin@blog.dev`) |
-| `AUTH_ADMIN_PASSWORD` | No | Seed admin password (default `admin123`) |
-| `AUTH_ADMIN_NAME` | No | Seed admin display name |
+| Variable              | Required | Description                                 |
+| --------------------- | -------- | ------------------------------------------- |
+| `AUTH_SECRET`         | Yes      | JWT signing secret (≥ 32 chars random)      |
+| `AUTH_ADMIN_EMAIL`    | No       | Seed admin email (default `admin@blog.dev`) |
+| `AUTH_ADMIN_PASSWORD` | No       | Seed admin password (default `admin123`)    |
+| `AUTH_ADMIN_NAME`     | No       | Seed admin display name                     |
 
 ### 4.2 Phase 4 — Routine Endpoints
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `ROUTINES_API_KEY` | Yes | Bearer token for Routine → API calls (≥ 32 chars) |
+| Variable           | Required | Description                                       |
+| ------------------ | -------- | ------------------------------------------------- |
+| `ROUTINES_API_KEY` | Yes      | Bearer token for Routine → API calls (≥ 32 chars) |
 
 ### 4.3 Phase 3 — Web Push
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes | VAPID public key (base64url). **Client-exposed** — the browser needs it to subscribe (G8) |
-| `VAPID_PRIVATE_KEY` | Yes | VAPID private key (base64url, **server-only, never expose to client**) |
-| `VAPID_SUBJECT` | Yes | Contact URI, e.g. `mailto:admin@blog.dev` |
+| Variable                       | Required | Description                                                                               |
+| ------------------------------ | -------- | ----------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Yes      | VAPID public key (base64url). **Client-exposed** — the browser needs it to subscribe (G8) |
+| `VAPID_PRIVATE_KEY`            | Yes      | VAPID private key (base64url, **server-only, never expose to client**)                    |
+| `VAPID_SUBJECT`                | Yes      | Contact URI, e.g. `mailto:admin@blog.dev`                                                 |
 
 ### 4.4 Phase 5 — Routines
 
@@ -455,16 +461,16 @@ authenticates from the ambient env — set **one** of the credential vars below.
 (Updated 2026-06-25: the SDK replaced the raw Messages API, so a subscription
 token now works in place of a pay-per-use key.)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | One of | Claude Pro/Max subscription token (`claude setup-token`) — no pay-per-use credits |
-| `ANTHROPIC_API_KEY` | One of | Pay-per-use Claude API key (alternative to the subscription token) |
-| `ROUTINES_BASE_URL` | Yes | Base URL of the Next.js app for routine → API calls |
+| Variable                  | Required | Description                                                                       |
+| ------------------------- | -------- | --------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_OAUTH_TOKEN` | One of   | Claude Pro/Max subscription token (`claude setup-token`) — no pay-per-use credits |
+| `ANTHROPIC_API_KEY`       | One of   | Pay-per-use Claude API key (alternative to the subscription token)                |
+| `ROUTINES_BASE_URL`       | Yes      | Base URL of the Next.js app for routine → API calls                               |
 
 ### 4.5 Phase 6 — Auto-publish
 
-| Variable | Required | Description |
-|----------|----------|-------------|
+| Variable                | Required    | Description                    |
+| ----------------------- | ----------- | ------------------------------ |
 | `LINKEDIN_ACCESS_TOKEN` | Conditional | LinkedIn API for cross-posting |
 
 Cover images need **no** variable: they are generated from the draft's
@@ -479,13 +485,13 @@ Final values are defined later by the owner; the variable names below
 (`DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
 `DIRECT_URL`) are the recommended conventions.
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | Postgres connection string. Local: Docker Postgres. Prod: Supabase **pooled** URL (transaction mode, port 6543) |
-| `POSTGRES_USER` | Local | docker-compose Postgres user |
-| `POSTGRES_PASSWORD` | Local | docker-compose Postgres password |
-| `POSTGRES_DB` | Local | docker-compose database name |
-| `DIRECT_URL` | Prod | Supabase **direct** connection (port 5432) for running migrations |
+| Variable            | Required | Description                                                                                                     |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Yes      | Postgres connection string. Local: Docker Postgres. Prod: Supabase **pooled** URL (transaction mode, port 6543) |
+| `POSTGRES_USER`     | Local    | docker-compose Postgres user                                                                                    |
+| `POSTGRES_PASSWORD` | Local    | docker-compose Postgres password                                                                                |
+| `POSTGRES_DB`       | Local    | docker-compose database name                                                                                    |
+| `DIRECT_URL`        | Prod     | Supabase **direct** connection (port 5432) for running migrations                                               |
 
 > `SUPABASE_ANON_KEY` is **not** required: persistence uses the Postgres wire
 > protocol (Drizzle + postgres.js), not the Supabase JS/PostgREST SDK.
@@ -505,11 +511,11 @@ their respective phases land in `main`.
 contract, reusing the existing `listPostsQuerySchema` pattern
 (`src/modules/posts/domain/post.schema.ts`):
 
-| Param | Rule | Default |
-|-------|------|---------|
+| Param    | Rule                                          | Default    |
+| -------- | --------------------------------------------- | ---------- |
 | `status` | filter by the entity's status enum (optional) | none (all) |
-| `limit` | positive int, **max 100** | `20` |
-| `offset` | non-negative int | `0` |
+| `limit`  | positive int, **max 100**                     | `20`       |
+| `offset` | non-negative int                              | `0`        |
 
 Offset-based pagination (not cursor) — consistent with Posts and sufficient for
 admin lists. Responses are enveloped: `{ items: T[], total, limit, offset }` so
@@ -566,7 +572,7 @@ cron layer may re-deliver a request, so writes must be safe to repeat:
     result, e.g. the original `201`, instead of creating a duplicate);
   - **fingerprint differs** → reject with `409 Conflict` (the key was reused for
     a different request) and apply **no** side effect.
-- This is distinct from the G2 consume `409`: a *different* request targeting an
+- This is distinct from the G2 consume `409`: a _different_ request targeting an
   already-consumed parent (new key, stale `from`) still gets the compare-and-set
   `409` from §2.4.
 
@@ -590,9 +596,9 @@ the click:
 
 ```typescript
 {
-  type: "proposal_pending" | "draft_pending";  // what awaits review
-  entityId: string;                              // Proposal.id | Draft.id
-  url: string;                                   // deep link to the admin review page
+  type: "proposal_pending" | "draft_pending"; // what awaits review
+  entityId: string; // Proposal.id | Draft.id
+  url: string; // deep link to the admin review page
 }
 ```
 

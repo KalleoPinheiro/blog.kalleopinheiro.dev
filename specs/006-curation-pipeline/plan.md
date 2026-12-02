@@ -17,17 +17,17 @@ notified on mobile so no item falls through the cracks.
 
 ## Phase Overview
 
-| # | Name | Deliverable | Blocker |
-|---|------|-------------|---------|
-| 0 | Discovery & Contracts | Spec docs only (no code) | — |
-| 1 | Persistence Foundation + Domain | Docker Postgres, Drizzle migrations, Postgres adapters | Phase 0 |
-| 2 | Approval UI | `/admin/curation` CRUD pages | Phase 1 |
-| 3 | Web Push | VAPID, service worker, SW registration | Phase 2 |
-| 4 | Routine Endpoints | Server-to-server Bearer API | Phase 2 |
-| 5 | Claude Code Routines | Ingest / Ideate / Enrich-and-Write | Phase 4 |
-| 6 | Auto-publish | `createPost` reuse, LinkedIn, cover image | Phase 5 |
-| 7 | Production Database (Supabase) | Provision Supabase + pooling; run migrations | Phase 6 |
-| 8 | Quality & Ops | E2E, runbook, observability | Phase 7 |
+| #   | Name                            | Deliverable                                            | Blocker |
+| --- | ------------------------------- | ------------------------------------------------------ | ------- |
+| 0   | Discovery & Contracts           | Spec docs only (no code)                               | —       |
+| 1   | Persistence Foundation + Domain | Docker Postgres, Drizzle migrations, Postgres adapters | Phase 0 |
+| 2   | Approval UI                     | `/admin/curation` CRUD pages                           | Phase 1 |
+| 3   | Web Push                        | VAPID, service worker, SW registration                 | Phase 2 |
+| 4   | Routine Endpoints               | Server-to-server Bearer API                            | Phase 2 |
+| 5   | Claude Code Routines            | Ingest / Ideate / Enrich-and-Write                     | Phase 4 |
+| 6   | Auto-publish                    | `createPost` reuse, LinkedIn, cover image              | Phase 5 |
+| 7   | Production Database (Supabase)  | Provision Supabase + pooling; run migrations           | Phase 6 |
+| 8   | Quality & Ops                   | E2E, runbook, observability                            | Phase 7 |
 
 > **Architectural gaps** found in the Phase 0 review are tracked in
 > [`gaps.md`](gaps.md). The persistence decision that resolves G1/G13 is detailed
@@ -35,7 +35,7 @@ notified on mobile so no item falls through the cracks.
 
 ---
 
-## Phase 0 — Discovery & Contracts *(current)*
+## Phase 0 — Discovery & Contracts _(current)_
 
 **Goal**: Produce spec artefacts only. No executable code lands in `main`.
 
@@ -301,14 +301,14 @@ persistence (we connect via the Postgres wire protocol, not PostgREST).
 
 ## Decision Log
 
-| Date | Decision | Rationale |
-|------|----------|-----------|
-| 2026-06-04 | Produce spec docs first (Phase 0), no code | Avoids scope creep; keeps `main` stable |
-| 2026-06-04 | Bearer token for Routines, cookie JWT for admin | Different clients; two separate auth boundaries |
-| 2026-06-04 | ~~In-memory adapters first, Supabase in Phase 7~~ **Superseded** | See next row |
+| Date       | Decision                                                                                                                | Rationale                                                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-06-04 | Produce spec docs first (Phase 0), no code                                                                              | Avoids scope creep; keeps `main` stable                                                                                                                                                       |
+| 2026-06-04 | Bearer token for Routines, cookie JWT for admin                                                                         | Different clients; two separate auth boundaries                                                                                                                                               |
+| 2026-06-04 | ~~In-memory adapters first, Supabase in Phase 7~~ **Superseded**                                                        | See next row                                                                                                                                                                                  |
 | 2026-06-04 | **Real Postgres from Phase 1**: Docker local + Supabase prod, single `DATABASE_URL`; in-memory kept for unit tests only | Resolves G1/G13 — in-memory singleton is not shared across routine processes nor durable across serverless instances. Same engine local/prod = parity. See [`persistence.md`](persistence.md) |
-| 2026-06-04 | Connect via Postgres wire protocol (Drizzle + postgres.js), not the Supabase JS SDK | One adapter for both local Docker and Supabase; `SUPABASE_ANON_KEY` not needed server-side |
-| 2026-06-04 | `zod-to-openapi` for all new schemas | Single source of truth; auto-generates OpenAPI docs |
-| 2026-06-04 | Web Push via VAPID (web-push npm) | Standards-based; works on all platforms without third-party service |
-| 2026-06-07 | **No `reviewedBy` provenance field** (G10 Accepted) | Single-admin blog — the actor is always the one admin, so `reviewedAt`/`approvedAt` suffice. YAGNI; revisit only if multi-admin is ever introduced |
-| 2026-06-07 | **Routines = scheduled Node scripts using the Anthropic SDK**, not the Claude Code headless agent (G12) | `ANTHROPIC_API_KEY` is an API key; routines run to completion on cron and POST to Bearer endpoints. No interactive agent/tool loop |
+| 2026-06-04 | Connect via Postgres wire protocol (Drizzle + postgres.js), not the Supabase JS SDK                                     | One adapter for both local Docker and Supabase; `SUPABASE_ANON_KEY` not needed server-side                                                                                                    |
+| 2026-06-04 | `zod-to-openapi` for all new schemas                                                                                    | Single source of truth; auto-generates OpenAPI docs                                                                                                                                           |
+| 2026-06-04 | Web Push via VAPID (web-push npm)                                                                                       | Standards-based; works on all platforms without third-party service                                                                                                                           |
+| 2026-06-07 | **No `reviewedBy` provenance field** (G10 Accepted)                                                                     | Single-admin blog — the actor is always the one admin, so `reviewedAt`/`approvedAt` suffice. YAGNI; revisit only if multi-admin is ever introduced                                            |
+| 2026-06-07 | **Routines = scheduled Node scripts using the Anthropic SDK**, not the Claude Code headless agent (G12)                 | `ANTHROPIC_API_KEY` is an API key; routines run to completion on cron and POST to Bearer endpoints. No interactive agent/tool loop                                                            |

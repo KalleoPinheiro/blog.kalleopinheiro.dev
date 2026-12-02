@@ -30,11 +30,11 @@ Phase 1**:
 
 G1 had two root causes. The proposal addresses both, plus a bonus:
 
-| G1 root cause | In-memory (before) | Postgres local+prod (after) |
-|---------------|--------------------|-----------------------------|
-| Routines are **separate processes** | Don't share the per-process singleton | Connect to the **same** Postgres via `DATABASE_URL` → shared state ✅ |
-| **Serverless** multi-instance / cold start | Singleton resets per lambda; data ephemeral | Every instance connects to the same durable DB ✅ |
-| Dev/prod parity (was G13) | in-memory now, Postgres later → risky double migration | **Same engine (Postgres) from day one** ✅ |
+| G1 root cause                              | In-memory (before)                                     | Postgres local+prod (after)                                           |
+| ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------- |
+| Routines are **separate processes**        | Don't share the per-process singleton                  | Connect to the **same** Postgres via `DATABASE_URL` → shared state ✅ |
+| **Serverless** multi-instance / cold start | Singleton resets per lambda; data ephemeral            | Every instance connects to the same durable DB ✅                     |
+| Dev/prod parity (was G13)                  | in-memory now, Postgres later → risky double migration | **Same engine (Postgres) from day one** ✅                            |
 
 **Conclusion: the proposal fully resolves G1** (and folds in G13), provided two
 implementation constraints are honored:
@@ -71,12 +71,12 @@ The same `PostgresXRepository` classes run in both environments. Only
 
 ## 4. Technology choices
 
-| Concern | Choice | Rationale |
-|---------|--------|-----------|
-| Driver | `pg` (node-postgres) | Canonical client behind a transaction-mode pooler. Replaced `postgres.js` (2026-07-05): its pipelining of concurrent queries over one connection is mishandled by Supavisor transaction mode — responses got cross-wired/hung in production (porsager/postgres#970) |
-| ORM / query layer | **Drizzle ORM** + `drizzle-kit` | TypeScript-first, type-safe, SQL migrations, no codegen daemon; `drizzle-zod` keeps zod as source of truth |
-| Local DB | `postgres:17-alpine` (pin major 17) | Matches Supabase's managed Postgres major (17); small Alpine image |
-| Prod DB | Supabase (Postgres) | Managed; reached via `DATABASE_URL` (not the JS/PostgREST SDK) so local and prod share one adapter |
+| Concern           | Choice                              | Rationale                                                                                                                                                                                                                                                           |
+| ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Driver            | `pg` (node-postgres)                | Canonical client behind a transaction-mode pooler. Replaced `postgres.js` (2026-07-05): its pipelining of concurrent queries over one connection is mishandled by Supavisor transaction mode — responses got cross-wired/hung in production (porsager/postgres#970) |
+| ORM / query layer | **Drizzle ORM** + `drizzle-kit`     | TypeScript-first, type-safe, SQL migrations, no codegen daemon; `drizzle-zod` keeps zod as source of truth                                                                                                                                                          |
+| Local DB          | `postgres:17-alpine` (pin major 17) | Matches Supabase's managed Postgres major (17); small Alpine image                                                                                                                                                                                                  |
+| Prod DB           | Supabase (Postgres)                 | Managed; reached via `DATABASE_URL` (not the JS/PostgREST SDK) so local and prod share one adapter                                                                                                                                                                  |
 
 > **Why not the Supabase JS SDK?** It speaks PostgREST, which would diverge from
 > the local Docker Postgres. Connecting both via `DATABASE_URL` (Postgres wire
@@ -201,7 +201,7 @@ Postgres:
 - **Never use `postgres.js` against the transaction pooler**: it pipelines
   concurrent queries over a single connection and Supavisor cross-wires or
   drops the responses (porsager/postgres#970). Because Drizzle maps postgres.js
-  rows positionally, the failure mode was *silent data corruption* (another
+  rows positionally, the failure mode was _silent data corruption_ (another
   table's column landing in `publishedAt`), not an error.
 - Use the **direct (non-pooled) connection** (port `5432`) only for running
   migrations (`drizzle-kit migrate`), which need a real session.

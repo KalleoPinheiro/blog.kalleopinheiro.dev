@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -69,19 +69,19 @@ jobs:
 If your app needs building before tests:
 
 ```yaml
-      - name: Build app
-        run: pnpm build
+- name: Build app
+  run: pnpm build
 
-      - name: Start app in background
-        run: pnpm start &
-        env:
-          NODE_ENV: test
+- name: Start app in background
+  run: pnpm start &
+  env:
+    NODE_ENV: test
 
-      - name: Wait for app
-        run: npx wait-on http://localhost:3000
+- name: Wait for app
+  run: npx wait-on http://localhost:3000
 
-      - name: Run tests
-        run: pnpm test:ci
+- name: Run tests
+  run: pnpm test:ci
 ```
 
 ### With Separate Unit and E2E
@@ -120,12 +120,12 @@ jobs:
 If your app needs env vars for testing:
 
 ```yaml
-      - name: Run tests
-        env:
-          DATABASE_URL: postgresql://test:test@localhost/testdb
-          API_KEY: test-key
-          NODE_ENV: test
-        run: pnpm test:ci
+- name: Run tests
+  env:
+    DATABASE_URL: postgresql://test:test@localhost/testdb
+    API_KEY: test-key
+    NODE_ENV: test
+  run: pnpm test:ci
 ```
 
 ### Database Setup
@@ -273,14 +273,14 @@ If `pnpm test:ci` passes locally, it should pass in CI.
 Failed E2E tests save videos/screenshots:
 
 ```yaml
-      - name: Upload artifacts on failure
-        if: failure()
-        uses: actions/upload-artifact@v3
-        with:
-          name: test-results
-          path: |
-            cypress/videos/
-            cypress/screenshots/
+- name: Upload artifacts on failure
+  if: failure()
+  uses: actions/upload-artifact@v3
+  with:
+    name: test-results
+    path: |
+      cypress/videos/
+      cypress/screenshots/
 ```
 
 Download from CI run to debug failures locally.
@@ -320,9 +320,9 @@ pnpm audit --fix
 Require minimum coverage before merge:
 
 ```yaml
-      - name: Check coverage
-        run: pnpm test:coverage
-        # Will fail if coverage < 80%
+- name: Check coverage
+  run: pnpm test:coverage
+  # Will fail if coverage < 80%
 ```
 
 ## Advanced: Parallel Testing
@@ -349,32 +349,32 @@ steps:
 ### Track test duration over time
 
 ```yaml
-      - name: Run tests
-        id: tests
-        run: pnpm test:ci
+- name: Run tests
+  id: tests
+  run: pnpm test:ci
 
-      - name: Comment on PR
-        uses: actions/github-script@v6
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `Tests completed in ${{ steps.tests.outputs.duration }}ms`
-            })
+- name: Comment on PR
+  uses: actions/github-script@v6
+  with:
+    script: |
+      github.rest.issues.createComment({
+        issue_number: context.issue.number,
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        body: `Tests completed in ${{ steps.tests.outputs.duration }}ms`
+      })
 ```
 
 ## Quick Reference
 
-| Scenario | Command |
-|---|---|
-| Run all tests | `pnpm test:ci` |
-| Unit tests only | `pnpm test` |
-| Unit tests (watch) | `pnpm test:watch` |
-| Coverage report | `pnpm test:coverage` |
-| E2E tests | `pnpm test:e2e` |
-| E2E (interactive) | `pnpm test:e2e:open` |
+| Scenario           | Command              |
+| ------------------ | -------------------- |
+| Run all tests      | `pnpm test:ci`       |
+| Unit tests only    | `pnpm test`          |
+| Unit tests (watch) | `pnpm test:watch`    |
+| Coverage report    | `pnpm test:coverage` |
+| E2E tests          | `pnpm test:e2e`      |
+| E2E (interactive)  | `pnpm test:e2e:open` |
 
 ## Links
 

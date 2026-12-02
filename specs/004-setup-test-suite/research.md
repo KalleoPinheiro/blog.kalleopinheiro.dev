@@ -21,20 +21,20 @@ Use Vitest v1+ with jsdom environment and React Testing Library v14+ for unit/co
 // vitest.config.ts
 export default defineConfig({
   test: {
-    environment: 'jsdom',
+    environment: "jsdom",
     globals: true,
-    setupFiles: ['./vitest.setup.ts'], // Optional: shared test setup
+    setupFiles: ["./vitest.setup.ts"], // Optional: shared test setup
     coverage: {
-      provider: 'v8', // or 'istanbul'
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'dist/', '__tests__/'],
+      provider: "v8", // or 'istanbul'
+      reporter: ["text", "json", "html"],
+      exclude: ["node_modules/", "dist/", "__tests__/"],
       lines: 80,
       functions: 80,
       branches: 80,
       statements: 80,
     },
   },
-})
+});
 ```
 
 ### Key Decisions
@@ -46,10 +46,10 @@ export default defineConfig({
 
 ### Alternatives Considered
 
-| Alternative | Why Not Chosen |
-|-------------|---|
-| Jest | Slower startup; Vitest faster for monorepos and modern TS projects |
-| Testing Library (plain) | Vitest provides faster runner and better ESM support |
+| Alternative             | Why Not Chosen                                                              |
+| ----------------------- | --------------------------------------------------------------------------- |
+| Jest                    | Slower startup; Vitest faster for monorepos and modern TS projects          |
+| Testing Library (plain) | Vitest provides faster runner and better ESM support                        |
 | Istanbul vs V8 coverage | V8 is faster and built-in to Node; chosen unless specific need for Istanbul |
 
 ---
@@ -73,9 +73,9 @@ Use Cypress v13+ for E2E testing with baseUrl=localhost:3000, headless mode for 
 // cypress.config.ts
 export default defineConfig({
   e2e: {
-    baseUrl: 'http://localhost:3000',
-    specPattern: '__tests__/e2e/**/*.cy.ts',
-    supportFile: '__tests__/e2e/support/commands.ts',
+    baseUrl: "http://localhost:3000",
+    specPattern: "__tests__/e2e/**/*.cy.ts",
+    supportFile: "__tests__/e2e/support/commands.ts",
     video: true,
     screenshotOnRunFailure: true,
     viewportWidth: 1280,
@@ -83,11 +83,11 @@ export default defineConfig({
   },
   component: {
     devServer: {
-      framework: 'next',
-      bundler: 'webpack',
+      framework: "next",
+      bundler: "webpack",
     },
   },
-})
+});
 ```
 
 ### Key Decisions
@@ -100,10 +100,10 @@ export default defineConfig({
 
 ### Alternatives Considered
 
-| Alternative | Why Not Chosen |
-|-------------|---|
-| Playwright | Good choice but Cypress chosen per spec requirement |
-| Puppeteer | Lower-level, less dev-friendly than Cypress |
+| Alternative                    | Why Not Chosen                                               |
+| ------------------------------ | ------------------------------------------------------------ |
+| Playwright                     | Good choice but Cypress chosen per spec requirement          |
+| Puppeteer                      | Lower-level, less dev-friendly than Cypress                  |
 | Component Testing (Cypress CT) | Secondary; E2E tests vs component tests is separate decision |
 
 ---
@@ -166,17 +166,17 @@ Defer detailed test data strategy to individual test files. Establish patterns i
 ```typescript
 // __tests__/fixtures/users.ts
 export const mockUsers = [
-  { id: 1, name: 'Alice', email: 'alice@example.com' },
-  { id: 2, name: 'Bob', email: 'bob@example.com' },
-]
+  { id: 1, name: "Alice", email: "alice@example.com" },
+  { id: 2, name: "Bob", email: "bob@example.com" },
+];
 
 // __tests__/unit/components/UserList.test.tsx
-import { mockUsers } from '../fixtures/users'
-describe('UserList', () => {
-  it('renders user list', () => {
+import { mockUsers } from "../fixtures/users";
+describe("UserList", () => {
+  it("renders user list", () => {
     // use mockUsers
-  })
-})
+  });
+});
 ```
 
 ---
@@ -201,14 +201,14 @@ describe('UserList', () => {
 
 ## Summary: Implementation Ready
 
-| Aspect | Decision | Confidence |
-|--------|----------|-----------|
-| Vitest + jsdom | ✓ Confirmed best practice | High |
-| React Testing Library v14+ | ✓ Current standard | High |
-| Cypress E2E v13+ | ✓ Meets requirements | High |
-| Test discovery pattern | ✓ `__tests__/**/` | High |
-| npm scripts | ✓ Four primary scripts | Medium |
-| Coverage threshold 80% | ✓ Enforced in CI | High |
-| Test data strategy | ✓ Deferred; patterns in quickstart | Medium |
+| Aspect                     | Decision                           | Confidence |
+| -------------------------- | ---------------------------------- | ---------- |
+| Vitest + jsdom             | ✓ Confirmed best practice          | High       |
+| React Testing Library v14+ | ✓ Current standard                 | High       |
+| Cypress E2E v13+           | ✓ Meets requirements               | High       |
+| Test discovery pattern     | ✓ `__tests__/**/`                  | High       |
+| npm scripts                | ✓ Four primary scripts             | Medium     |
+| Coverage threshold 80%     | ✓ Enforced in CI                   | High       |
+| Test data strategy         | ✓ Deferred; patterns in quickstart | Medium     |
 
 **Status**: Ready for Phase 1 design and contract definition.

@@ -33,15 +33,15 @@
 
 ## Script Behavior Contract
 
-| Script | Command | Mode | Output | Exit Code |
-|--------|---------|------|--------|-----------|
-| `pnpm test` | `vitest run` | Headless | Pass/fail summary | 0=pass, 1=fail |
-| `pnpm test:watch` | `vitest` | Interactive | Watch mode, rerun on change | - |
-| `pnpm test:e2e` | `cypress run` | Headless | Pass/fail summary, videos | 0=pass, 1=fail |
-| `pnpm test:e2e:open` | `cypress open` | Interactive | Cypress UI dashboard | - |
-| `pnpm test:coverage` | `vitest run --coverage` | Headless | Coverage report + summary | 0=pass (≥80%), 1=fail (<80%) |
-| `pnpm test:all` | `pnpm test && pnpm test:e2e` | Sequential | Both results | 0=both pass, 1=any fail |
-| `pnpm test:ci` | `pnpm test:coverage && pnpm test:e2e` | Sequential | Coverage + E2E results | 0=both pass, 1=any fail |
+| Script               | Command                               | Mode        | Output                      | Exit Code                    |
+| -------------------- | ------------------------------------- | ----------- | --------------------------- | ---------------------------- |
+| `pnpm test`          | `vitest run`                          | Headless    | Pass/fail summary           | 0=pass, 1=fail               |
+| `pnpm test:watch`    | `vitest`                              | Interactive | Watch mode, rerun on change | -                            |
+| `pnpm test:e2e`      | `cypress run`                         | Headless    | Pass/fail summary, videos   | 0=pass, 1=fail               |
+| `pnpm test:e2e:open` | `cypress open`                        | Interactive | Cypress UI dashboard        | -                            |
+| `pnpm test:coverage` | `vitest run --coverage`               | Headless    | Coverage report + summary   | 0=pass (≥80%), 1=fail (<80%) |
+| `pnpm test:all`      | `pnpm test && pnpm test:e2e`          | Sequential  | Both results                | 0=both pass, 1=any fail      |
+| `pnpm test:ci`       | `pnpm test:coverage && pnpm test:e2e` | Sequential  | Coverage + E2E results      | 0=both pass, 1=any fail      |
 
 ## Development Workflow
 

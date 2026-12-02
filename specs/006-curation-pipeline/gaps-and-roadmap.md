@@ -94,7 +94,7 @@ close them. It complements `plan.md` (the original 8-phase roadmap) and `gaps.md
    calls it** (no triage UI, no auto-queue), so `ideate` always finds an empty
    queue even when ingest succeeds.
 3. **No trend detection.** "Surface the biggest trends" is unmet: ingest stores
-   every RSS item and ideate takes the *first N* (`slice(0, limit)`) — no scoring
+   every RSS item and ideate takes the _first N_ (`slice(0, limit)`) — no scoring
    by recency / cross-source frequency / engagement, and no multi-day topic
    aggregation.
 4. **Sources still partial.** RSS, **dev.to**, and **Hacker News** are covered
