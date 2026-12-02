@@ -3,6 +3,13 @@ import { site } from "@/lib/site";
 import { summarizeTags } from "@/lib/tags";
 import type { PostDocument } from "./load";
 
+/** Id passed to `generateImageMetadata`. It is the last segment of the image URL. */
+export const POST_OG_ID = "post";
+
+export function postOpenGraphPath(slug: string): string {
+  return `/posts/${slug}/opengraph-image/${POST_OG_ID}`;
+}
+
 export function canonicalUrl(
   post: Pick<PostDocument, "slug" | "canonical">,
 ): string {
@@ -57,7 +64,7 @@ export function articleJsonLd(post: PostDocument): string {
       url: site.url,
     },
     mainEntityOfPage: canonicalUrl(post),
-    image: `${site.url}/posts/${post.slug}/opengraph-image`,
+    image: `${site.url}${postOpenGraphPath(post.slug)}`,
     ...(post.series
       ? {
           isPartOf: {

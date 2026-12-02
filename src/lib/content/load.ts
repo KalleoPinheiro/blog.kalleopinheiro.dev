@@ -196,6 +196,9 @@ export function splitFeatured<T>(posts: readonly T[]): {
   return { featured, rest };
 }
 
+const CATEGORY_SCORE = 1;
+const TAG_SCORE = 1;
+
 export function relatedPosts(
   posts: readonly PostDocument[],
   slug: string,
@@ -203,7 +206,25 @@ export function relatedPosts(
 ): PostDocument[] {
   const current = posts.find((post) => post.slug === slug);
   if (!current) return [];
+  const currentTags = new Set(current.tags);
   return posts
-    .filter((post) => post.slug !== slug && post.category === current.category)
-    .slice(0, limit);
+    .filter((post) => post.slug !== slug)
+    .map((post) => {
+      const shared = new Set(post.tags.filter((tag) => currentTags.has(tag)))
+        .size;
+      const score =
+        (post.category === current.category ? CATEGORY_SCORE : 0) +
+        shared * TAG_SCORE;
+      return { post, score };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      if (a.score !== b.score) return b.score - a.score;
+      if (a.post.date !== b.post.date) {
+        return a.post.date < b.post.date ? 1 : -1;
+      }
+      return a.post.slug < b.post.slug ? -1 : 1;
+    })
+    .slice(0, limit)
+    .map((item) => item.post);
 }

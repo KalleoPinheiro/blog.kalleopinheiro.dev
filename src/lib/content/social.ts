@@ -9,12 +9,14 @@ export function socialDirectory(): string {
 }
 
 /**
- * `content/social/<slug>/linkedin.md` and `x-thread.md` are optional writing
- * aids. A directory that doesn't match a post, or a stray file, fails CI.
+ * `content/social/<slug>/linkedin.md` and `x-thread.md` are writing aids.
+ * A directory that doesn't match a post, or a stray file, fails CI.
+ * `requiredSlugs` (published posts) must have both files.
  */
 export function validateSocialCompanions(
   socialDir: string,
   slugs: ReadonlySet<string>,
+  requiredSlugs: ReadonlySet<string> = new Set(),
 ): string[] {
   let entries: string[];
   try {
@@ -47,6 +49,23 @@ export function validateSocialCompanions(
       if (!SOCIAL_FILES.includes(file as (typeof SOCIAL_FILES)[number])) {
         errors.push(
           `content/social/${name}/${file}: expected linkedin.md or x-thread.md`,
+        );
+      }
+    }
+  }
+
+  for (const slug of requiredSlugs) {
+    for (const file of SOCIAL_FILES) {
+      const full = path.join(socialDir, slug, file);
+      try {
+        if (!statSync(full).isFile()) {
+          errors.push(
+            `content/social/${slug}/${file}: required for a published post`,
+          );
+        }
+      } catch {
+        errors.push(
+          `content/social/${slug}/${file}: required for a published post`,
         );
       }
     }

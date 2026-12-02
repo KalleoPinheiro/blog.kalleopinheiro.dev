@@ -8,9 +8,14 @@ export interface SecurityHeader {
 const HSTS_MAX_AGE_SECONDS = 63_072_000;
 
 /**
- * Report-Only on purpose. Enforcing `script-src 'self'` blocks the inline
- * scripts the App Router uses to hydrate, and a nonce would force every page
- * to be dynamic. There is no report endpoint: violations stay in the browser.
+ * Stays Report-Only. Enforcing `script-src 'self'` blocks the inline scripts
+ * the App Router injects to hydrate, and a per-request nonce forces every
+ * page off `force-static`. That trade-off is not worth a static blog: a
+ * violation must not take the site down.
+ *
+ * Reports go to `/csp-report` on this origin (`report-uri` and `report-to`).
+ * The route answers 204 and drops the body, so nothing depends on a paid
+ * collector. The browser still shows the violation in its own console.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -22,7 +27,14 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "report-uri /csp-report",
+  "report-to csp-endpoint",
 ].join("; ");
+
+/** Discards a CSP report. The body is not read and not stored. */
+export function discardCspReport(): Response {
+  return new Response(null, { status: 204 });
+}
 
 export const securityHeaders: ReadonlyArray<SecurityHeader> = [
   {
@@ -39,5 +51,9 @@ export const securityHeaders: ReadonlyArray<SecurityHeader> = [
   {
     key: "Content-Security-Policy-Report-Only",
     value: CONTENT_SECURITY_POLICY,
+  },
+  {
+    key: "Reporting-Endpoints",
+    value: 'csp-endpoint="/csp-report"',
   },
 ];

@@ -90,6 +90,22 @@ describe("Dado content/social", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("Deve exigir linkedin.md e x-thread.md quando o post está publicado", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "social-req-"));
+    mkdirSync(path.join(dir, "rsc-mental-model"));
+    writeFileSync(path.join(dir, "rsc-mental-model", "linkedin.md"), "oi");
+
+    const errors = validateSocialCompanions(
+      dir,
+      new Set(["rsc-mental-model", "rascunho-oculto"]),
+      new Set(["rsc-mental-model"]),
+    );
+    expect(errors).toEqual([
+      "content/social/rsc-mental-model/x-thread.md: required for a published post",
+    ]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it("Deve ignorar a pasta quando ela ainda não existe", () => {
     expect(
       validateSocialCompanions(

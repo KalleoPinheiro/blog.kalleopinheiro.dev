@@ -151,7 +151,7 @@ test.describe("Dado o build de produção", () => {
     expect(article.mainEntityOfPage).toBe(`${SITE}/posts/rsc-mental-model`);
     expect(article.author?.name).toBe("Kalleo Pinheiro");
 
-    const image = await request.get(`${POST}/opengraph-image`);
+    const image = await request.get(`${POST}/opengraph-image/post`);
     expect(image.status()).toBe(200);
     expect(image.headers()["content-type"]).toContain("image/png");
     const bytes = await image.body();

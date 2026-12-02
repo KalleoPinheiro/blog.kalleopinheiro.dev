@@ -1,15 +1,36 @@
 import { ImageResponse } from "next/og";
-import { getPost } from "@/lib/content/load";
+import { getPost, getVisiblePosts } from "@/lib/content/load";
+import { POST_OG_ID } from "@/lib/content/seo";
 import { CATEGORIES } from "@/lib/posts";
 import { site } from "@/lib/site";
 
-export const runtime = "nodejs";
-export const alt = `Artigo — ${site.name}`;
+export const dynamic = "force-static";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+export function generateStaticParams(): { slug: string }[] {
+  return getVisiblePosts().map((post) => ({ slug: post.slug }));
+}
+
+export function generateImageMetadata({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const post = getPost(params.slug);
+  return [
+    {
+      id: POST_OG_ID,
+      alt: post?.title ?? site.name,
+      size,
+      contentType,
+    },
+  ];
+}
+
 interface ImageProps {
   params: Promise<{ slug: string }>;
+  id: Promise<string>;
 }
 
 export default async function PostOpenGraphImage({ params }: ImageProps) {

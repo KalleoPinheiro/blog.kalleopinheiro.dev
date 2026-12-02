@@ -94,7 +94,15 @@ async function main(): Promise<void> {
     throw new Error("post HTML is missing the canonical URL");
   }
 
-  const og = await mustGet(`${POST_PATH}/opengraph-image`);
+  if (
+    !post.includes(
+      'property="og:image:alt" content="Um modelo mental honesto sobre React Server Components"',
+    )
+  ) {
+    throw new Error("opengraph image alt is not the post title");
+  }
+
+  const og = await mustGet(`${POST_PATH}/opengraph-image/post`);
   const ogType = og.headers.get("content-type") ?? "";
   if (!ogType.includes("image/png")) {
     throw new Error(`opengraph image content-type is ${ogType}`);
@@ -152,7 +160,7 @@ async function main(): Promise<void> {
   }
 
   const png = Buffer.from(
-    await (await mustGet(`${POST_PATH}/opengraph-image`)).arrayBuffer(),
+    await (await mustGet(`${POST_PATH}/opengraph-image/post`)).arrayBuffer(),
   );
   if (png.subarray(0, 4).toString("hex") !== "89504e47") {
     throw new Error("opengraph image is not a PNG");

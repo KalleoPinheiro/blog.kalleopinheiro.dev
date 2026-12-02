@@ -41,6 +41,11 @@ function main(): void {
     ...validateSocialCompanions(
       socialDirectory(),
       new Set(posts.map((post) => post.slug)),
+      new Set(
+        posts
+          .filter((post) => post.status === "published")
+          .map((post) => post.slug),
+      ),
     ),
   );
 
