@@ -4,6 +4,7 @@ import { Hero } from "@/components/Hero";
 import { PostCard } from "@/components/PostCard";
 import { Sidebar } from "@/components/Sidebar";
 import { getVisiblePosts, splitFeatured, toCardPost } from "@/lib/content/load";
+import { siteJsonLd } from "@/lib/content/seo";
 
 export const dynamic = "force-static";
 
@@ -13,6 +14,11 @@ export default function Home() {
 
   return (
     <main>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD escapa "<" em siteJsonLd
+        dangerouslySetInnerHTML={{ __html: siteJsonLd() }}
+      />
       <Hero />
       <div className="max-w-[1200px] mx-auto px-6">
         {featured ? <FeaturedCard post={featured} /> : null}
@@ -26,21 +32,12 @@ export default function Home() {
         >
           {rest.length > 0 ? (
             <section className="min-w-0">
-              <div className="flex items-end justify-between mb-6">
-                <h2
-                  className="font-display font-semibold text-[22px]"
-                  style={{ color: "var(--text)" }}
-                >
-                  Últimos artigos
-                </h2>
-                <div
-                  className="flex items-center gap-2 font-mono text-[11px]"
-                  style={{ color: "var(--text-3)" }}
-                >
-                  <span>ordenar:</span>
-                  <span style={{ color: "var(--text-2)" }}>recentes</span>
-                </div>
-              </div>
+              <h2
+                className="font-display font-semibold text-[22px] mb-6"
+                style={{ color: "var(--text)" }}
+              >
+                Últimos artigos
+              </h2>
               <PostGrid>
                 {rest.map((post) => (
                   <PostCard key={post.slug} post={post} />

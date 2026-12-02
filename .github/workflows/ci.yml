@@ -81,11 +81,15 @@ jobs:
       - name: Unit tests and coverage
         run: pnpm test:coverage
 
+      # `next build` already typechecks. `pnpm typecheck` stays for a faster local run.
       - name: Build
         run: pnpm build
 
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
