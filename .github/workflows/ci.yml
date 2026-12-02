@@ -39,8 +39,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # setup-node v6 only auto-caches npm. The pnpm store stays on actions/cache below.
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -127,7 +128,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
 
