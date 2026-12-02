@@ -42,6 +42,42 @@ export function postMetadata(post: PostDocument): Metadata {
   };
 }
 
+/** WebSite, Person and Blog. No address: the bio already carries a city and stays out of here. */
+export function siteJsonLd(): string {
+  const personId = `${site.url}/#person`;
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${site.url}/#website`,
+        name: site.name,
+        url: site.url,
+        description: site.description,
+        inLanguage: site.locale,
+        author: { "@id": personId },
+      },
+      {
+        "@type": "Person",
+        "@id": personId,
+        name: site.author,
+        url: `${site.url}/sobre`,
+        sameAs: [site.social.github, site.social.linkedin],
+      },
+      {
+        "@type": "Blog",
+        "@id": `${site.url}/#blog`,
+        name: site.name,
+        url: site.url,
+        description: site.description,
+        inLanguage: site.locale,
+        author: { "@id": personId },
+      },
+    ],
+  };
+  return JSON.stringify(data).replaceAll("<", "\\u003c");
+}
+
 /** Article JSON-LD, safe to drop into a script tag (`<` is escaped). */
 export function articleJsonLd(post: PostDocument): string {
   const data = {

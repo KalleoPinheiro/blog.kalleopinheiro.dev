@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { PostDocument } from "@/lib/content/load";
 import { remarkCodeMeta } from "@/lib/content/remark-code-meta";
 import { buildRssFeed } from "@/lib/content/rss";
-import { articleJsonLd, canonicalUrl, sitemapEntries } from "@/lib/content/seo";
+import {
+  articleJsonLd,
+  canonicalUrl,
+  siteJsonLd,
+  sitemapEntries,
+} from "@/lib/content/seo";
 import {
   extractToc,
   formatPostDate,
@@ -179,6 +184,17 @@ describe("Dado o SEO derivado dos arquivos", () => {
     expect(json).toContain('"datePublished":"2026-05-12"');
     expect(json).toContain("Generics \\u003cT>");
     expect(json).not.toContain("<T>");
+  });
+
+  it("Deve publicar WebSite, Person e Blog sem cidade", () => {
+    const json = siteJsonLd();
+
+    expect(json).toContain('"@type":"WebSite"');
+    expect(json).toContain('"@type":"Person"');
+    expect(json).toContain('"@type":"Blog"');
+    expect(json).toContain("https://github.com/KalleoPinheiro");
+    expect(json).toContain("https://www.linkedin.com/in/kalleopinheiro/");
+    expect(json).not.toContain("Uberlândia");
   });
 
   it("Deve listar home, post e tag no sitemap", () => {

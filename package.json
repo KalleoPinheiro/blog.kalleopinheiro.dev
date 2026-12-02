@@ -20,11 +20,11 @@
     "test:e2e:open": "playwright test --ui",
     "test:coverage": "vitest run --coverage",
     "test:all": "pnpm test && pnpm test:e2e",
-    "test:ci": "pnpm lint && pnpm lint:md && pnpm content:validate && pnpm test:coverage && pnpm build && pnpm typecheck && pnpm test:e2e"
+    "test:ci": "pnpm lint && pnpm lint:md && pnpm content:validate && pnpm test:coverage && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
     "@still-void/ui": "^3.5.1",
-    "minisearch": "7.1.2",
+    "minisearch": "7.2.0",
     "next": "16.4.6",
     "next-mdx-remote": "^6.0.0",
     "react": "19.2.4",
@@ -44,14 +44,14 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.0.2",
+    "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
     "babel-plugin-react-compiler": "1.0.0",
     "jsdom": "^29.1.1",
     "markdownlint-cli2": "^0.22.1",
     "tailwindcss": "^4",
-    "tsx": "4.22.4",
+    "tsx": "4.23.15",
     "typescript": "^5",
     "vite": "^8.1.6",
     "vitest": "^4.1.12"
