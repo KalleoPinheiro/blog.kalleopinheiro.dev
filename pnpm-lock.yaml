@@ -24,8 +24,8 @@ importers:
   .:
     dependencies:
       '@still-void/ui':
-        specifier: ^3.5.1
-        version: 3.5.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.5)
+        specifier: ^3.6.0
+        version: 3.6.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.5)
       minisearch:
         specifier: 7.2.0
         version: 7.2.0
@@ -1174,8 +1174,8 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@still-void/ui@3.5.1':
-    resolution: {integrity: sha512-18kUoXTaqKi6hf/2p619uyv073HyNoHgKid+aN67K1AmC5EN75OwyHWZg4+K20dWRBBJW4h2y9kbhW+zfgQLnQ==}
+  '@still-void/ui@3.6.0':
+    resolution: {integrity: sha512-TObh601AQv4AvYl/2jjAgNF7i7A+cJbOB4f0vqk2TmfyHb2LM8RBZKCcxYROHEv55VPRbJD+Gmrp6NqpO3RTjw==}
     engines: {node: '>=18'}
     peerDependencies:
       react: '>=18'
@@ -2348,9 +2348,6 @@ packages:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
 
-  tailwind-merge@3.7.1:
-    resolution: {integrity: sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ==}
-
   tailwindcss@4.3.2:
     resolution: {integrity: sha512-WtctNNSH8A9jlMIqxzuYumOHU5uGZyRv0Q5svQl+oEPy5w84YpBxdb7MdqyiSPQge5jTJ6zFQLq0PFygdccSBA==}
 
@@ -3458,7 +3455,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@still-void/ui@3.5.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.5)':
+  '@still-void/ui@3.6.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.5)':
     dependencies:
       '@heroicons/react': 2.2.0(react@19.2.4)
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -3472,7 +3469,6 @@ snapshots:
       clsx: 2.1.1
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
-      tailwind-merge: 3.7.1
     optionalDependencies:
       tailwindcss: 4.3.5
     transitivePeerDependencies:
@@ -4930,8 +4926,6 @@ snapshots:
   supports-color@7.2.0:
     dependencies:
       has-flag: 4.0.0
-
-  tailwind-merge@3.7.1: {}
 
   tailwindcss@4.3.2: {}
 
