@@ -1,7 +1,29 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["/", "/posts/rsc-mental-model", "/tags", "/posts/nao-existe"];
+function publishedPostPaths(): string[] {
+  const dir = path.join(process.cwd(), "content", "posts");
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".mdx"))
+    .flatMap((name) => {
+      const raw = readFileSync(path.join(dir, name), "utf8");
+      const frontmatter = raw.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+      const status = frontmatter.match(/^status:\s*(\S+)/m)?.[1];
+      const slug = frontmatter.match(/^slug:\s*(\S+)/m)?.[1];
+      return status === "published" && slug ? [`/posts/${slug}`] : [];
+    })
+    .sort();
+}
+
+const PAGES = [
+  "/",
+  "/sobre",
+  "/tags",
+  "/posts/nao-existe",
+  ...publishedPostPaths(),
+];
 
 test.describe("Dado a acessibilidade das páginas públicas", () => {
   for (const path of PAGES) {

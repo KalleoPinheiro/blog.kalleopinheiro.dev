@@ -26,13 +26,21 @@ describe("Dado o Sidebar", () => {
     );
   });
 
-  it("Deve manter o bloco /now e o formulário da newsletter quando renderizado", () => {
+  it("Deve apontar RSS e LinkedIn, sem formulário de e-mail, quando renderizado", () => {
     // Arrange & Act
     const { container } = render(<Sidebar />);
 
-    // Assert — nenhum dos dois existe na lib; entram como children.
+    // Assert — a sidebar não inscreve ninguém; o RSS e o LinkedIn são o caminho real.
     expect(screen.getByText("/now")).toBeInTheDocument();
-    expect(container.querySelector("form")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Assinar" })).toBeInTheDocument();
+    expect(container.querySelector("form")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Assinar" })).toBeNull();
+    expect(screen.getByRole("link", { name: "RSS" })).toHaveAttribute(
+      "href",
+      "/rss.xml",
+    );
+    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/kalleopinheiro/",
+    );
   });
 });
