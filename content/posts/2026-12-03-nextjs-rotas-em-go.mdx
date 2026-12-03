@@ -1,0 +1,103 @@
+---
+title: Rotas em Go no Next.js 16.5 e a conta de manter dois runtimes
+slug: nextjs-rotas-em-go
+date: "2026-12-03"
+status: published
+category: arch
+tags:
+  - Next.js
+  - Go
+  - Arquitetura
+excerpt: 'O Next.js 16.5 liberou arquivos route.go no App Router e iniciou a reescrita do next start em Go. Agentes escrevem as duas linguagens sem esforço, mas CI, observabilidade, contratos de tipos e fronteiras de serviço continuam na conta do time.'
+sources:
+  - title: Native Languages in Next.js
+    url: https://nextjs.org/blog/native-languages-in-nextjs
+    publisher: Next.js Blog
+    date: "2026-12-02"
+  - title: Next.js 16.5
+    url: https://nextjs.org/blog/next-16-5
+    publisher: Next.js Blog
+    date: "2026-12-02"
+lang: pt-BR
+---
+
+<Lead>O Next.js 16.5 liberou arquivos route.go dentro do App Router e começou a reescrever o next start em Go. Agentes escrevem as duas linguagens sem esforço, mas o CI, o tracing e o contrato de tipos continuam na conta do time.</Lead>
+
+<H2 id="sec-lancamento">O que o Next.js 16.5 colocou na mesa</H2>
+
+Em 2 de dezembro de 2026, a Vercel lançou o [Next.js 16.5](https://nextjs.org/blog/next-16-5) junto do anúncio [Native Languages in Next.js](https://nextjs.org/blog/native-languages-in-nextjs). Pela primeira vez em dez anos, o framework deixa a regra de manter tudo em TypeScript e JavaScript no Node.js e passa a aceitar handlers em Go dentro do App Router.
+
+Com a flag experimental <InlineCode>goRoutes</InlineCode> ligada no <InlineCode>next.config.ts</InlineCode> e Go 1.24 ou superior no <InlineCode>PATH</InlineCode>, um arquivo <InlineCode>route.go</InlineCode> pode conviver ao lado de <InlineCode>route.ts</InlineCode>.
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  experimental: {
+    goRoutes: true,
+  },
+};
+
+export default nextConfig;
+```
+
+```go title="app/api/hello/route.go"
+package route
+
+import (
+	"encoding/json"
+	"net/http"
+)
+
+func GET(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "Hello from Go!"})
+}
+```
+
+O Turbopack compila as rotas em um único binário Go com CGO desabilitado para a arquitetura do host de build. Em <InlineCode>output: 'standalone'</InlineCode>, o executável vai junto na pasta de saída com as permissões preservadas, dispensando o compilador Go em produção.
+
+A segunda parte da mudança ataca o servidor de produção. Passando <InlineCode>--experimental-new-server</InlineCode> para o <InlineCode>next start</InlineCode>, um servidor em Go assume a porta pública, chama diretamente os endpoints <InlineCode>route.go</InlineCode> e repassa renderização React e rotas TypeScript para o Node.js.
+
+Nos benchmarks publicados pela equipe do Next.js, um workload de 200 requisições caiu de <InlineCode>23,412s</InlineCode> de tempo ativo de CPU em <InlineCode>route.ts</InlineCode> para <InlineCode>4,546s</InlineCode> em <InlineCode>route.go</InlineCode>, redução de 81%. Quando o servidor experimental em Go atende a rota diretamente sem passar pelo Node.js, o throughput publicado subiu de <InlineCode>5.956</InlineCode> para <InlineCode>25.818 req/s</InlineCode>, com queda de 59% na latência p99 e 37% menos CPU por requisição.
+
+<Callout kind="warn">
+  O recurso ainda é experimental: exige Turbopack (Webpack fica de fora), roda sempre de forma dinâmica sem suporte a ISR, <InlineCode>generateStaticParams</InlineCode> ou <InlineCode>output: 'export'</InlineCode>, e adiciona um salto de proxy nas rotas Node.js quando <InlineCode>--experimental-new-server</InlineCode> está ativo.
+</Callout>
+
+<H2 id="sec-agentes">Por que a Vercel apontou os agentes como gatilho</H2>
+
+A justificativa oficial para quebrar a barreira de linguagem única no framework é direta: agentes de código removeram o atrito de escrever e manter uma segunda linguagem no dia a dia. Segundo dados da própria Vercel, a fatia de deploys iniciados por agentes de código subiu de 3% no começo de 2026 para 60% em novembro.
+
+O post cita o caso da Anthropic migrando um caminho de API em Python para Rust com ajuda do Claude, reduzindo o consumo de CPU por requisição em cerca de 70% e o time-to-first-token mediano em cerca de 20%. A tese da Vercel é que, se o agente escreve o código idiomático em Go, resta tirar do caminho a infraestrutura de manter um segundo repositório e um segundo deploy.
+
+Mesmo para quem ignora o suporte experimental a Go, o Next.js 16.5 traz mudanças pensadas para frotas de agentes trabalhando em checkouts limpos. No benchmark do dashboard da própria Vercel em máquina de 30 cores e 60 GB de RAM, a compilação com cache frio caiu de <InlineCode>183s</InlineCode> no 16.4.6 para <InlineCode>44s</InlineCode> no 16.5.0 (cerca de 4,2 vezes mais rápido), com 38% menos pico de memória. O release também permite reaproveitar cache de <InlineCode>'use cache: remote'</InlineCode> entre deploys quando código e variáveis de ambiente lidas não mudam, gera relatório de bundle direto com <InlineCode>next build --analyze</InlineCode> e liga por padrão a limpeza de disco do Turbopack.
+
+<H2 id="sec-conta">A conta de manter dois runtimes no mesmo repositório</H2>
+
+Gerar um handler <InlineCode>route.go</InlineCode> que passa no build leva segundos com um agente. O peso aparece na operação contínua do sistema, em pontos que o compilador do Next.js não resolve sozinho.
+
+Na esteira de CI, um projeto que antes só precisava de Node e pnpm agora exige Go 1.24 ou posterior instalado e fixado no ambiente de build, execução separada de <InlineCode>go test</InlineCode>, linters e scanners de vulnerabilidade nas duas linguagens, além de atenção a builds cruzados quando o container de CI e o ambiente de execução divergem em arquitetura.
+
+Nos contratos e na autenticação, middlewares de sessão em TypeScript, validação com Zod e helpers de domínio ficam do lado Node.js. Se uma rota em Go precisa validar o mesmo token JWT, checar permissão de empresa ou aplicar a mesma regra de negócio, o time passa a manter dois parsers em paralelo ou precisa gerar contratos a partir de um esquema único em OpenAPI ou JSON Schema.
+
+Em produção, também passam a existir dois processos servindo o mesmo app: o processo Go e o processo Node.js. Logs estruturados, propagação de trace distribuído e conexões abertas com Postgres ou Redis precisam de configuração nas duas pontas para que uma falha em produção apareça no mesmo rastro. No estágio atual do <InlineCode>--experimental-new-server</InlineCode>, rotas TypeScript, páginas dinâmicas e arquivos de <InlineCode>public/</InlineCode> ainda passam por um hop extra atrás do servidor Go.
+
+<H2 id="sec-quando">Quando cabe um route.go e quando vale um serviço separado</H2>
+
+Quando sair de experimental e ganhar contrato estável na Adapters API, o <InlineCode>route.go</InlineCode> faz sentido em endpoints autocontidos que sofrem com CPU ou concorrência no event loop do Node.js, mas que se beneficiam de viver no mesmo domínio e no mesmo deploy da interface:
+
+- Receptores de webhook de alto volume que só validam assinatura HMAC, enfileiram o payload e respondem rápido.
+- Proxies de streaming, agregadores de resposta ou processadores de arquivo pesados em memória onde o contrato de entrada e saída é pequeno.
+
+Por outro lado, manter um serviço separado ou permanecer em TypeScript continua melhor em três situações comuns:
+
+- O endpoint depende de modelos ORM, regras de autorização complexas e código de domínio já escritos em TypeScript.
+- A carga de trabalho pede escalonamento horizontal independente, limites próprios de memória ou ciclo de deploy separado do frontend.
+- O gargalo real da requisição está na latência de queries no banco ou em chamadas a APIs externas, caso em que trocar Node.js por Go muda pouco o tempo de resposta total.
+
+<H2 id="sec-pratica">O que eu adotaria agora do 16.5</H2>
+
+Nos projetos em produção que mantenho hoje, a atualização para o 16.5 interessa primeiro pelo ganho concreto de build no Turbopack, pelo cache entre deploys no <InlineCode>'use cache: remote'</InlineCode> e pela análise de bundle acoplada ao build padrão com <InlineCode>next build --analyze</InlineCode>.
+
+Já <InlineCode>experimental.goRoutes</InlineCode> e <InlineCode>--experimental-new-server</InlineCode> ficam em observação. A convenção reduz a fricção de deploy para rotas pontuais em Go, mas misturar dois runtimes no mesmo repositório continua cobrando disciplina de CI, contratos compartilhados e telemetria antes de virar padrão para o time.
