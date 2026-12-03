@@ -29,10 +29,10 @@ test.describe("Dado o blog estático", () => {
     });
 
     await page.locator(".sv-featured-card__title a").click();
-    await page.waitForURL("**/posts/codigo-ia-gargalo-engenharia");
+    await page.waitForURL("**/posts/nextjs-rotas-em-go");
 
     await expect(page.locator(".sv-prose")).toBeVisible();
-    await expect(page.locator("#sec-gargalo")).toBeVisible();
+    await expect(page.locator("#sec-conta")).toBeVisible();
     expect(
       await page.evaluate(
         () => (window as unknown as { __noReload?: boolean }).__noReload,
